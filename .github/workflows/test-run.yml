@@ -78,7 +78,16 @@ jobs:
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
-          puts "Validated project.yml"
+          settings = spec.dig("targets", "VANTAStudio", "settings", "base") || {}
+          required_settings = %w[
+            INFOPLIST_KEY_UILaunchScreen_Generation
+            INFOPLIST_KEY_UISupportedInterfaceOrientations
+            INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone
+            INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad
+          ]
+          missing_settings = required_settings.reject { |key| settings.key?(key) }
+          abort("Missing required Info.plist build settings: #{missing_settings.join(', ')}") unless missing_settings.empty?
+          puts "Validated project.yml and launch/orientation settings"
           RUBY
 
       - name: Check for accidental credential patterns
