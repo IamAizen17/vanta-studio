@@ -5,7 +5,7 @@ struct AudioTrackInspection: Identifiable, Equatable, Sendable {
     let codec: String
     let channelCount: Int?
     let sampleRate: Double?
-    let estimatedBitrate: Int? = nil
+    var estimatedBitrate: Int? = nil
 
     var formattedDescription: String {
         var details = [codec]
@@ -28,7 +28,7 @@ struct MediaInspection: Equatable, Sendable {
     let height: Int
     let frameRate: Double?
     let videoCodec: String
-    let estimatedVideoBitrate: Int? = nil
+    var estimatedVideoBitrate: Int? = nil
     let fileExtension: String
     let audioTracks: [AudioTrackInspection]
     let thumbnailURL: URL?

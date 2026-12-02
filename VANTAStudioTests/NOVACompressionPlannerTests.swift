@@ -2,12 +2,45 @@ import XCTest
 @testable import VANTAStudio
 
 final class NOVACompressionPlannerTests: XCTestCase {
-    func testHighQualityPlanTargetsSmallerOutputThanSourceBitrate() {
-        let plan = makePlan(profile: .quality)
+    func testQualityFirstPreservesMeasuredSourceVideoAndAudioBitrates() {
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 1,
+            profile: .quality,
+            resolution: .original,
+            sourceVideoBitrate: 10_000_000,
+            sourceAudioBitrate: 320_000,
+            audioChannelCount: 2
+        )
 
-        XCTAssertNotNil(plan)
-        XCTAssertLessThan(plan!.estimatedOutputBytes, 100_000_000)
-        XCTAssertEqual(plan!.dimensions, VideoDimensions(width: 1_920, height: 1_080))
+        XCTAssertEqual(plan?.videoBitrate, 10_000_000)
+        XCTAssertEqual(plan?.audioBitrate, 320_000)
+        XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 1_920, height: 1_080))
+    }
+
+    func testQualityFirstDoesNotApplyAggressivePixelRateCeiling() {
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 200_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 0,
+            profile: .quality,
+            resolution: .original,
+            sourceVideoBitrate: 20_000_000
+        )
+
+        XCTAssertEqual(plan?.videoBitrate, 20_000_000)
+    }
+
+    func testBalancedProfileUsesLowerBitrateThanQualityFirst() {
+        let quality = makePlan(profile: .quality)
+        let balanced = makePlan(profile: .balanced)
+
+        XCTAssertGreaterThan(quality?.videoBitrate ?? 0, balanced?.videoBitrate ?? 0)
     }
 
     func testResolutionNeverUpscalesSource() {
@@ -56,23 +89,6 @@ final class NOVACompressionPlannerTests: XCTestCase {
         )
 
         XCTAssertNil(plan)
-    }
-
-    func testQualityFirstPreservesHighSourceAudioBitrate() {
-        let plan = NOVACompressionPlanner.makePlan(
-            sourceFileSize: 150_000_000,
-            duration: 60,
-            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
-            frameRate: 30,
-            audioTrackCount: 1,
-            profile: .quality,
-            resolution: .original,
-            sourceVideoBitrate: 18_000_000,
-            sourceAudioBitrate: 320_000,
-            audioChannelCount: 2
-        )
-
-        XCTAssertEqual(plan?.audioBitrate, 320_000)
     }
 
     private func makePlan(
