@@ -67,6 +67,7 @@ struct HomeView: View {
                     ToolInfoSheet(tool: tool)
                 case .media(let media):
                     MediaReviewView(media: media)
+                        .id(media.id)
                 }
             }
             .presentationDetents(activeSheet?.isMedia == true ? [.large] : [.medium])
