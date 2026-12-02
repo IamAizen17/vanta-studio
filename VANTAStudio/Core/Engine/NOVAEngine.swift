@@ -19,7 +19,7 @@ enum NOVAEngineError: LocalizedError, Sendable {
     case mediaReadFailed
     case mediaWriteFailed
     case outputVerificationFailed
-    case engineCancelled
+    case invalidOutputDimensions
 
     var errorDescription: String? {
         switch self {
@@ -49,8 +49,8 @@ enum NOVAEngineError: LocalizedError, Sendable {
             return "NOVA encountered an error while writing the output."
         case .outputVerificationFailed:
             return "The exported file did not pass media verification."
-        case .engineCancelled:
-            return "The encoding job was cancelled."
+        case .invalidOutputDimensions:
+            return "NOVA requires even output dimensions of at least 32 pixels for H.264 encoding."
         }
     }
 }
@@ -126,7 +126,7 @@ actor NOVAEngine: EncodingEngine {
         }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
-              request.inputURL.standardizedFileURL != request.outputURL.standardizedFileURL,
+              request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
               request.outputURL.pathExtension.lowercased() == "mp4" else {
             throw NOVAEngineError.invalidInputOrOutputURL
         }
@@ -296,6 +296,9 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
             VideoDimensions(width: sourceInspection.width, height: sourceInspection.height)
         let isQuarterTurn = abs(preferredTransform.b) > 0.5 || abs(preferredTransform.c) > 0.5
         let encodedWidth = isQuarterTurn ? targetDisplay.height : targetDisplay.width
+        guard targetDisplay.isValidForYUV420 else {
+            throw NOVAEngineError.invalidOutputDimensions
+        }
         let encodedHeight = isQuarterTurn ? targetDisplay.width : targetDisplay.height
 
         let videoReaderOutput = AVAssetReaderTrackOutput(
@@ -390,6 +393,11 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 lock.lock()
+                guard !terminal else {
+                    lock.unlock()
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
                 self.continuation = continuation
                 lock.unlock()
                 start()
@@ -604,12 +612,23 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
             return
         }
         terminal = true
+        let terminalState: EncodingJobState?
+        if case .failure(let error) = result {
+            let isCancellation = error is CancellationError || cancelled
+            terminalState = isCancellation ? .cancelled : .failed
+            state = terminalState ?? state
+        } else {
+            terminalState = nil
+        }
         let continuation = self.continuation
         self.continuation = nil
         lock.unlock()
 
         if case .failure = result {
             try? FileManager.default.removeItem(at: temporaryOutputURL)
+        }
+        if let terminalState {
+            onEvent(.stateChanged(terminalState))
         }
         continuation?.resume(with: result)
     }
