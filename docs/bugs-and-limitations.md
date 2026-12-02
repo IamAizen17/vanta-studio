@@ -47,7 +47,7 @@ The owner has confirmed a real-device installation and app-launch smoke test and
 | RISK-017 | The initial IPA did not include a branded app icon. | Fix implemented; archive verification pending | AppIcon asset catalog and app target setting now exist; Test Run must compile the asset catalog. Do not create an IPA solely for this check. |
 | RISK-018 | Owner reported stale thumbnail/metadata when opening a different video after dismissing a previous review. | Fix implemented; CI/device verification pending | Review sheets now use media-ID identity, the player is released on dismissal, and thumbnail state is cleared and cancellation-checked before publishing. |
 | RISK-019 | Owner reported the iPhone custom dock remained visible and interactive while About was pushed. | Fix implemented; CI/device verification pending | About publishes navigation depth to the phone root shell, which hides the dock while detail navigation is active. |
-| RISK-020 | Owner reported Files did not consistently recognise VANTA as a supported video destination/importer. | Fix implemented; CI/device verification pending | Registered common movie UTIs in CFBundleDocumentTypes, enabled opening in place and expanded fileImporter UTTypes. |
+| RISK-020 | Owner reported Files did not consistently recognise VANTA as a supported video destination/importer, and external Open In events were not routed into the import pipeline. | Fix implemented; CI/device verification pending | Registered common movie UTIs including MPEG, added root-level onOpenURL routing, validates file URLs/video types, and reuses the security-scoped coordinated streaming import service. Original files remain untouched. |
 
 ## 4. Product limitations to communicate
 
