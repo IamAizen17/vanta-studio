@@ -245,7 +245,17 @@ struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if importModel.recentMedia.isEmpty {
+            if importModel.isLoadingLibrary {
+                VANTACard {
+                    HStack(spacing: 10) {
+                        ProgressView().tint(VANTATheme.cyan)
+                        Text("Loading your local library…")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else if importModel.recentMedia.isEmpty {
                 VANTACard {
                     VStack(spacing: 10) {
                         Image(systemName: "film.stack")
