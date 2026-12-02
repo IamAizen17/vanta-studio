@@ -2,7 +2,7 @@ import XCTest
 @testable import VANTAStudio
 
 final class NOVACompressionPlannerTests: XCTestCase {
-    func testQualityFirstPreservesMeasuredSourceVideoAndAudioBitrates() {
+    func testStandardCompressionAppliesResolutionAwareVideoBitrateAndPreservesAudioTarget() {
         let plan = NOVACompressionPlanner.makePlan(
             sourceFileSize: 100_000_000,
             duration: 60,
@@ -16,12 +16,12 @@ final class NOVACompressionPlannerTests: XCTestCase {
             audioChannelCount: 2
         )
 
-        XCTAssertEqual(plan?.videoBitrate, 10_000_000)
+        XCTAssertEqual(plan?.videoBitrate, 8_709_120)
         XCTAssertEqual(plan?.audioBitrate, 320_000)
         XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 1_920, height: 1_080))
     }
 
-    func testQualityFirstDoesNotApplyAggressivePixelRateCeiling() {
+    func testStandardCompressionUsesPixelRateCeiling() {
         let plan = NOVACompressionPlanner.makePlan(
             sourceFileSize: 200_000_000,
             duration: 60,
@@ -33,10 +33,10 @@ final class NOVACompressionPlannerTests: XCTestCase {
             sourceVideoBitrate: 20_000_000
         )
 
-        XCTAssertEqual(plan?.videoBitrate, 20_000_000)
+        XCTAssertEqual(plan?.videoBitrate, 8_709_120)
     }
 
-    func testBalancedProfileUsesLowerBitrateThanQualityFirst() {
+    func testBalancedProfileUsesLowerBitrateThanStandard() {
         let quality = makePlan(profile: .quality)
         let balanced = makePlan(profile: .balanced)
 
