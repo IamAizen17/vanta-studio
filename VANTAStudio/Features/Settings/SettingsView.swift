@@ -412,7 +412,7 @@ private struct DeviceInformationSectionCard: View {
                 .foregroundStyle(VANTATheme.cyan)
                 .padding(.bottom, 12)
 
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            ForEach(rows) { row in
                 HStack(alignment: .center, spacing: 12) {
                     Image(systemName: row.symbol)
                         .font(.system(size: 13, weight: .medium))
@@ -431,7 +431,7 @@ private struct DeviceInformationSectionCard: View {
                 .padding(.vertical, 11)
                 .accessibilityElement(children: .combine)
 
-                if index < rows.count - 1 {
+                if row.id != rows.last?.id {
                     Rectangle()
                         .fill(VANTATheme.border.opacity(0.7))
                         .frame(height: 1)
@@ -592,11 +592,6 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
-        PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
-            PatchNoteEntry(id: "b6-improved-device-info", category: .improved, title: "Device Information redesign", detail: "Device diagnostics now use the same branded hero and grouped information cards as About the App and Licenses."),
-            PatchNoteEntry(id: "b6-improved-codecs", category: .new, title: "HEVC output support", detail: "NOVA exposes HEVC when the device reports a compatible encoder, alongside H.264. Unsupported codecs remain unavailable.")
-        ]),
-
         PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
             PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
             PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
