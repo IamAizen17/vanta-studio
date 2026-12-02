@@ -102,6 +102,7 @@ enum NOVAEncoderInventory {
             supportedVideoCodecs: supported,
             softwareVideoCodecs: softwareCodecs,
             hardwareVideoCodecs: hardwareCodecs,
+            supportedExecutionModes: supported.isEmpty ? [] : [.automatic],
             supportedAudioModes: supported.isEmpty ? [] : [.none, .aac],
             maximumWidth: nil,
             maximumHeight: nil,
