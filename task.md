@@ -32,6 +32,7 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 | FND-003 | Manual IPA builder | In Progress | workflow_dispatch, macOS archive, unsigned IPA artifact, clear missing-project failure. |
 | FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, docs validation and conditional Xcode test. |
 | FND-005 | Validate CI YAML and scripts | Ready | YAML parses and scripts are checked; limits documented. |
+| FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
 
@@ -123,6 +124,13 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 ## Work log
 
+### 2026-12-02 — Mandatory agent contract
+
+- Added root `AGENTS.md` as the mandatory operating contract for every human and AI agent.
+- Defined compulsory context loading, repository inspection, task specification, evidence-based reasoning, incremental implementation, security/privacy rules, media integrity, Swift/SwiftUI standards, engine/licensing gates, AI model handling, backend authorization, testing, Git discipline and task handoff.
+- Updated README to identify AGENTS.md as mandatory.
+- Verification: file content was committed to the `test-flight` branch; repository read-back and CI execution remain to be checked. No Xcode project exists, so no app build is claimed.
+
 ### 2026-12-02 — Documentation and CI foundation
 
 - Inspected repository metadata and initial README.
@@ -136,13 +144,13 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 ## Instructions for AI agents
 
-1. Read this file first.
-2. Read relevant design/engine/workflow/limitations docs.
-3. Inspect current repository and open PR diff.
-4. Continue highest-priority Ready task unless user specifies another.
+1. Read `AGENTS.md` before every task and re-read it when scope changes.
+2. Read this file and the relevant design/engine/workflow/limitations docs.
+3. Inspect current repository, branch, working tree and open PR diff before editing.
+4. Continue the highest-priority Ready task unless the owner specifies another.
 5. Do not start Blocked tasks before resolving blockers.
-6. Implement, test and inspect diff.
-7. Update status, evidence, files, results and follow-ups.
+6. Implement incrementally, test, inspect the complete diff and report exact evidence.
+7. Update status, evidence, files, results and follow-ups after every meaningful work session.
 8. Update limitations when new issues are discovered.
 9. Never merge the persistent PR without explicit owner instruction.
 
