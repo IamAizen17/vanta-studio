@@ -14,6 +14,8 @@ This document governs human and AI-assisted changes. The source of truth is this
 
 ## 2. AI agent rules
 
+Every human and AI agent must read the root [AGENTS.md](../AGENTS.md) before every task and re-read it when scope changes. It is the mandatory operating contract for context loading, investigation, implementation, security, verification and handoff. Do not rely on chat history or model memory as a substitute.
+
 Before editing: read README and relevant docs; read `task.md`; inspect repository structure, project settings, dependencies and existing code; identify public interfaces/user changes/data risks; confirm scope and acceptance criteria.
 
 During editing: make the smallest coherent change; follow conventions and use real APIs; avoid unnecessary dependencies; do not invent capabilities or mark placeholders as functional; never commit secrets, certificates, provisioning profiles, API keys or user media; never overwrite auth/session data; do not silently change approved product decisions.
