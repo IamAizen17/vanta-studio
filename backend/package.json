@@ -1,0 +1,12 @@
+{
+  "name": "vanta-studio-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trusted serverless API for VANTA STUDIO",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
