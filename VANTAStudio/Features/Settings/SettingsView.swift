@@ -233,8 +233,8 @@ struct DeviceInformationSnapshot {
         return DeviceInformationSnapshot(
             deviceType: UIDevice.current.model,
             hardwareModel: modelIdentifier,
-            modelName: DeviceModelCatalog.name(for: modelIdentifier) ?? "Unknown Apple device",
             operatingSystem: "iOS \(UIDevice.current.systemVersion)",
+            modelName: DeviceModelCatalog.name(for: modelIdentifier) ?? "Unknown Apple device",
             physicalMemory: formattedBytes(Int64(clamping: ProcessInfo.processInfo.physicalMemory)),
             availableAppMemory: os_proc_available_memory() > 0
                 ? formattedBytes(Int64(clamping: os_proc_available_memory()))
@@ -528,7 +528,7 @@ struct LicensesView: View {
     }
 }
 
-private enum AppVersion {
+enum AppVersion {
     static var display: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0.1.2"
