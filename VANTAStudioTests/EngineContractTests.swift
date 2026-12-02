@@ -26,9 +26,18 @@ final class EngineContractTests: XCTestCase {
         )
     }
 
+    func testHardwareModePassesWhenEncoderIsReported() {
+        let capabilities = makeCapabilities(hardwareVideoCodecs: [.h264])
+
+        XCTAssertTrue(validate(
+            makeConfiguration(encoderMode: .hardware),
+            capabilities: capabilities
+        ).isEmpty)
+    }
+
     func testSoftwareModeRequiresReportedSoftwareEncoder() {
         let configuration = makeConfiguration(encoderMode: .software)
-        let capabilities = makeCapabilities(softwareVideoCodecs: [])
+        let capabilities = makeCapabilities(softwareVideoCodecs: [], hardwareVideoCodecs: [.h264])
 
         XCTAssertEqual(validate(configuration, capabilities: capabilities), [.softwareEncoderUnavailable])
     }
