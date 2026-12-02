@@ -47,7 +47,7 @@ struct HomeView: View {
         }
         .fileImporter(
             isPresented: $isFileImporterPresented,
-            allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie],
+            allowedContentTypes: [.movie],
             allowsMultipleSelection: false
         ) { result in
             Task {
@@ -236,7 +236,7 @@ struct HomeView: View {
 
     private var recentProjects: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VANTASectionHeader(title: "Recent Projects")
+            VANTASectionHeader(title: "Recent Media")
 
             if let statusMessage = importModel.statusMessage {
                 Label(statusMessage, systemImage: "checkmark.circle.fill")
