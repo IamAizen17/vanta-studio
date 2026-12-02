@@ -138,7 +138,7 @@ struct QueueView: View {
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Queue")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.refresh() }
+        .onAppear { Task { await model.refresh() } }
         .refreshable { await model.refresh() }
     }
 
