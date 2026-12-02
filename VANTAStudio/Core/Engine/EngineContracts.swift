@@ -7,6 +7,13 @@ enum OutputContainer: String, Codable, CaseIterable, Hashable, Sendable {
 enum EngineVideoCodec: String, Codable, CaseIterable, Hashable, Sendable {
     case h264
     case hevc
+
+    var displayName: String {
+        switch self {
+        case .h264: return "H.264 (AVC)"
+        case .hevc: return "HEVC (H.265)"
+        }
+    }
 }
 
 enum AudioEncodingMode: String, Codable, CaseIterable, Hashable, Sendable {
