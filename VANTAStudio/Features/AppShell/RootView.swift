@@ -16,8 +16,32 @@ struct RootView: View {
     @State private var sidebarSelection: AppTab? = .home
     @State private var navigationDepth = 0
     @State private var navigationResetID = UUID()
+    @AppStorage("vanta.didCompleteWelcome") private var hasCompletedWelcome = false
 
     var body: some View {
+        Group {
+            if hasCompletedWelcome {
+                mainInterface
+                    .transition(.opacity)
+            } else {
+                WelcomeFlowView {
+                    withAnimation(.easeInOut(duration: 0.38)) {
+                        hasCompletedWelcome = true
+                    }
+                    navigationResetID = UUID()
+                }
+                .transition(.opacity)
+            }
+        }
+        .tint(VANTATheme.cyan)
+        .onOpenURL { url in
+            selectTab(.home)
+            navigationResetID = UUID()
+            importModel.importExternalFile(url)
+        }
+    }
+
+    private var mainInterface: some View {
         Group {
             if horizontalSizeClass == .regular && verticalSizeClass == .regular {
                 NavigationSplitView {
@@ -62,18 +86,15 @@ struct RootView: View {
                 .background(VANTATheme.background)
             }
         }
-        .tint(VANTATheme.cyan)
-        .onOpenURL { url in
-            selectTab(.home)
-            navigationResetID = UUID()
-            importModel.importExternalFile(url)
-        }
+        .animation(.easeInOut(duration: 0.28), value: selectedTab)
     }
 
     private func selectTab(_ tab: AppTab) {
-        selectedTab = tab
-        sidebarSelection = tab
-        navigationDepth = 0
+        withAnimation(.easeInOut(duration: 0.28)) {
+            selectedTab = tab
+            sidebarSelection = tab
+            navigationDepth = 0
+        }
     }
 
     @ViewBuilder

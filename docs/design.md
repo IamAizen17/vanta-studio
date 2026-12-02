@@ -394,3 +394,14 @@ The preset is applied through NOVA's existing bitrate planner and AVAssetWriter 
 - Photos imports retain the original Photos asset filename. NOVA exports use [original file name]_vantaoptimized.mp4, adding a numeric suffix only when a name already exists.
 - The Library footer explains the swipe-left delete gesture. Device Information shows the resolved model name and installed RAM, without the model identifier reference or available-memory value.
 
+
+
+## First-launch onboarding and motion
+
+The first app launch presents a three-step introduction: VANTA STUDIO welcome and creator credit, the local video workflow, and a plain-language explanation of current data handling. A segmented progress line indicates progress. Next advances between pages; Start Optimizing persists completion and opens the workspace. The flow must not repeat on subsequent launches unless app data is reset. Motion must respect iOS Reduce Motion.
+
+The current beta stores imported media, export history and NOVA outputs in app-managed local storage. Media processing is local. Photos operations use iOS permissions and are initiated by the user. Bug reports are prepared locally and shared by the user through the system share sheet. There is currently no VANTA account, remote media upload, cloud rendering or backend analytics service. Do not promise future data practices as current behaviour.
+
+Home branding uses a restrained cyan glow animation. Tab selection uses short eased transitions; preserve native NavigationStack back gestures and avoid custom transitions that break navigation or accessibility.
+
+Settings includes Clear History. This action clears NOVA history metadata only and must preserve local export files and Photos copies.

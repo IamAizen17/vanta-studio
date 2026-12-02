@@ -63,6 +63,10 @@ actor NOVAExportHistoryStore {
         }
     }
 
+    func clearHistory() throws {
+        try persist([])
+    }
+
     func add(_ record: NOVAExportRecord) throws {
         var current = try records()
         current.removeAll { $0.id == record.id }

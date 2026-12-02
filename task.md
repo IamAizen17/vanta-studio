@@ -507,3 +507,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Photos imports now retain the original asset filename through staging. NOVA exports use [original file name]_vantaoptimized.mp4 and collision-safe suffixes.
 - Incremented CURRENT_PROJECT_VERSION from 2 to 3 for this implementation/test milestone.
 - Verification pending current-head XcodeGen, simulator build and XCTest. Physical-device encode, Photos import naming and live library behaviour checks remain required.
+
+
+### 2026-12-02 — Beta 0.1.2 build 5 onboarding and settings milestone
+
+- Added a first-launch-only introduction flow with three pages: welcome/creator credit, what VANTA does, and how local media and user data are handled. Completion is persisted with an app preference; the final action opens the main workspace.
+- Added animated Home branding and smoother animated tab selection. Motion respects Reduce Motion for the new animated elements.
+- Added Settings > Clear History. It clears local NOVA history records only; it intentionally preserves exported files and any copies already saved to Photos.
+- Incremented CURRENT_PROJECT_VERSION to 5.
+- Discord community button is pending the owner's actual server invite URL; no invite has been invented.
+- Verification: source changes and repository read-back only at this point. Current-head XcodeGen, simulator build, XCTest and physical-device onboarding/transition tests remain pending.
+- Next: add the confirmed Discord invite destination, then run CI and finish UI acceptance before beginning Supabase Auth/PostgreSQL integration planning.

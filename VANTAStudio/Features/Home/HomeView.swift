@@ -12,6 +12,8 @@ struct HomeView: View {
     @State private var activeSheet: HomeSheet?
     @State private var isPresetsPresented = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var brandGlow = false
 
     private var columns: [GridItem] {
         let count = verticalSizeClass == .compact ? 4 : 2
@@ -104,6 +106,7 @@ struct HomeView: View {
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .tracking(3.2)
                     .foregroundStyle(VANTATheme.cyan)
+                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.34 : 0.08), radius: brandGlow ? 16 : 5)
 
                 Text("STUDIO")
                     .font(.system(size: 23, weight: .bold, design: .rounded))
@@ -117,6 +120,14 @@ struct HomeView: View {
 
             Spacer(minLength: 0)
         }
+        .onAppear {
+            guard !reduceMotion else { return }
+            brandGlow = true
+        }
+        .animation(
+            reduceMotion ? nil : .easeInOut(duration: 2.2).repeatForever(autoreverses: true),
+            value: brandGlow
+        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("VANTA STUDIO. Precision video processing.")
     }

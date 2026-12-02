@@ -3,6 +3,9 @@ import SwiftUI
 import UIKit
 
 struct SettingsView: View {
+    @State private var isClearHistoryConfirmationPresented = false
+    @State private var historyAlertMessage: String?
+
     var body: some View {
         List {
             Section {
@@ -37,6 +40,19 @@ struct SettingsView: View {
             }
 
             Section {
+                Button(role: .destructive) {
+                    isClearHistoryConfirmationPresented = true
+                } label: {
+                    Label("Clear History", systemImage: "clock.arrow.circlepath")
+                }
+                Text("Removes compression history records only. Exported videos and copies saved in Photos are kept.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
+            } header: {
+                Text("Data")
+            }
+
+            Section {
                 Text("Account, subscription, cloud rendering and admin tools will appear when their secure services are connected.")
                     .font(.system(size: 12))
                     .foregroundStyle(VANTATheme.textSecondary)
@@ -46,6 +62,33 @@ struct SettingsView: View {
         .background(VANTATheme.background)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Clear compression history?",
+            isPresented: $isClearHistoryConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Clear History", role: .destructive) {
+                Task {
+                    do {
+                        try await NOVAExportHistoryStore.shared.clearHistory()
+                        historyAlertMessage = "Your compression history has been cleared. Exported videos and Photos copies were not deleted."
+                    } catch {
+                        historyAlertMessage = "VANTA could not clear compression history. \(error.localizedDescription)"
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears the History list only. It does not delete exported video files or videos saved in Photos.")
+        }
+        .alert("History", isPresented: Binding(
+            get: { historyAlertMessage != nil },
+            set: { if !$0 { historyAlertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { historyAlertMessage = nil }
+        } message: {
+            Text(historyAlertMessage ?? "")
+        }
     }
 }
 
