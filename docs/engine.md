@@ -312,7 +312,7 @@ The first independent NOVA pipeline source is now in `VANTAStudio/Core/Engine/NO
 
 The current code is an initial implementation, not a validated engine. It has not been compiled against the iOS 16 SDK, run in the simulator, or tested on physical hardware. In particular, confirm the imported VideoToolbox encoder-list dictionary bridging, AVAssetWriter orientation/dimension behaviour, audio/video timestamp synchronisation, writer cancellation semantics, output verification on rotated and variable-frame-rate media, and memory/thermal behaviour. Keep NOVA hidden from the user-facing engine selector until these checks pass.
 
-NOVA v0.1 intentionally supports H.264 MP4 and optional AAC audio with automatic system encoder selection. It does not yet support explicit software/hardware choice, HEVC, frame-rate conversion, audio passthrough, multiple audio tracks, subtitles, filters, HDR guarantees or custom rate-control modes. Capability reporting must not claim those features.
+NOVA v0.1 intentionally supports H.264 MP4 and optional AAC audio with automatic system encoder selection. The shared capability contract now includes supported execution modes, and NOVA reports only automatic selection. It does not yet support explicit software/hardware choice, HEVC, frame-rate conversion, audio passthrough, multiple audio tracks, subtitles, filters, HDR guarantees or custom rate-control modes. Capability reporting must not claim those features.
 
 Two runtime inventory tests were added in `VANTAStudioTests/NOVAEngineTests.swift`. They have not yet been executed by Xcode. The existing standalone Linux SwiftPM contract harness does not compile this AVFoundation/VideoToolbox implementation.
 
