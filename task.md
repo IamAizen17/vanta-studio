@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** Native media foundation and dual-engine transcoding  
+**Current phase:** UI refinement and NOVA codec validation  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -33,6 +33,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-004 | Test Run workflow | Done | Public Actions Test Run #157 completed repository checks, XcodeGen, scheme discovery, simulator build and all 21 XCTest cases with zero failures. |
 | FND-005 | Validate CI YAML and scripts | In Progress | The asset-generation workflow and Python/Swift scripts are added; run Test Run on the updated head to verify YAML, scripts, asset generation and Xcode compilation. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
+
+## Current milestone — Device diagnostics and codec validation
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| UI-007 | Redesign Device Information | In Progress | Use the branded About/Licenses visual language, grouped diagnostic cards, adaptive layout and copyable report; pass current-head iOS CI and device review. |
+| ENG-013 | Expose additional NOVA output codecs | In Progress | H.264 and HEVC are exposed only when VideoToolbox reports a compatible encoder. UI selection, AVAssetWriter settings, capability validation and independent output codec verification must agree. Add regression tests for codec mapping and unavailable-codec rejection. |
+| QA-006 | Validate build 6 | Ready | Run repository validation, XcodeGen, simulator build and XCTest. Then test H.264/HEVC exports, playback, size/quality, cancellation and thermal behaviour on the owner's iPhone. |
+| BE-002 | Supabase authentication planning | Backlog | After UI and codec verification, prepare Supabase Auth with Apple, Google OAuth and email; no auth implementation before the owner approves the architecture. |
 
 ## Phase 1 — Project and design
 
