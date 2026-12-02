@@ -120,8 +120,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: backend/package.json
 
       - name: Validate backend JavaScript and run API tests
         working-directory: backend
