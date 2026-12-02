@@ -64,9 +64,6 @@ struct MediaLibraryView: View {
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await model.refresh()
-        }
         .sheet(item: $selectedMedia) { media in
             VStack(alignment: .leading, spacing: 14) {
                 Image(systemName: "film")
