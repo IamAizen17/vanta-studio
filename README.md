@@ -4,7 +4,7 @@
 
 VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are now implemented, but no libhb or native encoder backend is connected. Compression/export, AI inference, account services and cloud rendering are not operational yet.
+> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are implemented. The planned dual-engine design uses ANVIL (HandBrake/libhb) and NOVA (an independently developed native AVFoundation/VideoToolbox engine), but neither encoder backend is connected yet. Compression/export, AI inference, account services and cloud rendering are not operational yet.
 
 ## Product goals
 
@@ -73,7 +73,7 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 | Area | Planned technology |
 |---|---|
 | App | Swift, SwiftUI |
-| Video engine | HandBrake/libhb as intended foundation, pending iOS proof of concept |
+| Engine A | ANVIL: HandBrake/libhb port, isolated in a separate owner-controlled repository and pending iOS/licence proof |\n| Engine B | NOVA: independently authored native AVFoundation/VideoToolbox pipeline |\n| Engine selection | User-selectable, capability-validated; no silent engine switching |
 | Apple media APIs | AVFoundation, VideoToolbox, CoreMedia, CoreVideo where appropriate |
 | AI | Core ML, Metal and Core Video, subject to compatibility |
 | Authentication | Supabase Auth |
@@ -87,7 +87,7 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 
 ### Engine and licensing gate
 
-HandBrake is GPL-2.0 licensed. Pin and audit the exact source and full dependency graph, prove iOS build feasibility, and decide a compatible distribution/licensing model before bundling it. A wrapper or private repository does not automatically remove copyleft obligations. See [docs/engine.md](docs/engine.md).
+HandBrake is GPL-2.0 licensed. ANVIL must remain isolated while its iOS build and distribution/licensing model are proven. NOVA is a separate implementation and must not copy HandBrake code or link to ANVIL. See [docs/engine.md](docs/engine.md).
 
 ## Architecture overview
 
