@@ -11,11 +11,6 @@ struct SettingsView: View {
                     Label("About VANTA STUDIO", systemImage: "info.circle")
                 }
 
-                NavigationLink {
-                    DeviceInformationView()
-                } label: {
-                    Label("Device Information", systemImage: "iphone")
-                }
             } header: {
                 Text("App")
             }
@@ -64,6 +59,12 @@ struct AboutView: View {
                 NavigationLink("Patch Notes") {
                     AboutPlaceholderView(title: "Patch Notes", message: "Release notes will be published with each app version.")
                 }
+                NavigationLink("Device Information") {
+                    DeviceInformationView()
+                }
+                NavigationLink("About the App") {
+                    AboutAppView()
+                }
                 NavigationLink("Licenses") {
                     AboutPlaceholderView(title: "Licenses", message: "Third-party notices will be listed here when dependencies are selected.")
                 }
@@ -81,6 +82,36 @@ struct AboutView: View {
         .scrollContentBackground(.hidden)
         .background(VANTATheme.background)
         .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AboutAppView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Precision video processing. Built for creators.")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+
+                Text("VANTA STUDIO is a native video workspace focused on reliable local media handling, advanced encoding and optional AI-assisted enhancement.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(VANTATheme.textSecondary)
+
+                Text("Core processing is designed to keep original media safe and run locally. Optional cloud services will be clearly identified before selected media is uploaded.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(VANTATheme.textSecondary)
+
+                Text("Some features shown in this beta are planned and are not yet available.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(VANTATheme.amber)
+            }
+            .padding(24)
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(VANTATheme.background.ignoresSafeArea())
+        .navigationTitle("About the App")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
