@@ -75,28 +75,39 @@ struct HomeView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 12) {
+            Image("VANTABrandMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(VANTATheme.cyan.opacity(0.22), lineWidth: 1)
+                }
+                .shadow(color: VANTATheme.cyan.opacity(0.16), radius: 14, y: 0)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
                 Text("VANTA")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
                     .tracking(3.2)
                     .foregroundStyle(VANTATheme.cyan)
 
-                Text("Studio")
-                    .font(.system(size: 27, weight: .bold))
+                Text("STUDIO")
+                    .font(.system(size: 23, weight: .bold, design: .rounded))
+                    .tracking(0.5)
                     .foregroundStyle(VANTATheme.textPrimary)
+
+                Text("Precision video processing")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(VANTATheme.textTertiary)
             }
 
-            Spacer()
-
-            Image(systemName: "waveform.path")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(VANTATheme.textSecondary)
-                .frame(width: 46, height: 46)
-                .background(VANTATheme.surface, in: Circle())
-                .overlay(Circle().stroke(VANTATheme.border, lineWidth: 1))
-                .accessibilityLabel("VANTA Studio")
+            Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("VANTA STUDIO. Precision video processing.")
     }
 
     private var heroCard: some View {
