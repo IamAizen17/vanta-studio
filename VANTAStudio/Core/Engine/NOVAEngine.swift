@@ -201,7 +201,6 @@ actor NOVAEngine: EncodingEngine {
         )
         try Task.checkCancellation()
         guard !cancelledJobs.contains(request.jobID) else {
-            operation.cancel()
             throw CancellationError()
         }
         activeOperations[request.jobID] = operation
