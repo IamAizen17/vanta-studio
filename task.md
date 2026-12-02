@@ -44,7 +44,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
-| UI-005 | Settings and About | In Progress | About menu includes patch notes, device information, About the App, licences and the functional local Library; version/build are dynamic. Patch-note content and third-party licence catalogue remain. |
+| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |
 
 ## Phase 2 — Backend
 
@@ -135,6 +135,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Verification: `swiftc -frontend -parse` passed on current snapshots of the media model, inspector and changed test files. A Linux Swift 6.2.1 runtime harness compiled the actual media model/library source (with a stub for Apple's security-scoped URL APIs) and passed checks for source preservation, empty staged-source preservation, path-safe filenames, collision handling and library listing. Eight media-model runtime assertions passed. These checks do not resolve Apple modules or type-check the iOS target, and the stub does not validate iOS security-scoped access. GitHub Actions runs #54 and #61 passed repository/documentation checks and XcodeGen generation, then failed during scheme discovery before `xcodebuild test`. Root cause: the discovery script read only `workspace.schemes`, while `xcodebuild -list -json` for a project returns `project.schemes`. Both Test Run and Manual IPA workflows now handle either JSON shape. Local fixtures passed for both project and workspace shapes; the workflow correction has not yet been exercised by a new Actions run. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
 - Corrected cancellation handling for Photos imports, made the Files picker use the broad movie content type, and renamed the Home section to Recent Media.
 - The media library now checks source size before moving staged files, so an empty source is rejected before the move can consume it. Display filenames are reduced to a safe last path component.
+- Replaced About placeholder screens with beta 0.1.0 patch notes and an accurate license disclosure for Apple frameworks, unselected third-party dependencies, the HandBrake licensing gate and the unselected project license.
 - Corrected both GitHub Actions scheme-discovery scripts to parse `workspace.schemes` or `project.schemes`; fixture tests cover both Xcode JSON response shapes.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
