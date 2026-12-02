@@ -58,6 +58,7 @@ jobs:
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
+          python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create VANTAStudio.xcodeproj."; exit 1; }
 
