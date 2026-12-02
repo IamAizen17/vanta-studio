@@ -1,52 +1,80 @@
 #!/usr/bin/env python3
-"""Materialize the checked-in VANTA brand PNG into Xcode asset catalogs."""
+"""Generate and validate the VANTA Xcode asset catalog images."""
 
 from __future__ import annotations
 
 import argparse
-import base64
-import hashlib
 import json
 import struct
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "VANTAStudio/Resources/Brand/VANTABrandMark.png.b64"
-EXPECTED_SHA256 = "84e3a203bb70a68798f46500f0739d51eca2322f87685d5ea9f0c6377dd9f7b3"
+GENERATOR = ROOT / "scripts/generate-brand-assets.swift"
 ASSETS = ROOT / "VANTAStudio/Resources/Assets.xcassets"
+APP_ICON = ASSETS / "AppIcon.appiconset"
+BRAND_MARK = ASSETS / "VANTABrandMark.imageset"
 OUTPUTS = {
-    ASSETS / "AppIcon.appiconset/AppIcon.png",
-    ASSETS / "VANTABrandMark.imageset/VANTABrandMark.png",
+    APP_ICON / "AppIcon.png",
+    BRAND_MARK / "VANTABrandMark.png",
 }
 
 
-def load_source() -> bytes:
-    encoded = SOURCE.read_text(encoding="ascii").strip()
-    data = base64.b64decode(encoded, validate=True)
-    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise SystemExit("Brand asset is not a PNG file.")
-    if len(data) < 24 or struct.unpack(">II", data[16:24]) != (1024, 1024):
-        raise SystemExit("Brand asset must be exactly 1024 x 1024 pixels.")
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != EXPECTED_SHA256:
-        raise SystemExit(f"Brand asset checksum mismatch: {digest}")
-    return data
+def validate_manifests() -> None:
+    expected = {
+        APP_ICON / "Contents.json": ("AppIcon.png", "universal", "ios", "1024x1024"),
+        BRAND_MARK / "Contents.json": ("VANTABrandMark.png", "universal", None, None),
+    }
+    for path, (filename, idiom, platform, size) in expected.items():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        images = data.get("images", [])
+        if len(images) != 1:
+            raise SystemExit(f"Expected one image entry in {path}")
+        image = images[0]
+        if image.get("filename") != filename or image.get("idiom") != idiom:
+            raise SystemExit(f"Invalid image entry in {path}")
+        if platform and image.get("platform") != platform:
+            raise SystemExit(f"Invalid platform in {path}")
+        if size and image.get("size") != size:
+            raise SystemExit(f"Invalid app icon size in {path}")
+        if data.get("info", {}).get("version") != 1:
+            raise SystemExit(f"Invalid asset catalog manifest version in {path}")
+
+
+def validate_pngs() -> None:
+    images = []
+    for path in OUTPUTS:
+        if not path.is_file():
+            raise SystemExit(f"Generated asset is missing: {path}")
+        data = path.read_bytes()
+        if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or len(data) < 24:
+            raise SystemExit(f"Generated asset is not a valid PNG: {path}")
+        if struct.unpack(">II", data[16:24]) != (1024, 1024):
+            raise SystemExit(f"Generated asset must be 1024 x 1024: {path}")
+        images.append(data)
+    if images[0] != images[1]:
+        raise SystemExit("App icon and in-app brand mark must use identical artwork.")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="Validate source without writing build assets.")
+    parser.add_argument("--check", action="store_true", help="Validate source and manifests without generating PNGs.")
     args = parser.parse_args()
-    data = load_source()
+    if not GENERATOR.is_file():
+        raise SystemExit("Swift brand asset generator is missing.")
+    validate_manifests()
     if args.check:
-        print("VANTA brand asset source is valid (1024x1024 PNG, SHA-256 verified).")
+        print("VANTA asset generator and Xcode catalog manifests are valid.")
         return
-    for destination in OUTPUTS:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(data)
-        if destination.stat().st_size != len(data):
-            raise SystemExit(f"Failed to write complete asset: {destination}")
-    print("Generated AppIcon and VANTABrandMark asset catalog images.")
+    for output in OUTPUTS:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["swift", str(GENERATOR), str(APP_ICON / "AppIcon.png"), str(BRAND_MARK / "VANTABrandMark.png")],
+        cwd=ROOT,
+        check=True,
+    )
+    validate_pngs()
+    print("Generated and verified the 1024 x 1024 VANTA app icon and in-app brand mark.")
 
 
 if __name__ == "__main__":
