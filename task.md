@@ -125,6 +125,18 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — VANTA brand identity and HandBrake feasibility baseline
+
+- Added a geometric cyan/blue VANTA mark and generated a matching 1024 × 1024 iOS AppIcon and in-app brand image from a Swift/Core Graphics source. Generated PNGs are build artifacts and are not committed; the source and asset catalog manifests are tracked.
+- Configured XcodeGen to compile the AppIcon asset catalog and replaced the Home header's generic waveform symbol with the VANTA mark, wordmark and brand line.
+- Updated both macOS build workflows to generate the asset images before XcodeGen. Repository validation checks the source generator, asset catalog manifests and app-icon build setting.
+- Owner confirmed the previous IPA installs and launches on a real device. This is recorded as a launch smoke test only; Photos/Files import, metadata inspection, playback and processing remain unverified on device.
+- Test Run #157 completed successfully: repository validation, XcodeGen, scheme discovery, simulator build and 21 XCTest cases passed with zero failures. Build IPA #31 remains the current installable artifact; no new IPA was created for this UI change.
+- Initial HandBrake 1.11.2 source inspection recorded the official source archive SHA-256 and identified the GPLv2 distribution gate, broad dependency graph, Darwin/macOS-specific source selection and macOS Metal target flags. No HandBrake code or binary was added.
+- ENG-001 is In Progress; ENG-002/ENG-003 remain Blocked pending the owner's GPL distribution decision and a reproducible iOS arm64 feasibility build.
+- Next: finish icon compilation verification in Test Run, then obtain an explicit GPL-compatible distribution decision before beginning the libhb proof of concept.
+
+
 ### 2026-12-02 — Safe local library deletion
 
 - Added an actor-isolated delete operation that accepts only regular files whose standardized parent directory is exactly the app's imported-media root. It rejects external URLs, nested paths, symbolic links and hidden import staging files.
