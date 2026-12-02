@@ -40,7 +40,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 |---|---|---|---|
 | IOS-001 | Create native SwiftUI app target | In Progress | XcodeGen app target and iOS 16 deployment configuration exist; first simulator build still required. |
 | IOS-002 | Establish app architecture | In Progress | Initial App/Core/Features separation and actor-isolated media library exist; review as services expand. |
-| UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; expand and audit accessibility. |
+| UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; Home/Library media rows and review metadata have VoiceOver grouping/hints. Full Dynamic Type, contrast and VoiceOver audit remains. |
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
@@ -136,6 +136,8 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Corrected cancellation handling for Photos imports, made the Files picker use the broad movie content type, and renamed the Home section to Recent Media.
 - The media library now checks source size before moving staged files, so an empty source is rejected before the move can consume it. Display filenames are reduced to a safe last path component.
 - Replaced About placeholder screens with beta 0.1.0 patch notes and an accurate license disclosure for Apple frameworks, unselected third-party dependencies, the HandBrake licensing gate and the unselected project license.
+- Added VoiceOver grouping and action hints to Home and Library media rows, hid decorative chevrons/empty-state symbols from accessibility, and labelled review loading states and metadata rows.
+- UI-001/UI-005 remain In Progress pending simulator/device layout and accessibility validation.
 - Corrected both GitHub Actions scheme-discovery scripts to parse `workspace.schemes` or `project.schemes`; fixture tests cover both Xcode JSON response shapes.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
