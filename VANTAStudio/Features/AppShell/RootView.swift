@@ -1,0 +1,89 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var selectedTab: AppTab = .home
+
+    var body: some View {
+        Group {
+            if horizontalSizeClass == .regular {
+                NavigationSplitView {
+                    List(selection: $selectedTab) {
+                        Section("Workspace") {
+                            ForEach(AppTab.allCases) { tab in
+                                Label(tab.title, systemImage: tab.symbol)
+                                    .tag(tab)
+                            }
+                        }
+                    }
+                    .listStyle(.sidebar)
+                    .navigationTitle("VANTA STUDIO")
+                } detail: {
+                    NavigationStack {
+                        destination(for: selectedTab)
+                    }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    NavigationStack {
+                        destination(for: selectedTab)
+                    }
+
+                    BottomNavigationBar(selection: $selectedTab)
+                }
+                .background(VANTATheme.background)
+            }
+        }
+        .tint(VANTATheme.cyan)
+    }
+
+    @ViewBuilder
+    private func destination(for tab: AppTab) -> some View {
+        switch tab {
+        case .home:
+            HomeView(onSelectTab: { selectedTab = $0 })
+        case .queue:
+            QueueView()
+        case .aiStudio:
+            AIStudioView()
+        case .settings:
+            SettingsView()
+        }
+    }
+}
+
+private struct BottomNavigationBar: View {
+    @Binding var selection: AppTab
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(AppTab.allCases) { tab in
+                Button {
+                    selection = tab
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 18, weight: selection == tab ? .semibold : .regular))
+                        Text(tab.title)
+                            .font(.system(size: 10, weight: selection == tab ? .semibold : .medium))
+                    }
+                    .foregroundStyle(selection == tab ? VANTATheme.cyan : VANTATheme.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selection == tab ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 7)
+        .background(VANTATheme.backgroundSecondary)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(VANTATheme.border)
+                .frame(height: 1)
+        }
+    }
+}
