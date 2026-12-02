@@ -138,7 +138,7 @@ struct PatchNotesView: View {
                     Text("VANTA STUDIO")
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text(AppVersion.display)
+                    Text("Beta 0.1.0 · Initial Release")
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(VANTATheme.cyan)
                 }
