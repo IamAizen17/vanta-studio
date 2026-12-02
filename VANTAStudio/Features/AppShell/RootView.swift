@@ -10,6 +10,7 @@ struct RootNavigationDepthKey: PreferenceKey {
 
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
     @State private var navigationDepth = 0
@@ -58,6 +59,10 @@ struct RootView: View {
             }
         }
         .tint(VANTATheme.cyan)
+        .onOpenURL { url in
+            selectTab(.home)
+            importModel.importExternalFile(url)
+        }
     }
 
     private func selectTab(_ tab: AppTab) {
@@ -70,7 +75,7 @@ struct RootView: View {
     private func destination(for tab: AppTab) -> some View {
         switch tab {
         case .home:
-            HomeView(onSelectTab: selectTab)
+            HomeView(onSelectTab: selectTab, importModel: importModel)
         case .queue:
             QueueView()
         case .aiStudio:
