@@ -28,7 +28,50 @@ This direction does not by itself settle whether a proprietary iOS app that link
 
 Evidence: [HandBrake 1.11.2 release](https://github.com/HandBrake/HandBrake/releases), [official source checksums](https://github.com/HandBrake/HandBrake/wiki/Checksums), [HandBrake licence](https://github.com/HandBrake/HandBrake/blob/1.11.2/LICENSE), [source build definitions](https://github.com/HandBrake/HandBrake/tree/1.11.2/make).
 
-## 2.2 Intended technology
+## 2.2 iOS feasibility findings and implementation strategy
+
+The current HandBrake documentation describes its VideoToolbox hardware encoders as supported on Macs, not iPhones or iPads. This is an important boundary: Apple's VideoToolbox framework itself is available to iOS apps, but that does not make HandBrake's existing macOS VideoToolbox backend portable to iOS. HandBrake's documented VideoToolbox implementation and the `libhb/platform/macosx` sources must be treated as macOS-specific until an iOS build proves otherwise.
+
+Apple exposes `VTCompressionSession` for application-controlled video compression. An iOS implementation can therefore be technically possible through a dedicated iOS encoder adapter, but that would be a port/new backend, not simply enabling HandBrake's Mac encoder. Hardware availability, supported codecs, profiles, dimensions, rate-control properties and bit depth must be discovered at runtime. The app must not infer hardware support from device model alone.
+
+The pinned libhb C API exposes a viable control surface: process initialization (`hb_global_init` / `hb_global_init_no_hardware`), handle creation (`hb_init`), asynchronous source scanning (`hb_scan`), title enumeration (`hb_get_titles`), job creation (`hb_job_init_by_index`), job submission (`hb_add`), start/pause/resume/stop (`hb_start`, `hb_pause`, `hb_resume`, `hb_stop`), state inspection (`hb_get_state` / `hb_get_state2`) and handle cleanup (`hb_close`, `hb_global_close`). These are C APIs with HandBrake-owned structures and threads. Swift must not directly manage those structures or assume calls are safe from arbitrary concurrent queues.
+
+### Required staged build
+
+1. **Source and dependency inventory:** pin every source archive and commit; verify checksums/signatures; generate a complete SPDX/CycloneDX-style inventory with direct/transitive licences, configure flags and enabled codecs/filters. Exclude FDK AAC. Do not use unpinned package-manager resolution in release builds.
+2. **Minimal iOS arm64 static build:** use the Xcode iPhoneOS SDK and Apple Clang with an explicit iOS deployment target. Start with the smallest software-only feature set that can scan a normal MP4 and produce H.264/AAC MP4. Exclude DVD/Blu-ray, GUI, updater, macOS-only platform code, Metal filters, Core Audio macOS modules and optional codecs not required by the first proof. A no-hardware runtime flag does not remove macOS-only source files or link dependencies at compile time.
+3. **Native sample proof:** link the static libraries into a minimal iOS host app through a narrow C ABI. Scan one bundled test clip, create a job, encode to a unique temporary output, independently inspect the output with AVFoundation, and compare duration, streams and decode integrity.
+4. **Cancellation and ownership:** prove that cancellation stops scan/encode work, all libhb threads terminate, callbacks cannot outlive their owner, all C allocations/handles are released, and partial output is removed. Test cancellation during scan, encode and finalization.
+5. **Hardware encoder experiment:** only after the software-only path passes, implement or adapt an iOS-specific VideoToolbox encoder work object. Verify hardware use from VideoToolbox-reported properties, not from a requested flag. Test H.264 first, then HEVC only when the device reports support. Compare quality at matched bitrate, speed, peak memory, energy and thermal impact against software x264.
+6. **Feature expansion:** add codecs, audio formats, subtitles, filters, HDR and higher bit depths one at a time, each with a build flag, licence record, compatibility test and output-validation fixture. Do not include every upstream module by default.
+7. **Release integration:** produce deterministic device archives, record library versions/build flags/SBOM and notices, validate arm64 linkage and App Store packaging, and publish the exact corresponding source required by the approved GPL distribution model.
+
+### Initial codec scope
+
+The first acceptance target should be deliberately narrow: MP4 input, H.264 video output, AAC audio output, source audio passthrough where valid, one active encode, no AI filters, no hardware-acceleration promise and no subtitle conversion. This validates the demux/decode/filter/sync/encode/mux lifecycle before adding expensive modules. Hardware H.264 and HEVC are separate later gates. AV1, x265, SVT-AV1, VP9, optical-disc readers, broad subtitle/font stacks and GPU filters should remain disabled until there is a concrete product requirement and device/build evidence.
+
+### iOS job execution
+
+The engine must run outside the main actor and expose only normalized, immutable events to SwiftUI. Start with one active local encode. Persist job identity, source reference, temporary output path, configuration version, engine version and last durable state. A process termination must reconcile the queue and remove or quarantine partial outputs; it must never report an interrupted job as completed.
+
+For newer iOS versions, evaluate `BGContinuedProcessingTask` for user-initiated exports that should continue after the app backgrounds. Apple documents this as a foreground-started continuous task suitable for video export, with system-visible progress and cancellation. GPU use in the background requires the Background GPU Access entitlement and runtime support. The app targets iOS 16, so this must be availability-gated; older systems need a foreground-first policy, a short UIKit background assertion for cleanup, and interruption/recovery rather than a promise of uninterrupted background encoding. Force-quitting the app still cancels continuous processing.
+
+### Proof gates before app integration
+
+- Reproducible iOS arm64 dependency build from pinned source.
+- Link and launch on a physical iPhone/iPad, not only Simulator.
+- Real H.264/AAC transcode with independent AVFoundation verification.
+- No source modification, no output collision, no leaked temporary files.
+- Cancellation during active work with clean thread/resource shutdown.
+- Peak resident memory, CPU, elapsed time, energy and thermal measurements.
+- Background/foreground and force-quit recovery behaviour.
+- Complete dependency licence inventory and qualified review of GPL linkage/corresponding-source obligations.
+
+**Current decision:** keep the VANTA app independent of libhb until the minimal iOS build and distribution review pass. Do not add a speculative Swift bridge, fake encoder capabilities or a fallback that silently changes quality/codec settings.
+
+Evidence: [HandBrake VideoToolbox documentation](https://handbrake.fr/docs/en/latest/technical/video-videotoolbox.html), [HandBrake 1.11.2 libhb API reference](https://fossies.org/dox/HandBrake-1.11.2-source/handbrake_8h.html), [Apple VideoToolbox](https://developer.apple.com/documentation/VideoToolbox), [Apple VTCompressionSession](https://developer.apple.com/documentation/VideoToolbox/VTCompressionSession), [Apple long-running iOS tasks](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados).
+
+## 2.3 Intended technology
 
 ### HandBrake
 
