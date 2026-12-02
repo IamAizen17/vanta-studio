@@ -61,7 +61,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 source archive candidate and published SHA-256 recorded; resolve signed tag commit and complete dependency/licence inventory. |
+| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag commit and source archive SHA-256 recorded; complete dependency/licence inventory and confirm distribution strategy. |
 | ENG-002 | Decide GPL/distribution model | Blocked | Owner approves legally reviewed distribution approach before source/binary integration. |
 | ENG-003 | Build libhb for iOS arm64 | Blocked | Reproducible build with documented toolchain. |
 | ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
