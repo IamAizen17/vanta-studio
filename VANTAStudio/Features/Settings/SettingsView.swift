@@ -119,7 +119,7 @@ struct AboutAppView: View {
 struct DeviceInformationView: View {
     var body: some View {
         List {
-            LabeledContent("Device", value: UIDevice.current.model)
+            LabeledContent("Device Type", value: UIDevice.current.model)
             LabeledContent("Operating System", value: UIDevice.current.systemVersion)
             LabeledContent("App Version", value: AppVersion.display)
         }
