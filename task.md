@@ -72,7 +72,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files import copies source videos into app-local storage and lists them; metadata/thumbnail validation remains. |
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, display dimensions, nominal FPS, video codec, container and audio tracks; cached thumbnails and a media review screen are implemented. Simulator and physical-device validation remain.
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -123,6 +123,16 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — Media inspection and review
+
+- Added an AVFoundation media inspector that reads duration, transformed display dimensions, nominal frame rate, video codec, container description and audio codec/channel/sample-rate details without loading the full video into memory.
+- Added bounded 1280×720 JPEG preview generation using AVAssetImageGenerator and a SHA-256-keyed cache in the app Caches directory. Thumbnail generation runs away from the main actor and uses temporary files before finalization.
+- Added a media review screen with AVPlayer preview, metadata, recoverable inspection errors and a disabled compressor continuation until the local engine is validated.
+- Connected Home recent-media rows and the local Library to cached thumbnails and the review screen.
+- Added unit coverage for duration, resolution/aspect ratio and frame-rate formatting.
+- Verification: repository reads/writes completed. XcodeGen/Xcode compilation and simulator tests are not yet available from this environment; the next GitHub Actions run must validate AVFoundation API availability and Swift compilation. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
+- Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
 ### 2026-12-02 — Native app foundation
 
