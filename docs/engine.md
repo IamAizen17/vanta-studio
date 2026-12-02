@@ -304,3 +304,16 @@ HandBrake's compiled build is GPLv2 and its dependency licences must be inventor
 5. Expose only capabilities proven on the current device and OS. Keep the second engine unavailable in the UI until its physical-device proof passes.
 
 **Current status:** the shared contract exists, but neither ANVIL nor NOVA is connected to a working encoder. No compression engine is currently operational.
+
+
+## 17. NOVA implementation checkpoint
+
+The first independent NOVA pipeline source is now in `VANTAStudio/Core/Engine/NOVAEngine.swift`. It uses AVAssetReader track outputs for video and PCM audio, AVAssetWriter for H.264/AAC MP4 output, and VideoToolbox's encoder inventory for runtime H.264 capability mapping. Sample buffers are pumped only when each writer input is ready, with separate serial queues and one active job. It preserves source sample timestamps and the source preferred transform, rejects unsupported frame-rate conversion and explicit software/hardware selection, writes to a unique partial MP4, verifies the completed file through AVFoundation, and only then moves it to the requested destination. The original source is never modified.
+
+The current code is an initial implementation, not a validated engine. It has not been compiled against the iOS 16 SDK, run in the simulator, or tested on physical hardware. In particular, confirm the imported VideoToolbox encoder-list dictionary bridging, AVAssetWriter orientation/dimension behaviour, audio/video timestamp synchronisation, writer cancellation semantics, output verification on rotated and variable-frame-rate media, and memory/thermal behaviour. Keep NOVA hidden from the user-facing engine selector until these checks pass.
+
+NOVA v0.1 intentionally supports H.264 MP4 and optional AAC audio with automatic system encoder selection. It does not yet support explicit software/hardware choice, HEVC, frame-rate conversion, audio passthrough, multiple audio tracks, subtitles, filters, HDR guarantees or custom rate-control modes. Capability reporting must not claim those features.
+
+Two runtime inventory tests were added in `VANTAStudioTests/NOVAEngineTests.swift`. They have not yet been executed by Xcode. The existing standalone Linux SwiftPM contract harness does not compile this AVFoundation/VideoToolbox implementation.
+
+ANVIL implementation remains blocked until the owner supplies a separate engine repository. The connected GitHub integration currently has no repository-creation action. Keep all HandBrake source, derived patches, build scripts and dependency source out of this app repository.
