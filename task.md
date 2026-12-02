@@ -132,7 +132,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Connected Home recent-media rows and the local Library to cached thumbnails and the review screen.
 - Added seven unit tests for duration formatting/overflow, display resolution/aspect ratio, missing and reported frame rates, and audio-track formatting.
 - Added explicit library-loading states to Home and Library so an asynchronous initial scan is not shown as an empty library.
-- Verification: repository reads/writes completed. XcodeGen/Xcode compilation and simulator tests are not yet available from this environment; the next GitHub Actions run must validate AVFoundation API availability and Swift compilation. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
+- Verification: repository read-backs completed. `swiftc -frontend -parse` passed for local snapshots of the new media model, inspector, review view, thumbnail view and metadata tests. This is syntax parsing only; it does not resolve Apple modules or type-check the iOS target. XcodeGen and xcodebuild are unavailable in this Linux environment, and no GitHub Actions run/status check was returned for the current head. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
 ### 2026-12-02 — Native app foundation
