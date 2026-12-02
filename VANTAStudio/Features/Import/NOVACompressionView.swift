@@ -126,7 +126,7 @@ final class NOVACompressionViewModel: ObservableObject {
                 do {
                     try await historyStore.add(record)
                 } catch {
-                    photosSaveStatus = "Export complete, but history could not be saved: \\(error.localizedDescription)"
+                    photosSaveStatus = "Export complete, but history could not be saved: \(error.localizedDescription)"
                 }
                 await saveCompletedExportToPhotos(result.outputURL)
             } catch is CancellationError {
@@ -399,7 +399,7 @@ struct NOVACompressionView: View {
                         .foregroundStyle(VANTATheme.textSecondary)
                     Text(outputSize < model.media.fileSize
                          ? "Reduced by \(ByteCountFormatter.string(fromByteCount: model.media.fileSize - outputSize, countStyle: .file))."
-                         : "Output is \\(ByteCountFormatter.string(fromByteCount: outputSize - model.media.fileSize, countStyle: .file)) larger than the source.")
+                         : "Output is \(ByteCountFormatter.string(fromByteCount: outputSize - model.media.fileSize, countStyle: .file)) larger than the source.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(outputSize < model.media.fileSize ? VANTATheme.teal : VANTATheme.amber)
                     ShareLink(item: outputURL) {
