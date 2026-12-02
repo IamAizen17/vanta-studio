@@ -9,7 +9,7 @@ This directory is the root of the separate Vercel backend project. Link the repo
 | GET | `/api/v1/health` | Public | Liveness check. |
 | GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
 | GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
-| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, active-account, subscription and usage-event metrics for the last 30 days. |
+| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, usage-event, subscription and usage-event metrics for the last 30 days. |
 
 Protected requests use:
 
