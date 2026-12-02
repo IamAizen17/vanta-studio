@@ -320,12 +320,17 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
             .appendingPathExtension("partial.mp4")
 
         let reader: AVAssetReader
-        let writer: AVAssetWriter
         do {
             reader = try AVAssetReader(asset: asset)
-            writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
         } catch {
             throw NOVAEngineError.readerCreationFailed
+        }
+
+        let writer: AVAssetWriter
+        do {
+            writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
+        } catch {
+            throw NOVAEngineError.writerCreationFailed
         }
 
         let targetDisplay = request.configuration.outputDimensions ??
