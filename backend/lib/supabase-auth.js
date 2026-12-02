@@ -58,6 +58,30 @@ async function verifySupabaseAccessToken(
   }
 }
 
+async function authenticateRequest(request, options) {
+  const accessToken = readBearerToken(request);
+  if (!accessToken) {
+    return {
+      ok: false,
+      status: 401,
+      code: "AUTHENTICATION_REQUIRED",
+      message: "A valid bearer access token is required."
+    };
+  }
+
+  const result = await verifySupabaseAccessToken(accessToken, options);
+  if (!result.ok) {
+    return {
+      ...result,
+      message: result.status === 401
+        ? "The session is invalid or has expired."
+        : "Authentication is temporarily unavailable."
+    };
+  }
+
+  return { ...result, accessToken };
+}
+
 function readBearerToken(request) {
   const header = request.headers.authorization;
   if (typeof header !== "string") {
@@ -68,4 +92,8 @@ function readBearerToken(request) {
   return match ? match[1] : null;
 }
 
-module.exports = { readBearerToken, verifySupabaseAccessToken };
+module.exports = {
+  authenticateRequest,
+  readBearerToken,
+  verifySupabaseAccessToken
+};
