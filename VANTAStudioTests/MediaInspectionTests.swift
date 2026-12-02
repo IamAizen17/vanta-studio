@@ -50,6 +50,23 @@ final class MediaInspectionTests: XCTestCase {
         XCTAssertEqual(inspection.formattedDuration, "Unknown")
     }
 
+    func testNegativeDurationIsNotFormattedAsAValidTime() {
+        let inspection = makeInspection(duration: -1)
+
+        XCTAssertEqual(inspection.formattedDuration, "Unknown")
+    }
+
+    func testNonFiniteAudioSampleRateIsOmitted() {
+        let track = AudioTrackInspection(
+            id: 0,
+            codec: "AAC",
+            channelCount: 2,
+            sampleRate: .infinity
+        )
+
+        XCTAssertEqual(track.formattedDescription, "AAC · 2 ch")
+    }
+
     private func makeInspection(
         duration: TimeInterval = 0,
         width: Int = 1_920,
@@ -62,7 +79,7 @@ final class MediaInspectionTests: XCTestCase {
             height: height,
             frameRate: frameRate,
             videoCodec: "H.264",
-            container: "MPEG-4 movie",
+            fileExtension: "MP4",
             audioTracks: [],
             thumbnailURL: nil
         )
