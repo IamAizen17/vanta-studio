@@ -17,6 +17,6 @@ build/
 *.xcuserstate
 xcuserdata/
 
-# Generated from the checked-in brand PNG source before XcodeGen
+# Generated from the Swift vector source before XcodeGen
 VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/VANTABrandMark.png
