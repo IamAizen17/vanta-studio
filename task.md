@@ -518,3 +518,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Discord community button is pending the owner's actual server invite URL; no invite has been invented.
 - Verification: source changes and repository read-back only at this point. Current-head XcodeGen, simulator build, XCTest and physical-device onboarding/transition tests remain pending.
 - Next: add the confirmed Discord invite destination, then run CI and finish UI acceptance before beginning Supabase Auth/PostgreSQL integration planning.
+
+
+### 2026-12-02 — Beta 0.1.2 build 6 Device Information and HEVC milestone
+
+- Redesigned Device Information as a scroll-based set of grouped information cards matching About the App and Licenses, with a shared header hierarchy, surface treatment, border, spacing and key/value rows.
+- Updated `docs/design.md` with the Device Information visual language and the runtime-gated codec selection contract.
+- Extended NOVA's VideoToolbox inventory mapping to H.264 and HEVC. The compressor offers only codecs reported by the current device, uses codec-specific AVAssetWriter settings, and verifies the completed MP4's actual codec subtype before committing the export.
+- Updated compressor and export metadata to show the selected codec; added contract coverage for a reported HEVC encoder and runtime inventory validation.
+- Incremented `CURRENT_PROJECT_VERSION` to 6. Google OAuth is confirmed as an additional provider for the later Supabase Auth milestone alongside Sign in with Apple and email; no auth integration is included in this build.
+- Verification pending: current-head XcodeGen generation, simulator build and XCTest through GitHub Actions. Physical-device H.264/HEVC encoding, playback compatibility, audio sync, cancellation, memory and thermal checks remain required.
+- Next: complete build 6 CI and physical-device codec acceptance. After the UI/codec milestone is accepted, plan Supabase Auth with Apple OAuth, Google OAuth and email, Supabase PostgreSQL/RLS, Resend, entitlement boundaries and account lifecycle before implementing auth.
