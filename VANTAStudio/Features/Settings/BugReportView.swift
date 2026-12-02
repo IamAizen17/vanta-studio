@@ -55,7 +55,7 @@ struct BugReportView: View {
             Section("Diagnostics") {
                 LabeledContent("App version", value: AppVersion.display)
                 LabeledContent("Device", value: UIDevice.current.model)
-                Text("The report includes the model identifier, iOS version, memory and thermal diagnostics. It is not uploaded automatically.")
+                Text("The report includes the resolved device model, iOS version, installed RAM, storage and thermal diagnostics. It is not uploaded automatically.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
             }
