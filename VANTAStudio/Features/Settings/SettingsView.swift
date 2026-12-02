@@ -391,67 +391,163 @@ struct DeviceInformationSnapshot {
     }
 }
 
+private struct DeviceInformationRowModel: Identifiable {
+    let title: String
+    let value: String
+    let symbol: String
+
+    var id: String { title }
+}
+
+private struct DeviceInformationSectionCard: View {
+    let title: String
+    let symbol: String
+    let rows: [DeviceInformationRowModel]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label(title.uppercased(), systemImage: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.1)
+                .foregroundStyle(VANTATheme.cyan)
+                .padding(.bottom, 12)
+
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: row.symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(VANTATheme.textTertiary)
+                        .frame(width: 20)
+                    Text(row.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                    Spacer(minLength: 12)
+                    Text(row.value)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                        .multilineTextAlignment(.trailing)
+                        .textSelection(.enabled)
+                }
+                .padding(.vertical, 11)
+                .accessibilityElement(children: .combine)
+
+                if index < rows.count - 1 {
+                    Rectangle()
+                        .fill(VANTATheme.border.opacity(0.7))
+                        .frame(height: 1)
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(VANTATheme.border, lineWidth: 1)
+        }
+    }
+}
+
 struct DeviceInformationView: View {
     @State private var snapshot = DeviceInformationSnapshot.current()
     @State private var copied = false
 
+    private var deviceRows: [DeviceInformationRowModel] {
+        [
+            .init(title: "Model", value: snapshot.modelName, symbol: "iphone"),
+            .init(title: "Operating system", value: snapshot.operatingSystem, symbol: "gear")
+        ]
+    }
+
+    private var hardwareRows: [DeviceInformationRowModel] {
+        [
+            .init(title: "Installed RAM", value: snapshot.physicalMemory, symbol: "memorychip"),
+            .init(title: "Total storage", value: snapshot.totalStorage, symbol: "internaldrive"),
+            .init(title: "Available storage", value: snapshot.availableStorage, symbol: "externaldrive"),
+            .init(title: "Thermal state", value: snapshot.thermalState, symbol: "thermometer")
+        ]
+    }
+
+    private var applicationRows: [DeviceInformationRowModel] {
+        [
+            .init(title: "App version", value: snapshot.appVersion, symbol: "app")
+        ]
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 15) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("DEVICE OVERVIEW")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(VANTATheme.cyan)
-                    Text("Your device")
-                        .font(.system(size: 23, weight: .bold, design: .rounded))
-                        .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Hardware, system and VANTA installation details reported by iOS.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(VANTATheme.textSecondary)
+            VStack(alignment: .leading, spacing: 18) {
+                ZStack(alignment: .leading) {
+                    LinearGradient(
+                        colors: [VANTATheme.surfaceRaised, VANTATheme.backgroundSecondary, VANTATheme.surface],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Circle()
+                        .stroke(VANTATheme.cyan.opacity(0.18), lineWidth: 1)
+                        .frame(width: 180, height: 180)
+                        .offset(x: 230, y: -58)
+                    Circle()
+                        .stroke(VANTATheme.blue.opacity(0.2), lineWidth: 1)
+                        .frame(width: 124, height: 124)
+                        .offset(x: 260, y: -30)
+                    VStack(alignment: .leading, spacing: 9) {
+                        Image(systemName: "iphone.gen3")
+                            .font(.system(size: 25, weight: .medium))
+                            .foregroundStyle(VANTATheme.cyan)
+                            .frame(width: 52, height: 52)
+                            .background(VANTATheme.cyan.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                        Text("DEVICE INFORMATION")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.2)
+                            .foregroundStyle(VANTATheme.cyan)
+                        Text(snapshot.modelName)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Text("Hardware, system and VANTA application details.")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                        Text(snapshot.appVersion.uppercased())
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(1)
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+                    .padding(22)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(VANTATheme.border, lineWidth: 1)
                 }
 
-                informationCard(title: "Device", symbol: "iphone") {
-                    informationRow("Model", value: snapshot.modelName)
-                    informationRow("Operating system", value: snapshot.operatingSystem)
-                }
-
-                informationCard(title: "Hardware & Storage", symbol: "cpu") {
-                    informationRow("Installed RAM", value: snapshot.physicalMemory)
-                    informationRow("Total storage", value: snapshot.totalStorage)
-                    informationRow("Available storage", value: snapshot.availableStorage)
-                    informationRow("Thermal state", value: snapshot.thermalState)
-                }
-
-                informationCard(title: "Application", symbol: "app") {
-                    informationRow("App version", value: snapshot.appVersion)
-                }
+                DeviceInformationSectionCard(title: "Device", symbol: "iphone", rows: deviceRows)
+                DeviceInformationSectionCard(title: "Hardware", symbol: "cpu", rows: hardwareRows)
+                DeviceInformationSectionCard(title: "Application", symbol: "app", rows: applicationRows)
 
                 Button {
                     UIPasteboard.general.string = snapshot.copyText
                     copied = true
                 } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                            .foregroundStyle(VANTATheme.cyan)
-                        Text(copied ? "Copied Device Report" : "Copy Device Information")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(VANTATheme.textPrimary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(VANTATheme.textTertiary)
-                    }
-                    .padding(17)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
-                    .contentShape(Rectangle())
+                    Label(
+                        copied ? "Copied Device Report" : "Copy Device Information",
+                        systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc"
+                    )
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(VANTATheme.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .buttonStyle(.plain)
+                .accessibilityHint("Copies the current device and application report to the clipboard.")
+
+                Text("Values are reported by iOS and may change with storage use or device thermal conditions.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20)
-            .frame(maxWidth: 720)
+            .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
         .background(VANTATheme.background.ignoresSafeArea())
@@ -462,38 +558,8 @@ struct DeviceInformationView: View {
             snapshot = DeviceInformationSnapshot.current()
         }
     }
-
-    private func informationCard<Content: View>(
-        title: String,
-        symbol: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(VANTATheme.textPrimary)
-            content()
-        }
-        .padding(17)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
-    }
-
-    private func informationRow(_ title: String, value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(VANTATheme.textSecondary)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(VANTATheme.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .textSelection(.enabled)
-        }
-    }
 }
+
 private enum PatchNoteCategory: String, CaseIterable, Identifiable {
     case new = "New"
     case fixed = "Fixed"
@@ -526,6 +592,11 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
+            PatchNoteEntry(id: "b6-improved-device-info", category: .improved, title: "Device Information redesign", detail: "Device diagnostics now use the same branded hero and grouped information cards as About the App and Licenses."),
+            PatchNoteEntry(id: "b6-improved-codecs", category: .new, title: "HEVC output support", detail: "NOVA exposes HEVC when the device reports a compatible encoder, alongside H.264. Unsupported codecs remain unavailable.")
+        ]),
+
         PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
             PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
             PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
