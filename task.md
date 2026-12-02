@@ -128,6 +128,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — External-open navigation reset
+
+- Ensured an external Files open event resets the active adaptive NavigationStack before selecting Home and starting import. This prevents an About or other pushed detail screen from remaining above the import destination.
+- Applied the reset to both iPhone and iPad navigation stacks. Swift parser accepted the updated root view snapshot; full iOS type-check and UI/device verification remain pending.
+
+
 ### 2026-12-02 — GitHub Actions trigger audit
 
 - Queried the repository Actions run collection for branch `test-flight`. The newest returned Test Run is #236 on an earlier commit and is cancelled; the latest returned IPA workflow is #88 on an earlier non-marker commit and is skipped.
@@ -156,7 +162,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 - Added a supported-video URL validator for local file URLs and the video extensions declared by the app. Non-file URLs and unsupported document types are rejected before import.
 - Moved the Home import view model's ownership to the app shell and inject it into Home, so external open events and in-app pickers use the same import state and library refresh path.
-- Added root-level `.onOpenURL` handling. Opening a supported video in VANTA selects Home and passes the security-scoped URL to the existing media-library actor.
+- Added root-level `.onOpenURL` handling. Opening a supported video in VANTA resets the adaptive navigation stack, selects Home and passes the security-scoped URL to the existing media-library actor.
 - The external-open path reuses the existing NSFileCoordinator read, 1 MiB streaming copy, capacity preflight, progress, cancellation, staging cleanup and byte-count verification. It copies into VANTA storage and does not move or modify the Files source.
 - Added the MPEG document UTI declaration and unit coverage for supported extensions, non-video files and remote URLs.
 - Verification is pending: this environment has not run XcodeGen, iOS simulator XCTest or a physical-device Files provider flow. A previous baseline marker commit returned no GitHub Actions run or artifact. This commit is marked for a fresh unsigned IPA archive and the Test Run workflow; inspect actual run results before claiming success.
