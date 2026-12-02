@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          required=(README.md task.md docs/design.md docs/engine.md docs/workflow.md docs/bugs-and-limitations.md .github/workflows/manual-ipa.yml .github/workflows/test-run.yml)
+          required=(AGENTS.md README.md task.md project.yml docs/design.md docs/engine.md docs/workflow.md docs/bugs-and-limitations.md .github/workflows/manual-ipa.yml .github/workflows/test-run.yml)
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty: $file"; exit 1; }
             echo "Found $file"
@@ -47,12 +47,20 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec project.yml
       - name: Discover Xcode project and shared scheme
         id: discover
         shell: bash
         run: |
           set -euo pipefail
-          WORKSPACE="$(find . -maxdepth 5 -name '*.xcworkspace' -print | sort | head -n 1 || true)"
+          WORKSPACE="$(find . -maxdepth 6 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -print | sort | head -n 1 || true)"
           PROJECT="$(find . -maxdepth 5 -name '*.xcodeproj' -print | sort | head -n 1 || true)"
           if [[ -n "$WORKSPACE" ]]; then
             PROJECT_PATH="$WORKSPACE"
