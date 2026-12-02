@@ -312,7 +312,7 @@ The first independent NOVA pipeline source is now in `VANTAStudio/Core/Engine/NO
 
 The current code is an initial implementation, not a validated engine. It has not been compiled against the iOS 16 SDK, run in the simulator, or tested on physical hardware. In particular, confirm the imported VideoToolbox encoder-list dictionary bridging, AVAssetWriter orientation/dimension behaviour, audio/video timestamp synchronisation, writer cancellation semantics, output verification on rotated and variable-frame-rate media, and memory/thermal behaviour. Keep NOVA hidden from the user-facing engine selector until these checks pass.
 
-NOVA v0.1 intentionally supports H.264 MP4 and optional AAC audio with automatic system encoder selection. The shared capability contract now includes supported execution modes, and NOVA reports only automatic selection. It does not yet support explicit software/hardware choice, HEVC, frame-rate conversion, audio passthrough, multiple audio tracks, subtitles, filters, HDR guarantees or custom rate-control modes. Capability reporting must not claim those features.
+NOVA currently supports H.264 and HEVC MP4 output when VideoToolbox reports a compatible system encoder, optional AAC audio, automatic system encoder selection and source frame-rate preservation. The app filters codec choices using the runtime encoder inventory and independently verifies the selected codec in the completed output. It does not support explicit software/hardware selection, frame-rate conversion, audio passthrough, multiple audio tracks, subtitles, filters, HDR guarantees or custom rate-control modes. HEVC remains subject to physical-device encoding, playback and thermal validation.
 
 Two runtime inventory tests were added in `VANTAStudioTests/NOVAEngineTests.swift`. They have not yet been executed by Xcode. The existing standalone Linux SwiftPM contract harness does not compile this AVFoundation/VideoToolbox implementation.
 
@@ -325,7 +325,7 @@ NOVA now has a first end-to-end app workflow on the working branch. The media re
 
 The planner derives a conservative target bitrate from the imported file's average bitrate (file bytes and duration), the selected profile, output pixel count and nominal frame rate. The high-quality profile is the default and targets 92% of the estimated source video bitrate, subject to a resolution/frame-rate ceiling. Audio is re-encoded to AAC at a capped bitrate. This is bitrate targeting, not a perceptual quality guarantee or a CRF-equivalent rate-control mode. Actual output size and visual quality depend on the source, motion, codec, encoder implementation and device.
 
-NOVA currently supports a single H.264 video track, at most one AAC audio track, MP4 output, automatic system encoder selection and source frame-rate preservation. It does not preserve subtitles, multiple audio/video tracks, HDR metadata or all source metadata. It does not yet provide HEVC, passthrough, frame-rate conversion, explicit software/hardware selection or custom encoder tuning. Multi-track video/audio inputs are rejected rather than silently dropping extra tracks.
+NOVA currently supports a single H.264 or HEVC video track when the matching VideoToolbox encoder is reported, at most one AAC audio track, MP4 output, automatic system encoder selection and source frame-rate preservation. It does not preserve subtitles, multiple audio/video tracks, HDR metadata or all source metadata. It does not provide passthrough, frame-rate conversion, explicit software/hardware selection or custom encoder tuning. Multi-track video/audio inputs are rejected rather than silently dropping extra tracks.
 
 The app writes output into its Documents/NOVA Exports directory and never overwrites the source. If the actual output is not smaller, the UI reports that fact rather than claiming a successful size reduction.
 
@@ -366,3 +366,8 @@ Primary references:
 
 Source: https://support.google.com/youtube/answer/1722171
 
+
+
+## 2026-12-02 — NOVA HEVC capability extension
+
+NOVA now maps VideoToolbox encoder-list entries for H.264 and HEVC into the shared capability snapshot. The compressor displays only codecs reported by that runtime inventory, prefers H.264 as the initial selection when available, and lets the user select HEVC when present. AVAssetWriter receives codec-specific settings: H.264 High/CABAC properties remain H.264-only, while HEVC uses its own codec identifier and common bitrate/keyframe properties. The completed MP4 is reopened and its video format subtype is checked against the requested codec before the output is committed. This is an implementation milestone, not physical-device proof. Validate real HEVC encodes, output playback in Photos/Files and common receiving apps, dimensions/orientation, audio synchronisation, cancellation, file integrity, memory and thermal behaviour on supported iPhones and iPads.
