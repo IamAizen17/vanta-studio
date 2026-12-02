@@ -251,3 +251,56 @@ Integration tests: real sample media, corrupt/unsupported input, no-space, cance
 ## 15. Open technical unknowns
 
 libhb build compatibility for iOS 16+, codec/filter support, VideoToolbox integration, worker provider/hardware, storage/retention, AI model/device matrix and licensing/distribution model.
+
+## 16. Dual-engine architecture: ANVIL and NOVA
+
+VANTA will ship two independently selectable local encoding engines. Both implement the existing neutral `EncodingEngine` contract. The app must not assume that either engine is available until its adapter reports verified runtime capabilities.
+
+### Engine identities
+
+- **ANVIL** is the internal code name for the HandBrake 1.11.2/libhb-based engine. Its source, build driver, dependency pins, patches, SBOM and GPL notices remain in a separate owner-controlled engine repository. Do not copy libhb or GPL-derived implementation code into this app repository.
+- **NOVA** is the internal code name for VANTA's independently developed native iOS engine. It is not a HandBrake fork and must not link to libhb, FFmpeg, x264 or other ANVIL implementation libraries. It may learn architectural concepts from HandBrake's public documentation and observed behaviour, but all NOVA implementation code must be independently authored against Apple APIs and separately licensed dependencies.
+
+These are internal code names. The user-facing selector should display **HandBrake Engine** and **VANTA Engine**. The selected engine must be visible in the job details and export history. An optional **Automatic** choice may select only among engines that explicitly report support for the requested configuration; it must never silently switch engines after a job starts.
+
+### Shared application boundary
+
+The existing `EncodingEngine` protocol and request/capability/state types are the common boundary. Each engine gets its own adapter and lifecycle owner. The UI sends one immutable validated request and receives normalized progress, state, warnings and a final output-verification result. Engine-specific settings must be represented as typed, versioned options rather than leaking libhb or VideoToolbox structures into SwiftUI.
+
+Capability reporting is runtime-derived and engine-specific. A codec appearing in the shared enum does not mean both engines support it. Presets must be resolved against the selected engine's capabilities before the job is accepted. If the user explicitly chooses an engine that cannot satisfy the request, reject the job with a useful validation error. Do not silently degrade codec, resolution, FPS, audio or quality settings.
+
+### NOVA implementation direction
+
+NOVA should begin as a focused native pipeline using system frameworks, not as an attempt to recreate every HandBrake feature at once:
+
+1. **Inspect:** use AVFoundation asset/track metadata to identify duration, video/audio tracks, dimensions, nominal and variable frame rate, transform, colour properties and audio layout.
+2. **Read/decode:** use AVAssetReader and track outputs with native pixel formats where possible. Bound all sample and frame queues; never load the whole source into memory.
+3. **Transform:** implement resize, crop, orientation and colour-preserving pixel conversion as explicit pipeline stages. Use Core Image/Metal only where measurement shows a benefit and where supported-device behaviour is verified.
+4. **Encode:** use VideoToolbox compression sessions for direct encoder control and runtime capability discovery. Start with H.264, then HEVC only when the device reports the required profile/property support. Distinguish hardware and software execution accurately.
+5. **Audio:** read source audio through AVFoundation and encode AAC using a supported Apple media path. Passthrough is permitted only when container, codec and stream constraints are proven compatible; otherwise transcode or reject according to the selected configuration.
+6. **Mux/finalize:** use AVAssetWriter for MP4 output, interleaving audio/video samples and preserving timestamps, orientation and supported metadata. Finalize exactly once and treat writer failure as job failure.
+7. **Verify:** reopen the output independently with AVFoundation and verify tracks, codecs, dimensions, duration, timestamps and readability before reporting completion.
+
+Apple documents AVAssetWriter as supporting MP4 writing, sample re-encoding and interleaving concurrent tracks. AVAssetReader track outputs expose source samples and recommend native decoder pixel formats to avoid unnecessary conversion. These APIs provide a realistic native starting point, but do not guarantee that every codec/profile/container combination is available on every iPhone. See [AVAssetWriter](https://developer.apple.com/documentation/avfoundation/avassetwriter), [AVAssetReader](https://developer.apple.com/documentation/avfoundation/avassetreader) and [VideoToolbox](https://developer.apple.com/documentation/videotoolbox).
+
+### First NOVA acceptance scope
+
+The first NOVA milestone is intentionally narrow: local MP4 input, H.264 MP4 output, AAC audio, scaling, frame-rate preservation, progress, cancellation and independent output verification on a physical iPhone. Establish correctness and resource bounds before adding HEVC, passthrough, HDR, subtitles, advanced filters, custom rate control or AI processing. Unsupported input must fail clearly without modifying the source.
+
+### Fair engine comparison
+
+ANVIL and NOVA must run the same deterministic media fixture set and equivalent output configurations. Compare output validity, visual quality at matched bitrate, audio integrity, file size, elapsed time, peak memory, CPU, energy and thermal impact. Record device model, iOS version, engine build, codec/profile, dimensions, FPS, bitrate and settings. Do not claim one engine is faster or higher quality from different settings or a single sample. Each engine can remain useful for different workloads.
+
+### Licensing and source separation
+
+HandBrake's compiled build is GPLv2 and its dependency licences must be inventoried. A separate repository does not remove obligations that may apply to a combined distributed app. Keep ANVIL isolated until the exact linkage/distribution model and corresponding-source obligations are reviewed by qualified counsel. NOVA must have its own dependency and licence inventory. Do not copy HandBrake source, implementation code or GPL-derived patches into NOVA merely because public guides were used as references.
+
+### Delivery sequence
+
+1. Complete ANVIL's source/build proof in the separate engine repository.
+2. Build NOVA's minimal AVFoundation/VideoToolbox prototype independently in that same engine workspace or a separately approved native-engine repository, with no ANVIL code dependency.
+3. Prove both engines against the shared contract and identical test fixtures.
+4. Add a persisted engine preference and a per-job engine identity only after at least one real adapter is operational.
+5. Expose only capabilities proven on the current device and OS. Keep the second engine unavailable in the UI until its physical-device proof passes.
+
+**Current status:** the shared contract exists, but neither ANVIL nor NOVA is connected to a working encoder. No compression engine is currently operational.
