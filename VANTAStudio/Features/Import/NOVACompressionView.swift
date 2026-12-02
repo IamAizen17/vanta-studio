@@ -5,7 +5,9 @@ import SwiftUI
 final class NOVACompressionViewModel: ObservableObject {
     @Published var profile: NOVACompressionProfile
     @Published var resolution: NOVAOutputResolution
+    @Published var videoCodec: EngineVideoCodec
     @Published private(set) var selectedPresetID: String
+    let availableVideoCodecs: [EngineVideoCodec]
     @Published private(set) var progress = 0.0
     @Published private(set) var status = "Ready to compress"
     @Published private(set) var isRunning = false
@@ -27,9 +29,13 @@ final class NOVACompressionViewModel: ObservableObject {
         self.media = media
         self.inspection = inspection
         let preset = EncodingPresetCatalog.preset(for: EncodingPresetCatalog.selectedPresetID)
+        let reportedCodecs = NOVAEncoderInventory.capabilities().supportedVideoCodecs
+        let orderedCodecs = EngineVideoCodec.allCases.filter { reportedCodecs.contains($0) }
+        self.availableVideoCodecs = orderedCodecs
         _selectedPresetID = Published(initialValue: preset.id)
         _profile = Published(initialValue: preset.profile)
         _resolution = Published(initialValue: preset.resolution)
+        _videoCodec = Published(initialValue: orderedCodecs.contains(.h264) ? .h264 : (orderedCodecs.first ?? .h264))
     }
 
     var selectedPreset: EncodingPreset {
@@ -81,7 +87,10 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isRunning, presetConstraintWarning == nil, let plan else { return }
+        guard !isRunning,
+              availableVideoCodecs.contains(videoCodec),
+              presetConstraintWarning == nil,
+              let plan else { return }
         isRunning = true
         errorMessage = nil
         outputURL = nil
@@ -121,7 +130,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
                 let configuration = EncodingConfiguration(
                     container: .mp4,
-                    videoCodec: .h264,
+                    videoCodec: videoCodec,
                     audioMode: plan.audioBitrate == nil ? .none : .aac,
                     encoderMode: .automatic,
                     averageVideoBitrate: plan.videoBitrate,
@@ -271,6 +280,7 @@ struct NOVACompressionView: View {
                             }
                             .frame(maxWidth: .infinity)
                             VStack(spacing: 16) {
+                                codecCard
                                 resolutionCard
                                 estimateCard
                                 actionArea
@@ -282,6 +292,7 @@ struct NOVACompressionView: View {
                         sourceCard
                         presetCard
                         qualityCard
+                        codecCard
                         resolutionCard
                         estimateCard
                         actionArea
@@ -327,7 +338,7 @@ struct NOVACompressionView: View {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to H.264 MP4 using the selected profile and output resolution. The original video is never overwritten.")
+            Text("NOVA re-encodes to MP4 using a device-supported H.264 or HEVC encoder. Choose the output codec below. The original video is never overwritten.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
@@ -429,6 +440,32 @@ struct NOVACompressionView: View {
         }
     }
 
+    private var codecCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionTitle("VIDEO CODEC")
+                if model.availableVideoCodecs.isEmpty {
+                    Label("No supported video encoder is available on this device.", systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.amber)
+                } else {
+                    Picker("Video codec", selection: $model.videoCodec) {
+                        ForEach(model.availableVideoCodecs, id: \.self) { codec in
+                            Text(codec.displayName).tag(codec)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(model.isRunning || model.availableVideoCodecs.count < 2)
+                    Text(model.videoCodec == .hevc
+                         ? "HEVC can reduce file size at comparable visual quality, but playback support varies across apps and devices."
+                         : "H.264 offers broad playback compatibility across devices and platforms.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(VANTATheme.textTertiary)
+                }
+            }
+        }
+    }
+
     private var resolutionCard: some View {
         VANTACard {
             VStack(alignment: .leading, spacing: 12) {
@@ -473,7 +510,7 @@ struct NOVACompressionView: View {
                     }
                 }
                 if let plan = model.plan {
-                    Text("H.264 · \(plan.videoBitrate / 1_000) kbps video\(plan.audioBitrate.map { " · \($0 / 1_000) kbps AAC" } ?? "")")
+                    Text("\(model.videoCodec.displayName) · \(plan.videoBitrate / 1_000) kbps video\(plan.audioBitrate.map { " · \($0 / 1_000) kbps AAC" } ?? "")")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
