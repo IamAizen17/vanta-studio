@@ -6,6 +6,7 @@ import Foundation
 import VideoToolbox
 
 enum NOVAEngineError: LocalizedError, Sendable {
+    case engineBusy
     case unsupportedExecutionMode
     case unsupportedFrameRateConversion
     case invalidInputOrOutputURL
@@ -23,6 +24,8 @@ enum NOVAEngineError: LocalizedError, Sendable {
 
     var errorDescription: String? {
         switch self {
+        case .engineBusy:
+            return "NOVA is already processing another job. Wait for it to finish or cancel it."
         case .unsupportedExecutionMode:
             return "NOVA currently selects the system encoder automatically. Explicit software or hardware selection is not available yet."
         case .unsupportedFrameRateConversion:
@@ -112,6 +115,9 @@ enum NOVAEncoderInventory {
 
 actor NOVAEngine: EncodingEngine {
     private var activeOperations: [UUID: NOVAEncodingOperation] = [:]
+    private var preparingJobs = Set<UUID>()
+    private var cancelledJobs = Set<UUID>()
+    private var isEncoding = false
 
     func capabilities() async throws -> EngineCapabilities {
         NOVAEncoderInventory.capabilities()
@@ -130,7 +136,28 @@ actor NOVAEngine: EncodingEngine {
               request.outputURL.pathExtension.lowercased() == "mp4" else {
             throw NOVAEngineError.invalidInputOrOutputURL
         }
+        guard !isEncoding else {
+            throw NOVAEngineError.engineBusy
+        }
 
+        isEncoding = true
+        preparingJobs.insert(request.jobID)
+        let inputAccess = request.inputURL.startAccessingSecurityScopedResource()
+        let outputAccess = request.outputURL.startAccessingSecurityScopedResource()
+        defer {
+            activeOperations.removeValue(forKey: request.jobID)
+            preparingJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
+            isEncoding = false
+            if inputAccess {
+                request.inputURL.stopAccessingSecurityScopedResource()
+            }
+            if outputAccess {
+                request.outputURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        try Task.checkCancellation()
         let currentCapabilities = NOVAEncoderInventory.capabilities()
         let attributes = try FileManager.default.attributesOfItem(atPath: request.inputURL.path)
         let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
@@ -147,6 +174,10 @@ actor NOVAEngine: EncodingEngine {
                 importedAt: Date()
             )
         )
+        try Task.checkCancellation()
+        guard !cancelledJobs.contains(request.jobID) else {
+            throw CancellationError()
+        }
         let issues = EncodingConfigurationValidator.validate(
             request.configuration,
             capabilities: currentCapabilities,
@@ -168,16 +199,21 @@ actor NOVAEngine: EncodingEngine {
             sourceInspection: inspection,
             onEvent: onEvent
         )
-        activeOperations[request.jobID] = operation
-        defer {
-            activeOperations.removeValue(forKey: request.jobID)
+        try Task.checkCancellation()
+        guard !cancelledJobs.contains(request.jobID) else {
+            operation.cancel()
+            throw CancellationError()
         }
-
+        activeOperations[request.jobID] = operation
         return try await operation.run()
     }
 
     func cancel(jobID: UUID) async {
-        activeOperations[jobID]?.cancel()
+        if let operation = activeOperations[jobID] {
+            operation.cancel()
+        } else if preparingJobs.contains(jobID) {
+            cancelledJobs.insert(jobID)
+        }
     }
 }
 
