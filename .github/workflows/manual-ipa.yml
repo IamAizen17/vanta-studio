@@ -166,7 +166,7 @@ jobs:
 
           ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
           set -o pipefail
-          xcodebuild archive "${PROJECT_FLAG[@]}"             -scheme "$SCHEME"             -configuration "$BUILD_CONFIGURATION"             -destination 'generic/platform=iOS'             -archivePath "$ARCHIVE_PATH"             -derivedDataPath "$RUNNER_TEMP/DerivedData"             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             | tee "$RUNNER_TEMP/archive.log"
+          xcodebuild archive "${PROJECT_FLAG[@]}" -scheme "$SCHEME" -configuration "$BUILD_CONFIGURATION" -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee "$RUNNER_TEMP/archive.log"
 
           [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
             echo "::error::Archive completed without an Applications directory."
