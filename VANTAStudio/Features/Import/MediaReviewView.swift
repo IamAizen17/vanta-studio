@@ -140,7 +140,7 @@ struct MediaReviewView: View {
 
     private var preview: some View {
         VideoPlayer(player: player)
-            .aspectRatio(model.inspection?.aspectRatio ?? 16.0 / 9.0, contentMode: .fit)
+            .aspectRatio(CGFloat(model.inspection?.aspectRatio ?? 16.0 / 9.0), contentMode: .fit)
             .frame(maxWidth: .infinity)
             .background(.black, in: RoundedRectangle(cornerRadius: 18))
             .clipShape(RoundedRectangle(cornerRadius: 18))
