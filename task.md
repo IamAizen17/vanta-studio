@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** Native SwiftUI foundation and local media workflow  
+**Current phase:** Native media foundation, product branding and HandBrake feasibility  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -21,7 +21,7 @@ Creating files is not sufficient to mark a task Done.
 
 ## Initial repository baseline
 
-At initial inspection, the repository contained no Xcode project or app source. The current branch contains a SwiftUI app source tree, an XcodeGen project specification, a shared scheme definition and a media-library unit-test target. Public macOS Actions have generated, compiled, tested and archived the app; 18 simulator tests currently pass.
+At initial inspection, the repository contained no Xcode project or app source. The current branch contains a SwiftUI app source tree, an XcodeGen project specification, a shared scheme definition and a media-library unit-test target. Public macOS Actions have generated, compiled and tested the app; 21 simulator tests pass. IPA #31 was installed and launched successfully on a real device according to the owner.
 
 ## Phase 0 — Foundation
 
@@ -38,7 +38,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| IOS-001 | Create native SwiftUI app target | Done | XcodeGen iOS 16 app target generated, simulator-compiled/tested and archived for generic iOS device; unsigned IPA #26 verified. |
+| IOS-001 | Create native SwiftUI app target | Done | XcodeGen iOS 16 app target generated, simulator-compiled/tested and archived for generic iOS device; unsigned IPA #31 verified; owner reports successful real-device installation and launch. |
 | IOS-002 | Establish app architecture | In Progress | Initial App/Core/Features separation and actor-isolated media library exist; review as services expand. |
 | UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; Home/Library media rows and review metadata have VoiceOver grouping/hints. Full Dynamic Type, contrast and VoiceOver audit remains. |
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
@@ -60,8 +60,8 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| ENG-001 | Pin/audit HandBrake source | Blocked | Version, commit, dependencies and licence inventory recorded. |
-| ENG-002 | Decide GPL/distribution model | Blocked | Owner approves legally reviewed distribution approach. |
+| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 source archive candidate and published SHA-256 recorded; resolve signed tag commit and complete dependency/licence inventory. |
+| ENG-002 | Decide GPL/distribution model | Blocked | Owner approves legally reviewed distribution approach before source/binary integration. |
 | ENG-003 | Build libhb for iOS arm64 | Blocked | Reproducible build with documented toolchain. |
 | ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
@@ -72,7 +72,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 21 simulator tests pass; physical-device import/inspection validation remains. |
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 21 simulator tests pass; owner confirms IPA installation and app launch on a real device. Physical-device import/inspection validation remains. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
