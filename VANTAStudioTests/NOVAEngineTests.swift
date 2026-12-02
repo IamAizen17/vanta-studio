@@ -6,7 +6,7 @@ final class NOVAEngineTests: XCTestCase {
         let capabilities = NOVAEncoderInventory.capabilities()
 
         XCTAssertEqual(capabilities.engineIdentifier, "nova")
-        XCTAssertEqual(capabilities.engineVersion, "0.1.0")
+        XCTAssertEqual(capabilities.engineVersion, "0.2.0")
         XCTAssertTrue(capabilities.hasValidIdentity)
         XCTAssertTrue(capabilities.hasValidLimits)
         XCTAssertEqual(
@@ -16,7 +16,7 @@ final class NOVAEngineTests: XCTestCase {
         XCTAssertEqual(capabilities.maximumConcurrentJobs, 1)
         XCTAssertEqual(capabilities.supportedExecutionModes, [.automatic])
 
-        if capabilities.supportedVideoCodecs.contains(.h264) {
+        if !capabilities.supportedVideoCodecs.isEmpty {
             XCTAssertTrue(capabilities.supportedContainers.contains(.mp4))
             XCTAssertTrue(capabilities.supportedAudioModes.contains(.aac))
         } else {
