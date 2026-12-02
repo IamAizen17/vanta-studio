@@ -191,7 +191,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Owner confirmed the previous IPA installs and launches on a real device. This is recorded as a launch smoke test only; Photos/Files import, metadata inspection, playback and processing remain unverified on device.
 - Test Run #157 completed successfully: repository validation, XcodeGen, scheme discovery, simulator build and 21 XCTest cases passed with zero failures. Build IPA #31 remains the current installable artifact; no new IPA was created for this UI change.
 - Initial HandBrake 1.11.2 source inspection recorded the official source archive SHA-256 and identified the GPLv2 distribution gate, broad dependency graph, Darwin/macOS-specific source selection and macOS Metal target flags. No HandBrake code or binary was added.
-- ENG-001 is In Progress; ENG-002/ENG-003 remain Blocked pending the owner's GPL distribution decision and a reproducible iOS arm64 feasibility build.
+- ENG-001 remains In Progress; ENG-002 remains In Progress pending qualified review of the exact GPL linkage/distribution model; ENG-003 remains Blocked until the owner-controlled engine source is available and a reproducible iOS arm64 build is produced.
 - Next: finish icon compilation verification in Test Run, then obtain an explicit GPL-compatible distribution decision before beginning the libhb proof of concept.
 
 
