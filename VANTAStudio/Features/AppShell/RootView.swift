@@ -3,21 +3,27 @@ import SwiftUI
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTab: AppTab = .home
+    @State private var sidebarSelection: AppTab? = .home
 
     var body: some View {
         Group {
             if horizontalSizeClass == .regular {
                 NavigationSplitView {
-                    List(selection: $selectedTab) {
+                    List(selection: $sidebarSelection) {
                         Section("Workspace") {
                             ForEach(AppTab.allCases) { tab in
                                 Label(tab.title, systemImage: tab.symbol)
-                                    .tag(tab)
+                                    .tag(tab as AppTab?)
                             }
                         }
                     }
                     .listStyle(.sidebar)
                     .navigationTitle("VANTA STUDIO")
+                    .onChange(of: sidebarSelection) { tab in
+                        if let tab {
+                            selectedTab = tab
+                        }
+                    }
                 } detail: {
                     NavigationStack {
                         destination(for: selectedTab)
