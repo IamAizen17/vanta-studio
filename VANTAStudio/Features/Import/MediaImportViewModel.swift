@@ -83,11 +83,27 @@ final class MediaImportViewModel: ObservableObject {
     func importFile(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            guard let url = urls.first, let operationID = beginImport() else { return }
+            guard let url = urls.first else {
+                errorMessage = "No video was selected. Choose a video from Files and try again."
+                return
+            }
+            guard let operationID = beginImport() else { return }
 
+            // Acquire the provider's security scope in the picker callback, before
+            // handing the URL to an asynchronous task or another actor.
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
             importTask = Task { [weak self] in
+                defer {
+                    if didStartAccessing {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
                 guard let self else { return }
-                await performFileImport(url, operationID: operationID)
+                await performFileImport(
+                    url,
+                    securityScopeAlreadyAccessed: true,
+                    operationID: operationID
+                )
                 finishImport(operationID)
             }
         case .failure(let error):
@@ -165,10 +181,15 @@ final class MediaImportViewModel: ObservableObject {
         }
     }
 
-    private func performFileImport(_ url: URL, operationID: UUID) async {
+    private func performFileImport(
+        _ url: URL,
+        securityScopeAlreadyAccessed: Bool = false,
+        operationID: UUID
+    ) async {
         do {
             let imported = try await library.importFile(
                 from: url,
+                securityScopeAlreadyAccessed: securityScopeAlreadyAccessed,
                 onProgress: { [weak self] copied, total in
                     Task { @MainActor [weak self] in
                         guard let self,
