@@ -6,7 +6,7 @@
 
 | ID | Finding | Status | Impact |
 |---|---|---|---|
-| REPO-001 | Repository initially contained a minimal README and no iOS project, source modules, tests or shared scheme. | Confirmed at initial inspection | App compilation and runtime tests cannot yet be performed. CI must report this accurately. |
+| REPO-001 | Repository initially contained a minimal README and no iOS project, source modules, tests or shared scheme. | Resolved as current-state issue; retained as historical baseline | A SwiftUI source tree and XcodeGen project specification now exist. XcodeGen generation and app build are still awaiting macOS verification. |
 
 This was the initial baseline and is no longer the current repository state. A SwiftUI source tree and XcodeGen project specification have since been added.
 
