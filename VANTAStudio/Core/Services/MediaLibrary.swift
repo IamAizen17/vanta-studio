@@ -46,11 +46,14 @@ actor MediaLibrary {
         from sourceURL: URL,
         displayFilename: String? = nil,
         moveSource: Bool = false,
+        securityScopeAlreadyAccessed: Bool = false,
         onProgress: (@Sendable (Int64, Int64) -> Void)? = nil
     ) async throws -> ImportedMedia {
         try Task.checkCancellation()
 
-        let didStartAccessing = sourceURL.startAccessingSecurityScopedResource()
+        let didStartAccessing = securityScopeAlreadyAccessed
+            ? false
+            : sourceURL.startAccessingSecurityScopedResource()
         defer {
             if didStartAccessing {
                 sourceURL.stopAccessingSecurityScopedResource()
