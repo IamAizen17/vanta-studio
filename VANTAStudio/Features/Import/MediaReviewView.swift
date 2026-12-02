@@ -37,10 +37,6 @@ final class MediaReviewViewModel: ObservableObject {
         await load()
     }
 
-    func cancel() {
-        loadTask?.cancel()
-        loadTask = nil
-    }
 }
 
 @MainActor
