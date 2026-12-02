@@ -1,6 +1,6 @@
 "use strict";
 
-const { requireMethod, sendJson } = require("../_lib/http");
+const { requireMethod, sendJson } = require("../../lib/http");
 
 module.exports = function health(request, response) {
   if (!requireMethod(request, response, "GET")) {
