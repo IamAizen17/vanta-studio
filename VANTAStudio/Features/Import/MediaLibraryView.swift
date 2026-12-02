@@ -28,11 +28,7 @@ struct MediaLibraryView: View {
                             selectedMedia = media
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "film")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .foregroundStyle(VANTATheme.cyan)
-                                    .frame(width: 42, height: 42)
-                                    .background(VANTATheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+                                MediaThumbnailView(media: media, size: 42)
 
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(media.filename)
@@ -65,23 +61,9 @@ struct MediaLibraryView: View {
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedMedia) { media in
-            VStack(alignment: .leading, spacing: 14) {
-                Image(systemName: "film")
-                    .font(.system(size: 25))
-                    .foregroundStyle(VANTATheme.cyan)
-                Text(media.filename)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(VANTATheme.textPrimary)
-                    .lineLimit(2)
-                LabeledContent("File size", value: media.formattedFileSize)
-                LabeledContent("Location", value: "On this device")
-                Spacer(minLength: 0)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(VANTATheme.background.ignoresSafeArea())
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
+            MediaReviewView(media: media)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .alert("Library unavailable", isPresented: Binding(
             get: { model.errorMessage != nil },
