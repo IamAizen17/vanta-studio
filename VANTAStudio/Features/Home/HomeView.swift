@@ -261,6 +261,7 @@ struct HomeView: View {
                         Image(systemName: "film.stack")
                             .font(.system(size: 26, weight: .light))
                             .foregroundStyle(VANTATheme.textTertiary)
+                            .accessibilityHidden(true)
                         Text("Your library is ready")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(VANTATheme.textPrimary)
@@ -281,6 +282,8 @@ struct HomeView: View {
                             RecentMediaRow(media: media)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Opens video preview and metadata.")
                     }
                 }
             }
