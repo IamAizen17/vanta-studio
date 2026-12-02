@@ -19,6 +19,17 @@ final class EngineContractTests: XCTestCase {
         )
     }
 
+    func testExecutionModeMustBeReportedByTheEngine() {
+        let capabilities = makeCapabilities(
+            supportedExecutionModes: [.automatic]
+        )
+
+        XCTAssertEqual(
+            validate(makeConfiguration(encoderMode: .software), capabilities: capabilities),
+            [.unsupportedExecutionMode]
+        )
+    }
+
     func testHardwareModeRequiresReportedHardwareEncoder() {
         XCTAssertEqual(
             validate(makeConfiguration(encoderMode: .hardware)),
@@ -220,7 +231,8 @@ final class EngineContractTests: XCTestCase {
     private func makeCapabilities(
         hardwareVideoCodecs: Set<EngineVideoCodec> = [],
         softwareVideoCodecs: Set<EngineVideoCodec> = [.h264],
-        supportedVideoCodecs: Set<EngineVideoCodec> = [.h264]
+        supportedVideoCodecs: Set<EngineVideoCodec> = [.h264],
+        supportedExecutionModes: Set<EncoderExecutionMode> = [.automatic, .software, .hardware]
     ) -> EngineCapabilities {
         EngineCapabilities(
             engineIdentifier: "vanta.test.engine",
@@ -229,6 +241,7 @@ final class EngineContractTests: XCTestCase {
             supportedVideoCodecs: supportedVideoCodecs,
             softwareVideoCodecs: softwareVideoCodecs,
             hardwareVideoCodecs: hardwareVideoCodecs,
+            supportedExecutionModes: supportedExecutionModes,
             supportedAudioModes: [.none, .aac, .passthrough],
             maximumWidth: 3_840,
             maximumHeight: 2_160,
