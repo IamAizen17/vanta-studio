@@ -67,13 +67,12 @@ create index if not exists usage_events_type_created_idx
 create table if not exists public.daily_usage (
   user_id uuid not null references public.profiles(id) on delete cascade,
   usage_date date not null default (timezone('utc', now()))::date,
-  local_import_bytes bigint not null default 0,
   cloud_exports integer not null default 0,
   ai_jobs integer not null default 0,
   updated_at timestamptz not null default now(),
   primary key (user_id, usage_date),
   constraint daily_usage_nonnegative check (
-    local_import_bytes >= 0 and cloud_exports >= 0 and ai_jobs >= 0
+    cloud_exports >= 0 and ai_jobs >= 0
   )
 );
 
