@@ -4,6 +4,7 @@ enum MediaLibraryError: LocalizedError, Sendable {
     case storageUnavailable
     case sourceUnavailable
     case emptySource
+    case insufficientStorage
     case importFailed
 
     var errorDescription: String? {
@@ -14,6 +15,8 @@ enum MediaLibraryError: LocalizedError, Sendable {
             return "The selected video is no longer available. Choose it again."
         case .emptySource:
             return "The selected file is empty and cannot be imported."
+        case .insufficientStorage:
+            return "There is not enough free storage to import this video. Free up space and try again."
         case .importFailed:
             return "The video could not be safely imported into the VANTA library."
         }
@@ -95,6 +98,7 @@ actor MediaLibrary {
                         guard expectedSize > 0 else {
                             throw MediaLibraryError.emptySource
                         }
+                        try ensureAvailableCapacity(for: expectedSize, in: rootURL)
 
                         try Self.copyFile(
                             from: coordinatedURL,
@@ -146,6 +150,8 @@ actor MediaLibrary {
             throw CancellationError()
         } catch let error as MediaLibraryError {
             throw error
+        } catch let error as CocoaError where error.code == .fileWriteOutOfSpace {
+            throw MediaLibraryError.insufficientStorage
         } catch {
             throw MediaLibraryError.importFailed
         }
@@ -162,9 +168,11 @@ actor MediaLibrary {
         }
 
         let sourceHandle = try FileHandle(forReadingFrom: sourceURL)
-        let destinationHandle = try FileHandle(forWritingTo: destinationURL)
         defer {
             try? sourceHandle.close()
+        }
+        let destinationHandle = try FileHandle(forWritingTo: destinationURL)
+        defer {
             try? destinationHandle.close()
         }
 
@@ -181,6 +189,22 @@ actor MediaLibrary {
 
         guard copiedSize == expectedSize else {
             throw MediaLibraryError.sourceUnavailable
+        }
+    }
+
+    private func ensureAvailableCapacity(for fileSize: Int64, in directory: URL) throws {
+        let (requiredCapacity, overflow) = fileSize.addingReportingOverflow(16 * 1_048_576)
+        guard !overflow else {
+            throw MediaLibraryError.insufficientStorage
+        }
+
+        guard let values = try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+              let availableCapacity = values.volumeAvailableCapacityForImportantUsage else {
+            return
+        }
+
+        guard availableCapacity >= requiredCapacity else {
+            throw MediaLibraryError.insufficientStorage
         }
     }
 

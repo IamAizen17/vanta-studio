@@ -113,11 +113,13 @@ final class MediaImportViewModel: ObservableObject {
 
     private func performPhotoImport(_ item: PhotosPickerItem, operationID: UUID) async {
         do {
-            guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
+            try Task.checkCancellation()
+            let pickedMovie = try await item.loadTransferable(type: PickedMovie.self)
+            try Task.checkCancellation()
+            guard let movie = pickedMovie else {
                 throw MediaLibraryError.sourceUnavailable
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
-            try Task.checkCancellation()
 
             let imported = try await library.importFile(
                 from: movie.url,

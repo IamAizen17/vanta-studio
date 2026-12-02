@@ -21,7 +21,7 @@ Creating files is not sufficient to mark a task Done.
 
 ## Initial repository baseline
 
-At initial inspection, the repository contained no Xcode project or app source. The current branch now contains a SwiftUI app source tree, an XcodeGen project specification, a shared scheme definition and a media-library unit-test target. Xcode project generation and simulator compilation are still awaiting macOS CI verification.
+At initial inspection, the repository contained no Xcode project or app source. The current branch contains a SwiftUI app source tree, an XcodeGen project specification, a shared scheme definition and a media-library unit-test target. Public macOS Actions have generated, compiled, tested and archived the app; 18 simulator tests currently pass.
 
 ## Phase 0 — Foundation
 
@@ -30,15 +30,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
 | FND-003 | Manual IPA builder | Done | A marked push on test-flight generated and uploaded a verified unsigned IPA artifact. Manual dispatch is configured but its Run button remains unavailable until the workflow exists on the default branch. |
-| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, repository/credential checks, YAML plus embedded Bash validation, XcodeGen generation, shared-scheme validation and simulator XCTest; verify with a real workflow run. |
-| FND-005 | Validate CI YAML and scripts | In Progress | Public Actions run passed workflow YAML, embedded Bash, project structure and credential checks. The latest launch/orientation build-setting guard still needs its next CI run. |
+| FND-004 | Test Run workflow | Done | Public Actions Test Run #153 completed repository checks, XcodeGen generation, scheme discovery, simulator build and all 18 XCTest cases with zero failures. |
+| FND-005 | Validate CI YAML and scripts | Done | Public Actions validation passed workflow YAML, embedded Bash, project structure, Info.plist configuration and credential-pattern checks on the current head. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| IOS-001 | Create native SwiftUI app target | In Progress | XcodeGen app target and iOS 16 deployment configuration exist; first simulator build still required. |
+| IOS-001 | Create native SwiftUI app target | Done | XcodeGen iOS 16 app target generated, simulator-compiled/tested and archived for generic iOS device; unsigned IPA #26 verified. |
 | IOS-002 | Establish app architecture | In Progress | Initial App/Core/Features separation and actor-isolated media library exist; review as services expand. |
 | UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; Home/Library media rows and review metadata have VoiceOver grouping/hints. Full Dynamic Type, contrast and VoiceOver audit remains. |
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
@@ -72,7 +72,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, transformed display dimensions, nominal FPS, video codec and audio track details; cached thumbnails and a media review screen are implemented. File extension is shown separately from container metadata. Simulator and physical-device validation remain. |
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 18 simulator tests pass; physical-device import/inspection validation remains. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -124,6 +124,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — Cancellable, coordinated media import
+
+- Replaced the Files import's single blocking FileManager.copyItem operation with an NSFileCoordinator read and bounded 1 MiB FileHandle streaming copy. The source remains untouched; a hidden staging file is finalized into the library only after the complete byte count is verified.
+- Added cooperative cancellation checks between chunks and after synchronization. Cancellation removes the partial staging file and leaves the original source in place.
+- Added byte-based import progress and a cancel action to the Home import card. Photos imports also run in a cancellable view-model-owned task; their progress remains indeterminate because the Photos transfer API does not expose reliable byte progress.
+- Added a best-effort free-space preflight with a 16 MiB safety margin when the volume reports available capacity, plus a specific insufficient-storage error. Disk-full races remain handled by staging cleanup and source preservation.
+- Added regression coverage for cancellation cleanup/source preservation and exact-content copying of a 3 MiB file.
+- Public Test Run #153 passed repository validation, XcodeGen generation, scheme discovery, simulator build and 18 XCTest cases (9 media inspection, 9 media library), zero failures. xcodebuild test reported TEST SUCCEEDED.
+- The latest previous unsigned archive #26 is valid for the previous source revision; this import change requires a new archive.
+- Physical-device testing of Files provider coordination, Photos import, large videos, storage exhaustion and cancellation remains outstanding.
+ 
 ### 2026-12-02 — Bundle version metadata correction
 
 - Inspected the newly generated IPA's Info.plist after the explicit XcodeGen plist change. Launch-screen and orientation metadata are now correctly structured, but `CFBundleShortVersionString` was generated as `1.0` even though project `MARKETING_VERSION` is `0.1.0`.
