@@ -129,7 +129,7 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 - Confirmed no Xcode project/workspace or test target at initial inspection.
 - Added `docs/design.md`, `docs/engine.md`, `docs/workflow.md`, `docs/bugs-and-limitations.md`, expanded `README.md`, this task board and both GitHub Actions workflows.
 - Created the long-lived open PR: [test flight #1](https://github.com/IamAizen17/vanta-studio/pull/1), branch `test-flight` to `main`.
-- PR contains 8 changed files and 1,228 additions.
+- PR includes the product documentation, task ledger, README and two GitHub Actions workflows; the live PR file list is authoritative.
 - GitHub Actions run lookup returned no run for the PR head at the time of inspection; workflow execution remains unverified.
 - No Xcode build or simulator test was possible because the repository has no Xcode project/workspace.
 - Remaining: validate CI workflows in GitHub Actions, create app target, prove HandBrake iOS feasibility/licensing, choose cloud provider and resolve product decisions.
