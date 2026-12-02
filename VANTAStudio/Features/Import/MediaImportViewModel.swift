@@ -8,6 +8,7 @@ import UIKit
 
 struct PickedMovie: Transferable {
     let url: URL
+    let filename: String
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { received in
@@ -17,7 +18,7 @@ struct PickedMovie: Transferable {
                 .appendingPathExtension(fileExtension)
 
             try FileManager.default.copyItem(at: received.file, to: temporaryURL)
-            return PickedMovie(url: temporaryURL)
+            return PickedMovie(url: temporaryURL, filename: received.file.lastPathComponent)
         }
     }
 }
@@ -149,7 +150,7 @@ final class MediaImportViewModel: ObservableObject {
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
 
-            let originalFilename = Self.originalPhotoFilename(for: item) ?? movie.url.lastPathComponent
+            let originalFilename = Self.originalPhotoFilename(for: item) ?? movie.filename
             let imported = try await library.importFile(
                 from: movie.url,
                 displayFilename: originalFilename,
