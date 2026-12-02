@@ -138,7 +138,7 @@ struct PresetsView: View {
     }
 }
 
-private enum PresetFilter: String, CaseIterable, Identifiable {
+private enum PresetFilter: String, CaseIterable, Identifiable, Hashable {
     case all, general, whatsapp, youtube
     var id: String { rawValue }
     var title: String {
