@@ -37,7 +37,7 @@ final class EngineContractTests: XCTestCase {
 
     func testSoftwareModeRequiresReportedSoftwareEncoder() {
         let configuration = makeConfiguration(encoderMode: .software)
-        let capabilities = makeCapabilities(softwareVideoCodecs: [], hardwareVideoCodecs: [.h264])
+        let capabilities = makeCapabilities(hardwareVideoCodecs: [.h264], softwareVideoCodecs: [])
 
         XCTAssertEqual(validate(configuration, capabilities: capabilities), [.softwareEncoderUnavailable])
     }
