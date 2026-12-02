@@ -3,9 +3,8 @@ import XCTest
 
 final class EngineContractTests: XCTestCase {
     func testValidH264AACConfigurationPassesAgainstReportedCapabilities() {
-        let configuration = makeConfiguration()
         let issues = EncodingConfigurationValidator.validate(
-            configuration,
+            makeConfiguration(),
             capabilities: makeCapabilities(),
             source: makeInspection()
         )
@@ -14,83 +13,111 @@ final class EngineContractTests: XCTestCase {
     }
 
     func testUnsupportedVideoCodecIsRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(videoCodec: .hevc),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
+        XCTAssertEqual(
+            validate(makeConfiguration(videoCodec: .hevc)),
+            [.unsupportedVideoCodec]
         )
+    }
 
-        XCTAssertEqual(issues, [.unsupportedVideoCodec])
+    func testHardwareModeRequiresReportedHardwareEncoder() {
+        XCTAssertEqual(
+            validate(makeConfiguration(encoderMode: .hardware)),
+            [.hardwareEncoderUnavailable]
+        )
+    }
+
+    func testSoftwareModeRequiresReportedSoftwareEncoder() {
+        let configuration = makeConfiguration(encoderMode: .software)
+        let capabilities = makeCapabilities(softwareVideoCodecs: [])
+
+        XCTAssertEqual(validate(configuration, capabilities: capabilities), [.softwareEncoderUnavailable])
     }
 
     func testInvalidAndOddOutputDimensionsAreRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(dimensions: VideoDimensions(width: 1_921, height: 1_080)),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
+        XCTAssertEqual(
+            validate(makeConfiguration(dimensions: VideoDimensions(width: 1_921, height: 1_080))),
+            [.invalidOutputDimensions]
         )
-
-        XCTAssertEqual(issues, [.invalidOutputDimensions])
     }
 
     func testOutputDimensionsAboveEngineLimitsAreRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(dimensions: VideoDimensions(width: 4_096, height: 2_160)),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
+        XCTAssertEqual(
+            validate(makeConfiguration(dimensions: VideoDimensions(width: 4_096, height: 2_160))),
+            [.outputDimensionsExceedCapabilities]
         )
-
-        XCTAssertEqual(issues, [.outputDimensionsExceedCapabilities])
     }
 
-    func testInvalidBitrateIsRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(bitrate: 0),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
-        )
+    func testSourceDimensionsAreCheckedWhenOutputSizeIsUnchanged() {
+        let source = makeInspection(width: 4_096, height: 2_160)
 
-        XCTAssertEqual(issues, [.invalidVideoBitrate])
+        XCTAssertEqual(
+            validate(makeConfiguration(dimensions: nil), source: source),
+            [.outputDimensionsExceedCapabilities]
+        )
     }
 
-    func testBitrateAboveEngineLimitIsRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(bitrate: 60_000_000),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
-        )
-
-        XCTAssertEqual(issues, [.invalidVideoBitrate])
+    func testInvalidVideoBitrateIsRejected() {
+        XCTAssertEqual(validate(makeConfiguration(videoBitrate: 0)), [.invalidVideoBitrate])
     }
 
-    func testFrameRateAboveEngineLimitIsRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(frameRate: VideoFrameRate(numerator: 60, denominator: 1)),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
-        )
-
-        XCTAssertEqual(issues, [.frameRateExceedsCapabilities])
+    func testVideoBitrateAboveEngineLimitIsRejected() {
+        XCTAssertEqual(validate(makeConfiguration(videoBitrate: 60_000_000)), [.invalidVideoBitrate])
     }
 
-    func testInvalidFrameRateIsRejected() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(frameRate: VideoFrameRate(numerator: 30, denominator: 0)),
-            capabilities: makeCapabilities(),
-            source: makeInspection()
+    func testMissingAACBitrateIsRejected() {
+        XCTAssertEqual(
+            validate(makeConfiguration(audioBitrate: nil)),
+            [.missingAudioBitrate]
         )
+    }
 
-        XCTAssertEqual(issues, [.invalidFrameRate])
+    func testAACBitrateAboveEngineLimitIsRejected() {
+        XCTAssertEqual(
+            validate(makeConfiguration(audioBitrate: 512_000)),
+            [.audioBitrateExceedsCapabilities]
+        )
+    }
+
+    func testAACEncodingRequiresAnAudioTrack() {
+        XCTAssertEqual(
+            validate(makeConfiguration(), source: makeInspection(audioTracks: [])),
+            [.aacRequiresAudio]
+        )
+    }
+
+    func testNonAACAudioModeRejectsAnAudioBitrate() {
+        XCTAssertEqual(
+            validate(makeConfiguration(audioMode: .passthrough, audioBitrate: 192_000)),
+            [.unexpectedAudioBitrate]
+        )
     }
 
     func testAudioPassthroughRequiresAnAudioTrack() {
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(audioMode: .passthrough),
-            capabilities: makeCapabilities(),
-            source: makeInspection(audioTracks: [])
+        XCTAssertEqual(
+            validate(makeConfiguration(audioMode: .passthrough, audioBitrate: nil), source: makeInspection(audioTracks: [])),
+            [.passthroughRequiresAudio]
         )
+    }
 
-        XCTAssertEqual(issues, [.passthroughRequiresAudio])
+    func testFrameRateAboveEngineLimitIsRejected() {
+        XCTAssertEqual(
+            validate(makeConfiguration(frameRate: VideoFrameRate(numerator: 60, denominator: 1))),
+            [.frameRateExceedsCapabilities]
+        )
+    }
+
+    func testSourceFrameRateIsCheckedWhenOutputRateIsUnchanged() {
+        XCTAssertEqual(
+            validate(makeConfiguration(frameRate: nil), source: makeInspection(frameRate: 60)),
+            [.frameRateExceedsCapabilities]
+        )
+    }
+
+    func testInvalidFrameRateIsRejected() {
+        XCTAssertEqual(
+            validate(makeConfiguration(frameRate: VideoFrameRate(numerator: 30, denominator: 0))),
+            [.invalidFrameRate]
+        )
     }
 
     func testInvalidCapabilitySnapshotIsRejectedBeforeConfigurationChecks() {
@@ -98,13 +125,8 @@ final class EngineContractTests: XCTestCase {
             hardwareVideoCodecs: [.hevc],
             supportedVideoCodecs: [.h264]
         )
-        let issues = EncodingConfigurationValidator.validate(
-            makeConfiguration(),
-            capabilities: capabilities,
-            source: makeInspection()
-        )
 
-        XCTAssertEqual(issues, [.invalidEngineCapabilities])
+        XCTAssertEqual(validate(makeConfiguration(), capabilities: capabilities), [.invalidEngineCapabilities])
     }
 
     func testEncodingJobStateAllowsExpectedLifecycle() {
@@ -127,39 +149,30 @@ final class EngineContractTests: XCTestCase {
     }
 
     func testProgressRejectsNonFiniteOrOutOfRangeFractions() {
-        XCTAssertTrue(EncodingProgress(
-            fractionCompleted: 0.5,
-            framesPerSecond: 30,
-            estimatedTimeRemaining: 10,
-            encodedBytes: 1_024
-        ).hasValidFraction)
+        XCTAssertTrue(makeProgress(fraction: 0.5).hasValidFraction)
+        XCTAssertFalse(makeProgress(fraction: .infinity).hasValidFraction)
+        XCTAssertFalse(makeProgress(fraction: 1.1).hasValidFraction)
+        XCTAssertFalse(makeProgress(fraction: nil).hasValidFraction)
+    }
 
-        XCTAssertFalse(EncodingProgress(
-            fractionCompleted: .infinity,
-            framesPerSecond: nil,
-            estimatedTimeRemaining: nil,
-            encodedBytes: nil
-        ).hasValidFraction)
-
-        XCTAssertFalse(EncodingProgress(
-            fractionCompleted: 1.1,
-            framesPerSecond: nil,
-            estimatedTimeRemaining: nil,
-            encodedBytes: nil
-        ).hasValidFraction)
-
-        XCTAssertFalse(EncodingProgress(
-            fractionCompleted: nil,
-            framesPerSecond: nil,
-            estimatedTimeRemaining: nil,
-            encodedBytes: nil
-        ).hasValidFraction)
+    private func validate(
+        _ configuration: EncodingConfiguration,
+        capabilities: EngineCapabilities? = nil,
+        source: MediaInspection? = nil
+    ) -> [EncodingValidationIssue] {
+        EncodingConfigurationValidator.validate(
+            configuration,
+            capabilities: capabilities ?? makeCapabilities(),
+            source: source ?? makeInspection()
+        )
     }
 
     private func makeConfiguration(
         videoCodec: EngineVideoCodec = .h264,
         audioMode: AudioEncodingMode = .aac,
-        bitrate: Int = 8_000_000,
+        encoderMode: EncoderExecutionMode = .automatic,
+        videoBitrate: Int = 8_000_000,
+        audioBitrate: Int? = 192_000,
         dimensions: VideoDimensions? = VideoDimensions(width: 1_920, height: 1_080),
         frameRate: VideoFrameRate? = VideoFrameRate(numerator: 30, denominator: 1)
     ) -> EncodingConfiguration {
@@ -167,7 +180,9 @@ final class EngineContractTests: XCTestCase {
             container: .mp4,
             videoCodec: videoCodec,
             audioMode: audioMode,
-            averageVideoBitrate: bitrate,
+            encoderMode: encoderMode,
+            averageVideoBitrate: videoBitrate,
+            averageAudioBitrate: audioBitrate,
             outputDimensions: dimensions,
             outputFrameRate: frameRate
         )
@@ -175,6 +190,7 @@ final class EngineContractTests: XCTestCase {
 
     private func makeCapabilities(
         hardwareVideoCodecs: Set<EngineVideoCodec> = [],
+        softwareVideoCodecs: Set<EngineVideoCodec> = [.h264],
         supportedVideoCodecs: Set<EngineVideoCodec> = [.h264]
     ) -> EngineCapabilities {
         EngineCapabilities(
@@ -182,28 +198,44 @@ final class EngineContractTests: XCTestCase {
             engineVersion: "1.0",
             supportedContainers: [.mp4],
             supportedVideoCodecs: supportedVideoCodecs,
-            supportedAudioModes: [.none, .aac, .passthrough],
+            softwareVideoCodecs: softwareVideoCodecs,
             hardwareVideoCodecs: hardwareVideoCodecs,
+            supportedAudioModes: [.none, .aac, .passthrough],
             maximumWidth: 3_840,
             maximumHeight: 2_160,
             maximumVideoBitrate: 50_000_000,
+            maximumAudioBitrate: 320_000,
             maximumFrameRate: VideoFrameRate(numerator: 30, denominator: 1),
             maximumConcurrentJobs: 1
         )
     }
 
-    private func makeInspection(audioTracks: [AudioTrackInspection] = [
-        AudioTrackInspection(id: 0, codec: "AAC", channelCount: 2, sampleRate: 48_000)
-    ]) -> MediaInspection {
+    private func makeInspection(
+        width: Int = 1_920,
+        height: Int = 1_080,
+        frameRate: Double? = 30,
+        audioTracks: [AudioTrackInspection] = [
+            AudioTrackInspection(id: 0, codec: "AAC", channelCount: 2, sampleRate: 48_000)
+        ]
+    ) -> MediaInspection {
         MediaInspection(
             duration: 60,
-            width: 1_920,
-            height: 1_080,
-            frameRate: 30,
+            width: width,
+            height: height,
+            frameRate: frameRate,
             videoCodec: "H.264",
             fileExtension: "MP4",
             audioTracks: audioTracks,
             thumbnailURL: nil
+        )
+    }
+
+    private func makeProgress(fraction: Double?) -> EncodingProgress {
+        EncodingProgress(
+            fractionCompleted: fraction,
+            framesPerSecond: nil,
+            estimatedTimeRemaining: nil,
+            encodedBytes: nil
         )
     }
 }
