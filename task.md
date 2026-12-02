@@ -66,7 +66,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-003 | Build libhb for iOS arm64 | Blocked | Requires an owner-controlled engine repository and a patched build driver: upstream 1.11.2 has no iOS target, its Darwin flags assume macOS, and its Darwin module graph includes macOS-only platform sources. Build static arm64 dependencies/libhb with an iPhoneOS SDK, then link and transcode on a physical device. |
 | ENG-004 | Swift bridge proof of concept | Blocked | Wait for reproducible iOS arm64 libhb archive and qualified GPL linkage review; then prove scan, encode, cancellation, teardown and AVFoundation output verification in a minimal host app. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
-| ENG-006 | Engine abstraction/capability model | In Progress | Shared engine contracts, runtime capability snapshots, configuration validation, progress events and legal job-state transitions are implemented. 24 contract tests passed in a standalone SwiftPM harness; NOVA capability tests are now added but await iOS CI. Full app compilation and a verified adapter remain pending. |
+| ENG-006 | Engine abstraction/capability model | In Progress | Shared engine contracts, runtime capability snapshots, configuration validation, progress events and legal job-state transitions are implemented. 24 original contract tests passed in a standalone SwiftPM harness; the new execution-mode contract test and two NOVA capability tests await iOS CI. Full app compilation and a verified adapter remain pending. |
 | ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
 | ENG-008 | ANVIL VideoToolbox encoder port | Blocked | For ANVIL only: implement an iOS-specific VideoToolbox backend after the software-only libhb iOS arm64 proof; hardware H.264/HEVC must be runtime-verified and benchmarked on device. NOVA's independent VideoToolbox path is tracked under ENG-011. |
 | ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
@@ -398,3 +398,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 - Marked `EncodingValidationIssue` as `Sendable` because NOVA returns typed validation failures across the actor boundary. This keeps the error payload concurrency-safe under Swift concurrency checking.
 - Verification remains pending an iOS SDK build; no compiler result is available from this environment.
+
+
+### 2026-12-02 — Runtime execution-mode capability contract
+
+- Added `supportedExecutionModes` to `EngineCapabilities` and validation for requested execution modes. This prevents the UI from offering software/hardware selection when an engine only supports automatic selection.
+- NOVA now reports automatic mode only. Its H.264 software/hardware inventory remains diagnostic capability data, not a promise that users can explicitly select either mode through the current AVAssetWriter pipeline.
+- Added a regression test for an unreported execution mode. Current XCTest source count is 50; the new tests have not been run by Xcode.
