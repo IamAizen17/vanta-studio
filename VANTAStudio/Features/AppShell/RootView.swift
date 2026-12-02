@@ -10,6 +10,7 @@ struct RootNavigationDepthKey: PreferenceKey {
 
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
@@ -18,7 +19,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
+            if horizontalSizeClass == .regular && verticalSizeClass == .regular {
                 NavigationSplitView {
                     List(selection: $sidebarSelection) {
                         Section("Workspace") {
@@ -92,6 +93,7 @@ struct RootView: View {
 
 private struct BottomNavigationBar: View {
     @Binding var selection: AppTab
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         HStack(spacing: 4) {
@@ -101,13 +103,13 @@ private struct BottomNavigationBar: View {
                 } label: {
                     VStack(spacing: 5) {
                         Image(systemName: tab.symbol)
-                            .font(.system(size: 18, weight: selection == tab ? .semibold : .regular))
+                            .font(.system(size: verticalSizeClass == .compact ? 16 : 18, weight: selection == tab ? .semibold : .regular))
                         Text(tab.title)
-                            .font(.system(size: 10, weight: selection == tab ? .semibold : .medium))
+                            .font(.system(size: verticalSizeClass == .compact ? 9 : 10, weight: selection == tab ? .semibold : .medium))
                     }
                     .foregroundStyle(selection == tab ? VANTATheme.cyan : VANTATheme.textTertiary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 58)
+                    .frame(height: verticalSizeClass == .compact ? 44 : 58)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -116,7 +118,7 @@ private struct BottomNavigationBar: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 7)
+        .padding(.top, verticalSizeClass == .compact ? 3 : 7)
         .background(VANTATheme.backgroundSecondary)
         .overlay(alignment: .top) {
             Rectangle()
