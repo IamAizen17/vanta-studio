@@ -218,6 +218,7 @@ grant update (display_name, avatar_url) on public.profiles to authenticated;
 grant select on public.subscriptions to authenticated;
 grant select on public.daily_usage to authenticated;
 grant select on public.usage_events to authenticated;
+grant select on public.admin_audit_logs to authenticated;
 
 drop policy if exists "Users read own profile" on public.profiles;
 create policy "Users read own profile"
@@ -281,7 +282,7 @@ begin
         select count(*) from public.profiles
         where created_at >= now() - interval '30 days'
       ),
-      'active_last_30_days', (
+      'users_with_usage_events_last_30_days', (
         select count(distinct user_id) from public.usage_events
         where created_at >= now() - interval '30 days'
       )
