@@ -1,0 +1,157 @@
+# VANTA STUDIO Task Board
+
+This file is the working handoff and progress ledger for humans and AI coding agents.
+
+**Product:** VANTA STUDIO  
+**Target version:** Beta 0.1.0  
+**Current phase:** Repository foundation and technical discovery  
+**Working PR:** test flight  
+**Working branch:** `test-flight`
+
+## Status definitions
+
+- **Backlog:** Planned, not ready.
+- **Ready:** Scope and dependencies understood.
+- **In Progress:** Actively being implemented.
+- **Blocked:** Waiting on a decision, dependency or access.
+- **Done:** Acceptance criteria met and checks passed.
+- **Deferred:** Intentionally moved out of current scope.
+
+Creating files is not sufficient to mark a task Done.
+
+## Initial repository baseline
+
+At initial inspection, the repository contained a minimal README and no Xcode project/workspace, application source, shared scheme or test target. CI can validate documentation now; app compilation cannot be validated until an Xcode project exists.
+
+## Phase 0 — Foundation
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| FND-001 | Product and engineering documentation | In Progress | Design, engine, workflow, limitations, README and task docs committed. |
+| FND-002 | Persistent PR named test flight | In Progress | Open PR from test-flight to main; do not merge without approval. |
+| FND-003 | Manual IPA builder | In Progress | workflow_dispatch, macOS archive, unsigned IPA artifact, clear missing-project failure. |
+| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, docs validation and conditional Xcode test. |
+| FND-005 | Validate CI YAML and scripts | Ready | YAML parses and scripts are checked; limits documented. |
+
+## Phase 1 — Project and design
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| IOS-001 | Create native SwiftUI app target | Backlog | Builds for iOS 16 minimum and current SDK. |
+| IOS-002 | Establish app architecture | Backlog | Feature/domain/service/persistence boundaries documented. |
+| UI-001 | Implement design tokens/components | Backlog | Colours, type, spacing, cards, buttons and glass treatments centralised. |
+| UI-002 | Adaptive iPhone/iPad shell | Backlog | iPhone tabs and iPad workstation respond to width. |
+| UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
+| UI-004 | Home dashboard | Backlog | Import, quick tools, recents and entitlement-aware cloud card. |
+| UI-005 | Settings and About | Backlog | Dynamic version/build, patch notes, licences and navigation. |
+
+## Phase 2 — Backend
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| BE-001 | Supabase schema and migrations | Backlog | Schema, RLS and environment documented/tested. |
+| BE-002 | Supabase Auth | Backlog | Session, sign-in/up, recovery and sign-out work. |
+| BE-003 | Resend integration | Backlog | Server-side send; no API key in client. |
+| BE-004 | Admin role model | Backlog | Server-side role check; non-admin cannot read admin data. |
+| BE-005 | Aggregate analytics | Backlog | Signup, active-user and usage metrics with privacy limits. |
+
+## Phase 3 — Encoding engine
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| ENG-001 | Pin/audit HandBrake source | Blocked | Version, commit, dependencies and licence inventory recorded. |
+| ENG-002 | Decide GPL/distribution model | Blocked | Owner approves legally reviewed distribution approach. |
+| ENG-003 | Build libhb for iOS arm64 | Blocked | Reproducible build with documented toolchain. |
+| ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
+| ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
+| ENG-006 | Engine abstraction/capability model | Backlog | UI exposes only validated capabilities. |
+| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
+
+## Phase 4 — Core media features
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| VID-001 | Import and inspect media | Backlog | Photos/Files import and metadata validation. |
+| VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
+| VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
+| VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
+| VID-005 | Queue | Backlog | Local job state persists and recovers. |
+| VID-006 | History | Backlog | Accurate metadata and output comparison. |
+
+## Phase 5 — Monetisation
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| MON-001 | Approve Free/Pro matrix | Ready | Owner approves exact limits and entitlement source. |
+| MON-002 | Review Apple payment policy for Whop | Blocked | Applicable rules and compliant purchase flow documented. |
+| MON-003 | Server-verified entitlements | Backlog | Client cannot grant itself Pro. |
+| MON-004 | Advertising integration | Backlog | Privacy/consent handled; Pro users ad-free. |
+| MON-005 | Premium customisation/presets | Backlog | Premium features use verified entitlement. |
+
+## Phase 6 — Cloud Render
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| CLD-001 | Select storage and retention | Blocked | Provider, limits, lifecycle and deletion approved. |
+| CLD-002 | Select persistent worker/queue | Blocked | Provider and worker profile approved. |
+| CLD-003 | Signed upload/download | Backlog | User uploads directly to private object storage. |
+| CLD-004 | Atomic daily quota ledger | Backlog | One Pro render/day with idempotency and refund rules. |
+| CLD-005 | Worker and status updates | Backlog | Retry, timeout, cancel and stale-job recovery tested. |
+| CLD-006 | Cloud Render UI | Backlog | Upload, settings, progress, completion and download. |
+| CLD-007 | Admin cloud metrics | Backlog | Queue, latency, failure and storage metrics. |
+
+## Phase 7 — AI
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| AI-001 | Model catalogue/licence metadata | Backlog | Version, checksum, licence, size and device requirements. |
+| AI-002 | Secure model downloads | Backlog | Resume, checksum, storage checks and rollback. |
+| AI-003 | Model compatibility | Backlog | Unsupported model/device rejected clearly. |
+| AI-004 | First AI enhancement | Backlog | Verified output on supported hardware. |
+| AI-005 | Premium model entitlements | Backlog | Premium access enforced outside client trust boundary. |
+
+## Phase 8 — Admin and release
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| ADM-001 | Admin dashboard | Backlog | Real aggregate analytics and health data. |
+| ADM-002 | User/subscription/cloud management | Backlog | Least privilege and audit trail. |
+| ADM-003 | Diagnostics/crash reporting | Backlog | Sensitive values redacted and access-controlled. |
+| REL-001 | Signing and release automation | Backlog | Signed archive/export and TestFlight process verified. |
+| REL-002 | Device/performance testing | Backlog | Minimum OS and representative devices tested. |
+| REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
+
+## Work log
+
+### 2026-12-02 — Documentation and CI foundation
+
+- Inspected repository metadata and initial README.
+- Confirmed no Xcode project/workspace or test target at initial inspection.
+- Prepared design, engine, workflow, limitations, task and README documentation plus GitHub Actions workflows.
+- Commit/PR and CI verification: pending.
+- Remaining: app target, HandBrake iOS feasibility/licensing, cloud provider choices and product decisions.
+
+## Instructions for AI agents
+
+1. Read this file first.
+2. Read relevant design/engine/workflow/limitations docs.
+3. Inspect current repository and open PR diff.
+4. Continue highest-priority Ready task unless user specifies another.
+5. Do not start Blocked tasks before resolving blockers.
+6. Implement, test and inspect diff.
+7. Update status, evidence, files, results and follow-ups.
+8. Update limitations when new issues are discovered.
+9. Never merge the persistent PR without explicit owner instruction.
+
+## Task result template
+
+- Task ID:
+- Status before/after:
+- Summary:
+- Files changed:
+- Commands/tests:
+- Results:
+- Verification limits:
+- Bugs/risks:
+- Commit/PR:
+- Next task:
