@@ -110,7 +110,7 @@ VANTA now has a platform-independent contract layer in `VANTAStudio/Core/Engine/
 
 Capability validation requires every advertised video codec to map to at least one real software or hardware implementation. It rejects unsupported codecs, unavailable execution modes, invalid bitrates, audio settings that do not match the selected audio mode, missing source audio, odd/too-small YUV420 output dimensions, output sizes/FPS above reported engine limits and malformed capability snapshots. The contract intentionally contains no default capability snapshot and no fake engine implementation. No compression UI may advertise a capability until a concrete adapter reports it.
 
-The contract and its 24 focused tests passed in a standalone Swift Package harness using Swift 6.2.1 in Swift 5 language mode on Linux. This is a domain-logic check only. The tests have not yet run in Xcode or on iOS, and the protocol is not connected to a working encoder.
+The contract and its 24 focused tests passed in a standalone Swift Package harness using Swift 6.2.1 in Swift 5 language mode on Linux. The harness used the copied contract/test sources and a minimal MediaInspection fixture; it did not compile the full VANTA app target. This is a domain-logic check only. The tests have not yet run in Xcode or on iOS, and the protocol is not connected to a working encoder.
 
 ### Current blocker and ownership boundary
 
