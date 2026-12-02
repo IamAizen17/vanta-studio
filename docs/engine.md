@@ -104,6 +104,12 @@ Do not publish a build command as reproducible until it has run from a clean che
 6. Cancel during scan, encode and finalization. Confirm worker threads stop, callbacks are drained, C handles are closed, temporary outputs are removed and source bytes remain unchanged.
 7. Measure wall time, peak resident memory, CPU, output size, energy and thermal state on the owner's iPhone 11 before attempting hardware encoder work.
 
+### NOVA output codec support
+
+The current NOVA adapter has a device-discovered H.264/HEVC output path. `NOVAEncoderInventory` reads VideoToolbox's encoder list and advertises only H.264 or HEVC codecs for which the system reports an available software or hardware encoder. The compression UI builds its codec picker from that runtime capability snapshot. The adapter maps the selected codec to the corresponding AVFoundation writer codec, checks `canApply(outputSettings:forMediaType:)`, and independently verifies the output format description subtype before finalizing the file.
+
+This is a two-codec implementation, not a general promise of every codec supported by other platforms. AV1, VP9, ProRes and additional containers are not advertised by NOVA. They require separate verified encoder/container paths, compatibility checks and physical-device validation. H.264 remains the compatibility default when available; HEVC is offered only when discovered.
+
 ### App-side engine contract implemented
 
 VANTA now has a platform-independent contract layer in `VANTAStudio/Core/Engine/EngineContracts.swift`. It defines MP4 output, H.264/HEVC identifiers, AAC/passthrough/no-audio modes, software/hardware/automatic execution selection, immutable requests, engine capability snapshots, typed validation issues, progress events and legal job-state transitions.
