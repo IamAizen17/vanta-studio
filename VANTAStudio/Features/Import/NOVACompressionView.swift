@@ -48,6 +48,9 @@ final class NOVACompressionViewModel: ObservableObject {
 
     var presetConstraintWarning: String? {
         guard availableVideoCodecsForSelectedPreset.contains(videoCodec) else {
+            if selectedPreset.platform == .general {
+                return "No compatible video encoder is available on this device."
+            }
             return "This preset requires H.264, but this device does not report a compatible H.264 encoder. Choose a General preset or use a device with H.264 support."
         }
         if let maximumDuration = selectedPreset.maximumDuration,
@@ -455,7 +458,10 @@ struct NOVACompressionView: View {
             VStack(alignment: .leading, spacing: 10) {
                 sectionTitle("VIDEO CODEC")
                 if model.availableVideoCodecsForSelectedPreset.isEmpty {
-                    Label("This preset requires H.264, but a compatible H.264 encoder is not available on this device.", systemImage: "exclamationmark.triangle")
+                    let message = model.selectedPreset.platform == .general
+                        ? "No supported video encoder is available on this device."
+                        : "This preset requires H.264, but a compatible H.264 encoder is not available on this device."
+                    Label(message, systemImage: "exclamationmark.triangle")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(VANTATheme.amber)
                 } else {
