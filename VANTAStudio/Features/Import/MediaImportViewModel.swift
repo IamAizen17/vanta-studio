@@ -79,6 +79,9 @@ final class MediaImportViewModel: ObservableObject {
                 errorMessage = error.localizedDescription
             }
         case .failure(let error):
+            if let cocoaError = error as? CocoaError, cocoaError.code == .userCancelled {
+                return
+            }
             errorMessage = error.localizedDescription
         }
     }
