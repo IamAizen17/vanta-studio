@@ -89,6 +89,7 @@ struct MediaLibraryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedMedia) { media in
             MediaReviewView(media: media)
+                .id(media.id)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
