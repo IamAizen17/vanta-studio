@@ -2,6 +2,26 @@ import XCTest
 @testable import VANTAStudio
 
 final class MediaLibraryTests: XCTestCase {
+    func testSupportedMediaFileAcceptsDeclaredVideoTypes() {
+        let extensions = ["mp4", "mov", "m4v", "avi", "mkv", "mpg", "mpeg"]
+
+        for fileExtension in extensions {
+            let url = URL(fileURLWithPath: "/tmp/clip.\(fileExtension)")
+            XCTAssertTrue(
+                SupportedMediaFile.isVideoFile(url),
+                "Expected .\(fileExtension) to be accepted."
+            )
+        }
+    }
+
+    func testSupportedMediaFileRejectsNonVideoAndRemoteURLs() {
+        let documentURL = URL(fileURLWithPath: "/tmp/document.pdf")
+        let remoteURL = URL(string: "https://example.com/clip.mp4")!
+
+        XCTAssertFalse(SupportedMediaFile.isVideoFile(documentURL))
+        XCTAssertFalse(SupportedMediaFile.isVideoFile(remoteURL))
+    }
+
     func testImportCopiesSourceAndPreservesOriginal() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
