@@ -83,6 +83,20 @@ final class MediaImportViewModel: ObservableObject {
         }
     }
 
+    func importExternalFile(_ url: URL) {
+        guard SupportedMediaFile.isVideoFile(url) else {
+            errorMessage = "VANTA can only open supported video files."
+            return
+        }
+
+        guard !isImporting else {
+            errorMessage = "Another import is already running. Wait for it to finish or cancel it before opening another video."
+            return
+        }
+
+        importFile(.success([url]))
+    }
+
     func cancelImport() {
         guard isImporting, !isCancellingImport else { return }
         isCancellingImport = true
@@ -158,7 +172,6 @@ final class MediaImportViewModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
     }
-
 
     func delete(_ media: ImportedMedia) async {
         do {
