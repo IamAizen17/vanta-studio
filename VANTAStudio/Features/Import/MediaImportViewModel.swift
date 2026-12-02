@@ -2,7 +2,6 @@ import Foundation
 import Combine
 import CoreTransferable
 import PhotosUI
-import UniformTypeIdentifiers
 
 struct PickedMovie: Transferable {
     let url: URL
@@ -43,6 +42,9 @@ final class MediaImportViewModel: ObservableObject {
 
         do {
             recentMedia = try await library.listImportedMedia()
+            errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -52,6 +54,7 @@ final class MediaImportViewModel: ObservableObject {
         guard !isImporting else { return }
         isImporting = true
         statusMessage = nil
+        errorMessage = nil
         defer { isImporting = false }
 
         do {
@@ -61,6 +64,8 @@ final class MediaImportViewModel: ObservableObject {
             defer { try? FileManager.default.removeItem(at: movie.url) }
             let imported = try await library.importFile(from: movie.url, displayFilename: "Photo Library Video.\(movie.url.pathExtension)", moveSource: true)
             insert(imported)
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -74,6 +79,7 @@ final class MediaImportViewModel: ObservableObject {
             guard let url = urls.first else { return }
             isImporting = true
             statusMessage = nil
+            errorMessage = nil
             defer { isImporting = false }
 
             do {
