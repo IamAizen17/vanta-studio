@@ -454,7 +454,7 @@ struct LicensesView: View {
             }
 
             Section("Encoding Engine") {
-                Text("HandBrake/libhb is a planned candidate and is not bundled in this beta. Its GPL-2.0 licensing and dependency obligations must be reviewed and approved before integration or distribution.")
+                Text("HandBrake/libhb is a planned GPL-2.0 component and is not bundled in this beta. Applicable licence notices and corresponding source information will be provided through the appropriate distribution channel when it is integrated.")
                     .font(.system(size: 13))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
