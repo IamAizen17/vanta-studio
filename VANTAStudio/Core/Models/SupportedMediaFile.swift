@@ -16,7 +16,7 @@ enum SupportedMediaFile {
         return Array(types)
     }
 
-    static func isVideoFile(_ url: URL) {
+    static func isVideoFile(_ url: URL) -> Bool {
         guard url.isFileURL else { return false }
 
         let fileExtension = url.pathExtension.lowercased()
