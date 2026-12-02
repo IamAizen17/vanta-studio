@@ -124,6 +124,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — Bundle version metadata correction
+
+- Inspected the newly generated IPA's Info.plist after the explicit XcodeGen plist change. Launch-screen and orientation metadata are now correctly structured, but `CFBundleShortVersionString` was generated as `1.0` even though project `MARKETING_VERSION` is `0.1.0`.
+- Updated XcodeGen `info.properties` to set `CFBundleShortVersionString: "$(MARKETING_VERSION)"` and `CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"`, preserving the central version settings.
+- Extended CI's project-spec checks to require both version substitutions. This latest correction must be verified in the next archive's actual Info.plist and build metadata.
+ 
 ### 2026-12-02 — Explicit generated Info.plist correction
 
 - Inspected the successful IPA's actual `Payload/VANTAStudio.app/Info.plist`, not just the XcodeGen source. The `INFOPLIST_KEY_UILaunchScreen_Generation` build-setting approach emitted a nested `UILaunchScreen` dictionary instead of the intended top-level launch-screen dictionary. Device-specific orientation arrays were present.
