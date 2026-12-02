@@ -16,6 +16,8 @@ Brand attributes: precise, capable, modern, creator-focused, premium without bei
 
 Brand line: **Precision video processing. Built for creators.**
 
+The VANTA mark is a geometric angular V in electric cyan-to-blue over a deep graphite field. Use the shared `VANTABrandMark` asset in the app header and the matching 1024 × 1024 `AppIcon` for the iOS home-screen icon. Keep the mark crisp and high-contrast; do not substitute emoji or unrelated SF Symbols for the brand.
+
 ## 2. Visual language
 
 ### 2.1 Overall style
