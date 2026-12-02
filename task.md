@@ -27,8 +27,8 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| FND-001 | Product and engineering documentation | In Progress | Design, engine, workflow, limitations, README and task docs committed. |
-| FND-002 | Persistent PR named test flight | In Progress | Open PR from test-flight to main; do not merge without approval. |
+| FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
+| FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
 | FND-003 | Manual IPA builder | In Progress | workflow_dispatch, macOS archive, unsigned IPA artifact, clear missing-project failure. |
 | FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, docs validation and conditional Xcode test. |
 | FND-005 | Validate CI YAML and scripts | Ready | YAML parses and scripts are checked; limits documented. |
@@ -127,9 +127,12 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 - Inspected repository metadata and initial README.
 - Confirmed no Xcode project/workspace or test target at initial inspection.
-- Prepared design, engine, workflow, limitations, task and README documentation plus GitHub Actions workflows.
-- Commit/PR and CI verification: pending.
-- Remaining: app target, HandBrake iOS feasibility/licensing, cloud provider choices and product decisions.
+- Added `docs/design.md`, `docs/engine.md`, `docs/workflow.md`, `docs/bugs-and-limitations.md`, expanded `README.md`, this task board and both GitHub Actions workflows.
+- Created the long-lived open PR: [test flight #1](https://github.com/IamAizen17/vanta-studio/pull/1), branch `test-flight` to `main`.
+- PR contains 8 changed files and 1,228 additions.
+- GitHub Actions run lookup returned no run for the PR head at the time of inspection; workflow execution remains unverified.
+- No Xcode build or simulator test was possible because the repository has no Xcode project/workspace.
+- Remaining: validate CI workflows in GitHub Actions, create app target, prove HandBrake iOS feasibility/licensing, choose cloud provider and resolve product decisions.
 
 ## Instructions for AI agents
 
