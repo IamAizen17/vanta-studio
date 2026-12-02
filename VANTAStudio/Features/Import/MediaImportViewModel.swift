@@ -29,6 +29,7 @@ final class MediaImportViewModel: ObservableObject {
     @Published private(set) var importProgress: Double?
     @Published var errorMessage: String?
     @Published private(set) var statusMessage: String?
+    @Published private(set) var selectedMediaForReview: ImportedMedia?
 
     private let library: MediaLibrary
     private var activeImportID: UUID?
@@ -184,9 +185,14 @@ final class MediaImportViewModel: ObservableObject {
         }
     }
 
+    func clearReviewRequest() {
+        selectedMediaForReview = nil
+    }
+
     private func insert(_ media: ImportedMedia) {
         recentMedia.removeAll { $0.id == media.id }
         recentMedia.insert(media, at: 0)
+        selectedMediaForReview = media
         statusMessage = "\(media.filename) was added to your local library."
     }
 }

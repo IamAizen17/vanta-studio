@@ -203,6 +203,7 @@ final class NOVACompressionViewModel: ObservableObject {
 struct NOVACompressionView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: NOVACompressionViewModel
+    @State private var isExportPresented = false
 
     init(media: ImportedMedia, inspection: MediaInspection) {
         _model = StateObject(
@@ -234,6 +235,16 @@ struct NOVACompressionView: View {
             }
         }
         .interactiveDismissDisabled(model.isRunning)
+        .navigationDestination(isPresented: $isExportPresented) {
+            if model.outputURL != nil {
+                NOVAExportView(model: model)
+            }
+        }
+        .onChange(of: model.outputURL) { outputURL in
+            if outputURL != nil {
+                isExportPresented = true
+            }
+        }
     }
 
     private var header: some View {

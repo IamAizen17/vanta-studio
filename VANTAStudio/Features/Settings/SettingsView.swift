@@ -1,4 +1,5 @@
 import Darwin
+import os
 import SwiftUI
 import UIKit
 
@@ -21,6 +22,14 @@ struct SettingsView: View {
                 } label: {
                     Label("Storage Management", systemImage: "externaldrive")
                 }
+                NavigationLink {
+                    BugReportView()
+                } label: {
+                    Label("Report a Bug", systemImage: "ladybug")
+                }
+                Text("Found a problem? Send a report with reproduction steps and device diagnostics.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
                 LabeledContent("Version", value: AppVersion.display)
                 LabeledContent("Platform", value: "iOS")
                 LabeledContent("Local library", value: "On device")
@@ -72,9 +81,6 @@ struct AboutView: View {
                 }
                 NavigationLink("Licenses") {
                     LicensesView()
-                }
-                NavigationLink("Library") {
-                    MediaLibraryView()
                 }
             }
 
@@ -143,11 +149,13 @@ struct AboutAppView: View {
     }
 }
 
-private struct DeviceInformationSnapshot {
+struct DeviceInformationSnapshot {
     let deviceType: String
     let hardwareModel: String
     let operatingSystem: String
+    let modelName: String
     let physicalMemory: String
+    let availableAppMemory: String
     let totalStorage: String
     let availableStorage: String
     let thermalState: String
@@ -158,8 +166,10 @@ private struct DeviceInformationSnapshot {
             "VANTA STUDIO Device Report",
             "Device: \(deviceType)",
             "Model Identifier: \(hardwareModel)",
+            "Model Name: \(modelName)",
             "Operating System: \(operatingSystem)",
             "Installed RAM: \(physicalMemory)",
+            "Available to VANTA: \(availableAppMemory)",
             "Total Storage: \(totalStorage)",
             "Available Storage: \(availableStorage)",
             "Thermal State: \(thermalState)",
@@ -223,8 +233,12 @@ private struct DeviceInformationSnapshot {
         return DeviceInformationSnapshot(
             deviceType: UIDevice.current.model,
             hardwareModel: modelIdentifier,
+            modelName: DeviceModelCatalog.name(for: modelIdentifier) ?? "Unknown Apple device",
             operatingSystem: "iOS \(UIDevice.current.systemVersion)",
             physicalMemory: formattedBytes(Int64(clamping: ProcessInfo.processInfo.physicalMemory)),
+            availableAppMemory: os_proc_available_memory() > 0
+                ? formattedBytes(Int64(clamping: os_proc_available_memory()))
+                : "Unavailable",
             totalStorage: formattedBytes(totalBytes),
             availableStorage: formattedBytes(availableBytes),
             thermalState: thermal,
@@ -241,6 +255,7 @@ struct DeviceInformationView: View {
         List {
             Section("Device") {
                 LabeledContent("Device", value: snapshot.deviceType)
+                LabeledContent("Model name", value: snapshot.modelName)
                 LabeledContent("Model identifier", value: snapshot.hardwareModel)
                 Text("The model identifier is the hardware code reported by iOS; Apple does not expose a retail model name for every device through a public API.")
                     .font(.system(size: 11))
@@ -250,12 +265,29 @@ struct DeviceInformationView: View {
 
             Section("Hardware") {
                 LabeledContent("Installed RAM", value: snapshot.physicalMemory)
+                LabeledContent("Available to VANTA", value: snapshot.availableAppMemory)
                 LabeledContent("Total storage", value: snapshot.totalStorage)
                 LabeledContent("Available storage", value: snapshot.availableStorage)
                 LabeledContent("Thermal state", value: snapshot.thermalState)
-                Text("RAM reports installed physical memory, not currently free memory. Storage values describe the device volume available to this app. Thermal state is a live system snapshot.")
+                Text("Available to VANTA is the current process memory budget reported by iOS, not total free system RAM. iOS manages memory dynamically; this value changes during processing. Storage values describe the device volume available to this app.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
+            }
+
+            Section("Model Identifier Reference") {
+                ForEach(DeviceModelCatalog.entries) { entry in
+                    HStack {
+                        Text(entry.identifier)
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                        Spacer(minLength: 12)
+                        Text(entry.name)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
 
             Section("Application") {
@@ -324,7 +356,11 @@ struct PatchNotesView: View {
         PatchNoteEntry(id: "new-inspection", category: .new, title: "Video inspection", detail: "View duration, display resolution, nominal frame rate, video codec and audio-track details."),
         PatchNoteEntry(id: "new-history", category: .new, title: "Compression history", detail: "Completed NOVA exports are saved locally with original/output sizes and Photos save status."),
         PatchNoteEntry(id: "new-storage", category: .new, title: "Storage management", detail: "Review and delete imported VANTA copies, local exports and VANTA-created Photos videos separately."),
-        PatchNoteEntry(id: "improved-nova-quality", category: .improved, title: "Quality-first bitrate targeting", detail: "NOVA now uses source track bitrate estimates for Quality First instead of the previous aggressive pixel-rate cap. Re-encoding remains lossy.")
+        PatchNoteEntry(id: "new-queue-library", category: .new, title: "Queue workspace", detail: "Queue now has dedicated History and Library sections for completed exports and imported media."),
+        PatchNoteEntry(id: "new-review-flow", category: .new, title: "Automatic media review", detail: "Newly imported videos open directly in the Review Media workflow."),
+        PatchNoteEntry(id: "new-export-screen", category: .new, title: "Export results", detail: "Compare original and exported video, inspect output metadata, scrub the preview, export to Files and share through installed apps."),
+        PatchNoteEntry(id: "new-bug-report", category: .new, title: "Bug reporting", detail: "Create a report with reproduction steps and device diagnostics, then share it with the VANTA team."),
+        PatchNoteEntry(id: "improved-nova-quality", category: .improved, title: "Quality-first bitrate targeting", detail: "NOVA now uses source track bitrate estimates for Quality First instead of the previous aggressive pixel-rate cap. Re-encoding remains lossy."),
         PatchNoteEntry(id: "new-preview", category: .new, title: "Video preview and thumbnails", detail: "Preview imported clips and reuse locally cached preview frames."),
         PatchNoteEntry(id: "new-device", category: .new, title: "Device information", detail: "Inspect hardware, memory, storage and thermal information, then copy a device report."),
         PatchNoteEntry(id: "fixed-media", category: .fixed, title: "Media switching state", detail: "Opening a different clip now creates an isolated review session so previous metadata and playback state cannot leak into it."),
@@ -375,7 +411,7 @@ struct PatchNotesView: View {
                         Text("VANTA STUDIO")
                             .font(.system(size: 19, weight: .bold, design: .rounded))
                             .foregroundStyle(VANTATheme.textPrimary)
-                        Text("Beta 0.1.0 · Initial Release")
+                        Text("\(AppVersion.display) · Workflow Update")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(VANTATheme.cyan)
                     }
@@ -384,20 +420,16 @@ struct PatchNotesView: View {
 
                 if selectedCategory == .older {
                     Section("Previous Releases") {
-                        VStack(spacing: 8) {
-                            Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 24))
-                                .foregroundStyle(VANTATheme.textTertiary)
-                            Text("No Older Releases")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Beta 0.1.0 · Initial Release")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(VANTATheme.textPrimary)
-                            Text("Previous version notes will appear here after the first update.")
+                            Text("Introduced the VANTA app shell, local media import, media inspection, preview and the first settings/about screens.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(VANTATheme.textSecondary)
-                                .multilineTextAlignment(.center)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 12)
                     }
                 } else {
                     let filtered = entries.filter { $0.category == selectedCategory }
@@ -499,8 +531,8 @@ struct LicensesView: View {
 private enum AppVersion {
     static var display: String {
         let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "0.1.0"
-        let build = info["CFBundleVersion"] as? String ?? "1"
+        let version = info["CFBundleShortVersionString"] as? String ?? "0.1.2"
+        let build = info["CFBundleVersion"] as? String ?? "2"
         return "Beta \(version) (\(build))"
     }
 }

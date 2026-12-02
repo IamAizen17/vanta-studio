@@ -1,11 +1,16 @@
 import SwiftUI
 
+private enum QueueSection: String, CaseIterable, Identifiable {
+    case history = "History"
+    case library = "Library"
+    var id: String { rawValue }
+}
+
 @MainActor
 final class NOVAHistoryViewModel: ObservableObject {
     @Published private(set) var records: [NOVAExportRecord] = []
     @Published private(set) var isLoading = true
     @Published var errorMessage: String?
-
     private let store = NOVAExportHistoryStore.shared
 
     func refresh() async {
@@ -22,26 +27,53 @@ final class NOVAHistoryViewModel: ObservableObject {
 
 struct QueueView: View {
     @StateObject private var model = NOVAHistoryViewModel()
+    @State private var selectedSection: QueueSection = .history
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Queue")
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Your completed NOVA exports and compression history.")
+                    Text("Your media workspace.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
+                Picker("Queue section", selection: $selectedSection) {
+                    ForEach(QueueSection.allCases) { section in
+                        Text(section.rawValue).tag(section)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Queue section")
+            }
+            .padding(.horizontal, VANTATheme.pageInset)
+            .padding(.top, 18)
+            .padding(.bottom, 14)
 
+            if selectedSection == .history {
+                historyContent
+            } else {
+                MediaLibraryView()
+            }
+        }
+        .background(VANTATheme.background.ignoresSafeArea())
+        .navigationTitle("Queue")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await model.refresh() }
+    }
+
+    private var historyContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("COMPRESSION HISTORY")
+                    Text("COMPLETED EXPORTS")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(VANTATheme.textTertiary)
                     Spacer()
-                    Text("\(model.records.count) exports")
+                    Text("\(model.records.count) items")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
@@ -91,54 +123,44 @@ struct QueueView: View {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(VANTATheme.teal)
                                 }
-
                                 HStack(spacing: 12) {
                                     metric("Original", value: ByteCountFormatter.string(fromByteCount: record.sourceBytes, countStyle: .file))
                                     metric("Export", value: ByteCountFormatter.string(fromByteCount: record.outputBytes, countStyle: .file))
                                     metric("Profile", value: record.profile)
                                 }
-
                                 HStack(spacing: 6) {
                                     Image(systemName: record.isSavedToPhotos ? "photo.fill" : "externaldrive")
                                     Text(record.isSavedToPhotos ? "Saved to Photos" : (record.photosSaveError ?? "VANTA export stored"))
                                 }
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(record.isSavedToPhotos ? VANTATheme.teal : VANTATheme.textSecondary)
-
-                                HStack {
-                                    if let url = record.outputURL,
-                                       FileManager.default.fileExists(atPath: url.path) {
-                                        ShareLink(item: url) {
-                                            Label("Share", systemImage: "square.and.arrow.up")
-                                                .font(.system(size: 12, weight: .semibold))
-                                        }
-                                        Spacer()
-                                    } else {
-                                        Label("VANTA copy removed", systemImage: "externaldrive.badge.minus")
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(VANTATheme.textTertiary)
+                                if let url = record.outputURL,
+                                   FileManager.default.fileExists(atPath: url.path) {
+                                    ShareLink(item: url) {
+                                        Label("Share export", systemImage: "square.and.arrow.up")
+                                            .font(.system(size: 12, weight: .semibold))
                                     }
+                                    .tint(VANTATheme.cyan)
+                                } else {
+                                    Label("VANTA copy removed", systemImage: "externaldrive.badge.minus")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(VANTATheme.textTertiary)
                                 }
-                                .tint(VANTATheme.cyan)
                             }
                         }
                     }
                 }
-
                 if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.coral)
                 }
             }
-            .padding(VANTATheme.pageInset)
-            .frame(maxWidth: 900, alignment: .leading)
+            .padding(.horizontal, VANTATheme.pageInset)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
-        .background(VANTATheme.background.ignoresSafeArea())
-        .navigationTitle("Queue")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { Task { await model.refresh() } }
         .refreshable { await model.refresh() }
     }
 

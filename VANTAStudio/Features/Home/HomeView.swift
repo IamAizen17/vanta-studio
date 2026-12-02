@@ -38,6 +38,11 @@ struct HomeView: View {
             matching: .videos,
             photoLibrary: .shared()
         )
+        .onChange(of: importModel.selectedMediaForReview) { media in
+            guard let media else { return }
+            activeSheet = .media(media)
+            importModel.clearReviewRequest()
+        }
         .onChange(of: selectedPhoto) { item in
             guard let item else { return }
             importModel.importPhoto(item)
@@ -236,6 +241,8 @@ struct HomeView: View {
                     Button {
                         if tool == .aiStudio {
                             onSelectTab(.aiStudio)
+                        } else if tool == .compressor {
+                            isPhotosPickerPresented = true
                         } else {
                             activeSheet = .tool(tool)
                         }
@@ -390,7 +397,7 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .compressor:
-            return "The local media library is in place. Compression will be enabled after the encoding engine passes the iOS build, licensing and device validation gates."
+            return "Import a video to review it and compress it with the native NOVA engine."
         case .aiStudio:
             return "AI enhancement is planned. Model selection, device compatibility and verified on-device inference are not connected yet."
         case .advancedEncoder:

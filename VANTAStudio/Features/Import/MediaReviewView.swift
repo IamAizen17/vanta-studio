@@ -59,16 +59,7 @@ struct MediaReviewView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     preview
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(media.filename)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(VANTATheme.textPrimary)
-                            .lineLimit(2)
-
-                        Text("\(media.formattedFileSize) · Stored on this device")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(VANTATheme.textTertiary)
-                    }
+                    sourceSummary
 
                     if let inspection = model.inspection {
                         metadataCard(inspection)
@@ -109,7 +100,7 @@ struct MediaReviewView: View {
                         } label: {
                             HStack(spacing: 9) {
                                 Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                Text("Continue to NOVA Compressor")
+                                Text("Continue to Compression")
                             }
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(VANTATheme.background)
@@ -148,6 +139,16 @@ struct MediaReviewView: View {
             .frame(maxWidth: .infinity)
             .background(.black, in: RoundedRectangle(cornerRadius: 18))
             .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(alignment: .topLeading) {
+                Label("SOURCE PREVIEW", systemImage: "play.rectangle")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .padding(12)
+            }
             .overlay {
                 if model.isLoading {
                     ProgressView()
@@ -157,6 +158,42 @@ struct MediaReviewView: View {
                         .background(.black.opacity(0.55), in: Circle())
                 }
             }
+    }
+
+    private var sourceSummary: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("READY FOR NOVA", systemImage: "checkmark.seal")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(VANTATheme.cyan)
+                Text(media.filename)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+                    .lineLimit(2)
+                HStack(spacing: 16) {
+                    sourceMetric("FILE SIZE", value: media.formattedFileSize)
+                    if let inspection = model.inspection {
+                        sourceMetric("RESOLUTION", value: inspection.resolution)
+                        sourceMetric("FRAME RATE", value: inspection.formattedFrameRate)
+                    } else {
+                        sourceMetric("STATUS", value: model.isLoading ? "Inspecting…" : "Pending")
+                    }
+                }
+            }
+        }
+    }
+
+    private func sourceMetric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(VANTATheme.textTertiary)
+            Text(value)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+                .lineLimit(1)
+        }
     }
 
     private func metadataCard(_ inspection: MediaInspection) -> some View {

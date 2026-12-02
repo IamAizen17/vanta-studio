@@ -346,3 +346,18 @@ A screen is complete when hierarchy and placement are implemented, every control
 Queue includes a persistent Compression History section for completed NOVA exports. Each record shows the source name, completion time, original/output sizes, profile, resolution and Photos save state. A local export can be shared while its VANTA file exists. Removing a VANTA copy must not erase the historical record.
 
 Settings includes Storage Management with separate sections for imported library files, local NOVA exports and VANTA-created Photos assets. Destructive actions require confirmation and state exactly which copy will be removed. Deleting an imported library copy never deletes the original in Photos or Files. Deleting a local export does not delete its Photos copy. Deleting a Photos asset affects only the Photos asset identifier recorded for that VANTA export and requires Photos read/write authorization. Report local storage totals separately from Photos storage, which is managed by iOS.
+
+
+## 6.17 Beta 0.1.2 workflow update
+
+Queue is a single workspace with a segmented **History / Library** switch. History contains completed local compression records; Library contains imported VANTA-owned copies. About no longer contains Library.
+
+After a successful Photos or Files import, open Review Media automatically. Review Media shows the selected source preview, filename, size and inspected video/audio metadata before the user continues to NOVA.
+
+After NOVA finishes and verifies an output, navigate to a dedicated Export screen. It must show a switchable Original/Exported video preview with a seek slider, actual source/output sizes, calculated savings or size increase, and the output container, codec, audio, dimensions, frame rate, duration, profile and Photos-save state. Provide a Files document-picker export and a native share sheet for installed social/messaging apps. Photos auto-save remains the default; permission failures must be visible and retryable.
+
+Settings includes Storage Management and Report a Bug. Bug reports are assembled locally with reproduction steps and a device report, then passed to the iOS share sheet. Reports are not uploaded automatically and the UI must tell users to remove credentials and personal information from logs.
+
+Device Information maps known iPhone and iPad hardware identifiers to marketing names. Unknown identifiers remain visible and are not guessed. Installed RAM is distinct from the current process memory budget. The "Available to VANTA" value uses Apple's `os_proc_available_memory()` API and is advisory, not a system-wide free-RAM measurement.
+
+The Compressor quick tool is enabled because NOVA is connected. AI Studio, independent Advanced Encoder controls, and Presets remain unavailable until their implementation and engine capabilities exist. NOVA currently exposes only H.264/MP4, optional AAC, automatic encoder selection, source frame-rate preservation, and the implemented quality/resolution profiles.

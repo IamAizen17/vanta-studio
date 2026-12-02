@@ -448,3 +448,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Verification: source and repository read-back only at this checkpoint. No current-head XcodeGen, XCTest, simulator, IPA archive or physical-device tests have run yet. The Photos permission flows, PhotoKit deletion, AVFoundation bitrate reporting and quality outcomes require macOS CI and device verification.
 - Risks: source bitrate matching is not lossless and is not a perceptual quality guarantee. History is local-only. Photos deletion may require full Photos access if the user has limited access and the asset is not accessible.
 - Next: run Test Run and unsigned IPA workflows from this commit; fix any compiler/API errors, then test quality and storage lifecycle on the owner's iPhone.
+
+
+### 2026-12-02 — Beta 0.1.2 queue and export UI
+
+- Reworked Queue into History and Library sections. History retains completed NOVA exports; Library reuses the existing local-media browser. Removed Library from About.
+- Added an import-to-review handoff so successful Photos and Files imports present the selected media in Review Media automatically.
+- Enabled the Compressor quick tool to start media selection. AI Studio, Advanced Encoder and Presets remain gated because NOVA does not expose their full capabilities.
+- Added a dedicated post-compression Export screen with Original/Exported playback selection, timeline scrubbing, actual size comparison, savings/size increase, output metadata, Files document-picker export, native share sheet and Photos save/retry state.
+- Added Settings > Report a Bug. Users can include title, reproduction steps, expected/actual behaviour, optional redacted details and device diagnostics, then share the report through the iOS share sheet. No report is uploaded automatically.
+- Added a bundled iPhone/iPad model-identifier catalog and a two-column identifier/name reference in Device Information. Unknown identifiers retain their raw identifier and use an unknown-name fallback.
+- Added current process memory headroom using Apple's `os_proc_available_memory()`. This is labelled "Available to VANTA", not "free system RAM", and is described as an advisory, changing value.
+- Bumped marketing version to 0.1.2 and build number to 2; updated patch notes and corrected a missing comma in the patch-note entry array discovered during inspection.
+- Device identifiers were cross-checked against maintained Apple hardware-string catalogs and Apple's iPad identification guide. The catalog is a bundled reference and needs periodic maintenance.
+- Verification: source edits only at this point. No current-head XcodeGen, XCTest, simulator, IPA archive or physical-device regression run has been completed. The next marked commit should trigger Test Run and unsigned IPA workflows; inspect both results and artifacts before claiming success.
