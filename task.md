@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** Repository foundation and technical discovery  
+**Current phase:** Native SwiftUI foundation and local media import  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -21,7 +21,7 @@ Creating files is not sufficient to mark a task Done.
 
 ## Initial repository baseline
 
-At initial inspection, the repository contained a minimal README and no Xcode project/workspace, application source, shared scheme or test target. CI can validate documentation now; app compilation cannot be validated until an Xcode project exists.
+At initial inspection, the repository contained no Xcode project or app source. The current branch now contains a SwiftUI app source tree, an XcodeGen project specification, a shared scheme definition and a media-library unit-test target. Xcode project generation and simulator compilation are still awaiting macOS CI verification.
 
 ## Phase 0 — Foundation
 
@@ -29,21 +29,21 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 |---|---|---|---|
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
-| FND-003 | Manual IPA builder | In Progress | workflow_dispatch, macOS archive, unsigned IPA artifact, clear missing-project failure. |
-| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, docs validation and conditional Xcode test. |
-| FND-005 | Validate CI YAML and scripts | Ready | YAML parses and scripts are checked; limits documented. |
+| FND-003 | Manual IPA builder | In Progress | workflow_dispatch generates the Xcode project, archives on macOS and uploads unsigned IPA; verify with a real workflow run. |
+| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, documentation validation, XcodeGen generation and simulator tests; verify with a real workflow run. |
+| FND-005 | Validate CI YAML and scripts | In Progress | YAML parses, project generation and shell steps execute successfully in GitHub Actions. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| IOS-001 | Create native SwiftUI app target | Backlog | Builds for iOS 16 minimum and current SDK. |
-| IOS-002 | Establish app architecture | Backlog | Feature/domain/service/persistence boundaries documented. |
-| UI-001 | Implement design tokens/components | Backlog | Colours, type, spacing, cards, buttons and glass treatments centralised. |
-| UI-002 | Adaptive iPhone/iPad shell | Backlog | iPhone tabs and iPad workstation respond to width. |
+| IOS-001 | Create native SwiftUI app target | In Progress | XcodeGen app target and iOS 16 deployment configuration exist; first simulator build still required. |
+| IOS-002 | Establish app architecture | In Progress | Initial App/Core/Features separation and actor-isolated media library exist; review as services expand. |
+| UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; expand and audit accessibility. |
+| UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
-| UI-004 | Home dashboard | Backlog | Import, quick tools, recents and entitlement-aware cloud card. |
+| UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
 | UI-005 | Settings and About | Backlog | Dynamic version/build, patch notes, licences and navigation. |
 
 ## Phase 2 — Backend
@@ -72,7 +72,7 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | Backlog | Photos/Files import and metadata validation. |
+| VID-001 | Import and inspect media | In Progress | Photos/Files import copies source videos into app-local storage and lists them; metadata/thumbnail validation remains. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -124,6 +124,18 @@ At initial inspection, the repository contained a minimal README and no Xcode pr
 
 ## Work log
 
+### 2026-12-02 — Native app foundation
+
+- Added `project.yml` as the XcodeGen source of truth for an iOS 16 SwiftUI app, iPad support and a shared `VANTAStudio` scheme with a unit-test target.
+- Added the initial app source tree: app entry point, semantic theme/components, adaptive iPhone tabs/iPad sidebar, Home, Queue, AI Studio and Settings/About screens.
+- Implemented Photos and Files video import into an app-local Application Support library. The importer copies media and preserves the original source; library operations run behind an actor.
+- Added unit tests for source preservation, unique output names and library listing.
+- Updated both GitHub Actions workflows to install XcodeGen and generate the project before Xcode discovery. Excluded the internal project workspace from workspace discovery.
+- Added `.gitignore` for generated Xcode project/build artifacts and updated setup, workflow and limitations documentation.
+- Verification: GitHub file writes and read-backs are available; no Xcode/macOS build has been run in this session. No simulator, physical-device or GitHub Actions test result is claimed.
+- Known blockers: first XcodeGen generation/build/test; physical-device import testing; final bundle identifier confirmation; HandBrake feasibility and GPL distribution decision remain blocked.
+- Next: run the Test Run workflow, resolve all compiler/project-spec failures, then implement metadata inspection and a verified media review screen.
+ 
 ### 2026-12-02 — Mandatory agent contract
 
 - Added root `AGENTS.md` as the mandatory operating contract for every human and AI agent.
