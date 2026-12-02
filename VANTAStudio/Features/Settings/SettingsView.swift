@@ -394,35 +394,67 @@ struct DeviceInformationSnapshot {
 struct DeviceInformationView: View {
     @State private var snapshot = DeviceInformationSnapshot.current()
     @State private var copied = false
+
     var body: some View {
-        List {
-            Section("Device") {
-                LabeledContent("Model", value: snapshot.modelName)
-                LabeledContent("Operating system", value: snapshot.operatingSystem)
-            }
-            Section("Hardware") {
-                LabeledContent("Installed RAM", value: snapshot.physicalMemory)
-                LabeledContent("Total storage", value: snapshot.totalStorage)
-                LabeledContent("Available storage", value: snapshot.availableStorage)
-                LabeledContent("Thermal state", value: snapshot.thermalState)
-            }
-            Section("Application") {
-                LabeledContent("App version", value: snapshot.appVersion)
-            }
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("DEVICE OVERVIEW")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(VANTATheme.cyan)
+                    Text("Your device")
+                        .font(.system(size: 23, weight: .bold, design: .rounded))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                    Text("Hardware, system and VANTA installation details reported by iOS.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+
+                informationCard(title: "Device", symbol: "iphone") {
+                    informationRow("Model", value: snapshot.modelName)
+                    informationRow("Operating system", value: snapshot.operatingSystem)
+                }
+
+                informationCard(title: "Hardware & Storage", symbol: "cpu") {
+                    informationRow("Installed RAM", value: snapshot.physicalMemory)
+                    informationRow("Total storage", value: snapshot.totalStorage)
+                    informationRow("Available storage", value: snapshot.availableStorage)
+                    informationRow("Thermal state", value: snapshot.thermalState)
+                }
+
+                informationCard(title: "Application", symbol: "app") {
+                    informationRow("App version", value: snapshot.appVersion)
+                }
+
                 Button {
                     UIPasteboard.general.string = snapshot.copyText
                     copied = true
                 } label: {
-                    Label(copied ? "Copied Device Report" : "Copy Device Information",
-                          systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    HStack(spacing: 9) {
+                        Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                            .foregroundStyle(VANTATheme.cyan)
+                        Text(copied ? "Copied Device Report" : "Copy Device Information")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+                    .padding(17)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
+                    .contentShape(Rectangle())
                 }
-                .tint(VANTATheme.cyan)
+                .buttonStyle(.plain)
             }
+            .padding(20)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
-        .scrollContentBackground(.hidden)
-        .background(VANTATheme.background)
+        .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Device Information")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { snapshot = DeviceInformationSnapshot.current() }
@@ -430,8 +462,38 @@ struct DeviceInformationView: View {
             snapshot = DeviceInformationSnapshot.current()
         }
     }
-}
 
+    private func informationCard<Content: View>(
+        title: String,
+        symbol: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+            content()
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
+    }
+
+    private func informationRow(_ title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(VANTATheme.textSecondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+                .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
+        }
+    }
+}
 private enum PatchNoteCategory: String, CaseIterable, Identifiable {
     case new = "New"
     case fixed = "Fixed"
@@ -464,6 +526,11 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
+            PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
+            PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
+            PatchNoteEntry(id: "b6-improved-device", category: .improved, title: "Device Information redesign", detail: "Device Information now uses the same grouped information cards and visual language as About the App and Licenses.")
+        ]),
         PatchNoteRelease(id: "5", title: "0.1.2 (5)", entries: [
             PatchNoteEntry(id: "b5-new-onboarding", category: .new, title: "First-launch introduction", detail: "A guided welcome, product overview and data-handling explanation now appear the first time VANTA is opened."),
             PatchNoteEntry(id: "b5-new-clear-history", category: .new, title: "Clear History", detail: "Settings can clear local compression history records without deleting exported videos or Photos copies."),
@@ -722,7 +789,7 @@ enum AppVersion {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
     }
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "5"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "6"
     }
     static var display: String {
         "Beta \(marketingVersion) (\(buildNumber))"
