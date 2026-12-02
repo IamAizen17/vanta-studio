@@ -221,3 +221,5 @@ The app icon and Home brand mark share one vector-drawn 1024 × 1024 design. `sc
 ## License
 
 No project-wide license has been selected. Do not infer that the project is open source or that HandBrake-derived binaries may be redistributed without satisfying applicable licence obligations. Third-party notices will be added when dependencies are selected.
+- Standard compression uses the restored resolution-aware bitrate budget. YouTube profiles now include 1440p and 4K SDR upload targets; actual output resolution remains limited by source dimensions and encoder support.
+
