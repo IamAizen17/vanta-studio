@@ -355,3 +355,14 @@ Primary references:
 - StatusDrop's mobile client README specifies a 15,800,000-byte accepted clip size (60,000,000 bytes for the no-splitting 1080p mode), 1080×1920 H.264 x264 CRF 23 up to 29 seconds, 1080p no-splitting up to 89 seconds, and 720×1280 x264 CRF 24 up to 59 seconds. The Android client splits clips and validates exact output bytes before delivery.
 - VANTA's AVAssetWriter implementation is bitrate-targeted, not x264 CRF. It approximates those duration/size envelopes with 4 Mbps 1080p and 1.9 Mbps 720p targets, enforces source-duration limits, and warns when estimated size exceeds the selected profile's target. Actual output bytes are measured after encoding, but the current preset flow does not re-encode or reject an output that exceeds its estimate.
 - The StatusDrop quality-preservation sequence is based on its Android client and its own small manual test set. Its delivery path uses WhatsApp delivery infrastructure; VANTA has no equivalent bot/delivery service. VANTA's iOS share-sheet approximation is unverified.
+
+## 2.5 YouTube 1440p and 4K SDR profiles
+
+- Added 1440p SDR targets: 16 Mbps at 24/25/30 FPS and 24 Mbps at 48/50/60 FPS.
+- Added 2160p SDR targets: 40 Mbps at standard frame rates and 60 Mbps at high frame rates. These sit within YouTube's published ranges of 35–45 Mbps and 53–68 Mbps.
+- The source bitrate is never increased to meet a platform recommendation. The planner caps the measured source video bitrate at the selected platform target.
+- Output dimensions never upscale. A 1440p or 4K profile selected for a smaller source retains the smaller source dimensions.
+- AVAssetWriter support is checked when the writer is prepared. High-resolution profiles do not guarantee every device/codec/thermal condition can encode that resolution.
+
+Source: https://support.google.com/youtube/answer/1722171
+
