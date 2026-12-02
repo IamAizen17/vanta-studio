@@ -14,6 +14,7 @@ final class NOVAEngineTests: XCTestCase {
             capabilities.softwareVideoCodecs.union(capabilities.hardwareVideoCodecs)
         )
         XCTAssertEqual(capabilities.maximumConcurrentJobs, 1)
+        XCTAssertEqual(capabilities.supportedExecutionModes, [.automatic])
 
         if capabilities.supportedVideoCodecs.contains(.h264) {
             XCTAssertTrue(capabilities.supportedContainers.contains(.mp4))
