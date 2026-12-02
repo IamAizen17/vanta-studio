@@ -4,7 +4,7 @@
 
 VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. The encoding engine, AI inference, account services and cloud rendering are not implemented yet.
+> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are now implemented, but no libhb or native encoder backend is connected. Compression/export, AI inference, account services and cloud rendering are not operational yet.
 
 ## Product goals
 
