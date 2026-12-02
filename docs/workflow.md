@@ -51,9 +51,9 @@ Runs on pushes to main/test-flight, PRs targeting main and manual dispatch. It v
 
 ### Manual IPA Builder
 
-Manual `workflow_dispatch` only. Accepts optional project/workspace path, scheme and configuration. Uses macOS/Xcode, archives for generic iOS device and packages an unsigned IPA artifact by default. Unsigned IPA is not TestFlight-ready. Signing assets must be stored in GitHub Secrets/environments and are not part of this initial workflow.
+Accepts optional project/workspace path, scheme and configuration. Uses macOS/Xcode, archives for generic iOS device and packages an unsigned IPA artifact by default. Unsigned IPA is not TestFlight-ready. Signing assets must be stored in GitHub Secrets/environments and are not part of this initial workflow.
 
-GitHub exposes the Run workflow button when the workflow with `workflow_dispatch` is present on the default branch. Merge the workflow to main before expecting it to appear there.
+On the persistent `test-flight` branch, a push whose commit message contains `[build-ipa]` runs the archive job. Ordinary pushes create a skipped job and do not archive. This provides a branch-local build path without merging the PR. The manual Run workflow button still requires the workflow file to exist on the default branch; merge only with explicit owner approval.
 
 ## 7. iOS build workflow
 
