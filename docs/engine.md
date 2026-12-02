@@ -337,3 +337,17 @@ The app writes output into its Documents/NOVA Exports directory and never overwr
 Quality First uses the source video's reported estimated data rate as the target average video bitrate when available. If the track does not report a valid rate, NOVA estimates a fallback from source file size and duration, subtracting the source audio estimate where available. Quality First does not apply the low bits-per-pixel ceiling used by the smaller-file profiles, and it does not cap a measured source audio bitrate at an arbitrary AAC ceiling. This intentionally allows an output that is similar in size or larger when the source is already efficient.
 
 Balanced and Smaller File may reduce bitrate and apply resolution/frame-rate-based ceilings. All profiles re-encode to H.264/AAC, so none is mathematically lossless. Source bitrate matching is a conservative target, not a perceptual quality guarantee: codec efficiency, encoder implementation, rate-control behaviour, source noise, motion, HDR/bit depth and metadata can change the result. A future quality study must compare representative source/output pairs using objective metrics and human visual inspection on real devices.
+
+## 2.4 Platform upload presets (2026-12-02)
+
+The initial built-in preset catalogue follows current public platform guidance:
+
+- WhatsApp's iPhone Help Center documents that HD media is not available for Status, Status videos are limited to 90 seconds, and the default video limit/resolution may vary with connection speed (100 MB/720p on faster connections; 64 MB/480p on slower connections). These are platform-side limits and can change.
+- StatusDrop's public README describes three tested Android workflows: 1080p clips up to about 29 seconds/16 MB, 1080p single clips up to 90 seconds (reported around 45 MB), and 720p clips split into longer parts. Its quality-preservation sequence is chat delivery, download/save, Gallery resend with HD enabled, then forward the newly sent copy to My Status. The project labels this as small manual testing and says WhatsApp does not document the behaviour.
+- VANTA's initial iOS profiles adapt bitrate/dimension targets but do not reproduce StatusDrop's automatic splitting or delivery backend. NOVA preserves source frame rate; StatusDrop reports converting 60 FPS sources to 30 FPS. Do not claim the two encoders are identical.
+- YouTube's published SDR upload recommendations are H.264 in MP4, 4:2:0, High Profile, CABAC, frame reordering, closed GOP, source frame-rate preservation, and 8/12 Mbps at 1080p or 5/7.5 Mbps at 720p for standard/high frame rates. NOVA configures H.264 High, CABAC, frame reordering, a 2-second keyframe interval and network-optimized output. AVAssetWriter does not currently expose all YouTube muxing/bitstream controls used in the recommendation, so this is an upload-oriented preset rather than a conformance claim.
+
+Primary references:
+- WhatsApp Help Center: https://faq.whatsapp.com/453914586839706/?cms_platform=iphone&locale=en_US
+- StatusDrop: https://github.com/Shamanthnp1/WAstatus
+- YouTube upload encoding: https://support.google.com/youtube/answer/1722171
