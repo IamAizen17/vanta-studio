@@ -4,7 +4,7 @@ This directory is the Vercel project root for VANTA STUDIO's trusted API. Deploy
 
 ## Runtime
 
-- Node.js 20 or later.
+- Node.js 22.x.
 - Vercel Node.js Functions.
 - No runtime dependencies are required by the initial API.
 - Run local unit tests with `npm test`.
