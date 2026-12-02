@@ -128,7 +128,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 - Added `project.yml` as the XcodeGen source of truth for an iOS 16 SwiftUI app, iPad support and a shared `VANTAStudio` scheme with a unit-test target.
 - Added the initial app source tree: app entry point, semantic theme/components, adaptive iPhone tabs/iPad sidebar, Home, Queue, AI Studio and Settings/About screens.
-- Implemented Photos and Files video import into an app-local Application Support library. The importer copies media and preserves the original source; library operations run behind an actor.
+- Implemented Photos and Files video import into an app-local Application Support library. Files imports are copied, staged Photos imports are moved into persistent storage to avoid a second full-size copy, and original user media is preserved. Library operations run behind an actor. Destination names are collision-safe and retain readable filenames; picker cancellation is not reported as an error.
 - Added unit tests for source preservation, unique output names and library listing.
 - Updated both GitHub Actions workflows to install XcodeGen and generate the project before Xcode discovery. Excluded the internal project workspace from workspace discovery.
 - Added `.gitignore` for generated Xcode project/build artifacts and updated setup, workflow and limitations documentation.
