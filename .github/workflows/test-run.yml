@@ -83,7 +83,7 @@ jobs:
           import json, os
           with open(os.environ["XCODE_LIST_PATH"], encoding="utf-8") as handle:
               data = json.load(handle)
-          schemes = data.get("workspace", {}).get("schemes", [])
+          schemes = data.get("workspace", {}).get("schemes") or data.get("project", {}).get("schemes", [])
           if not schemes:
               raise SystemExit("No shared scheme found. Share it in Xcode and commit it.")
           print(schemes[0])
