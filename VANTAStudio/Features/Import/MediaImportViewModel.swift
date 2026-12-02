@@ -55,7 +55,7 @@ final class MediaImportViewModel: ObservableObject {
                 throw MediaLibraryError.sourceUnavailable
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
-            let imported = try await library.importFile(from: movie.url)
+            let imported = try await library.importFile(from: movie.url, displayFilename: "Photo Library Video.\(movie.url.pathExtension)", moveSource: true)
             insert(imported)
         } catch {
             errorMessage = error.localizedDescription
