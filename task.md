@@ -41,10 +41,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | IOS-001 | Create native SwiftUI app target | Done | XcodeGen iOS 16 app target generated, simulator-compiled/tested and archived for generic iOS device; unsigned IPA #31 verified; owner reports successful real-device installation and launch. |
 | IOS-002 | Establish app architecture | In Progress | Initial App/Core/Features separation and actor-isolated media library exist; review as services expand. |
 | UI-001 | Implement design tokens/components | In Progress | Initial semantic colour tokens and reusable card/section components exist; Home/Library media rows and review metadata have VoiceOver grouping/hints. Full Dynamic Type, contrast and VoiceOver audit remains. |
-| UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
+| UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone dock now follows pushed-navigation depth and hides on About/detail screens; iPad sidebar remains unchanged. Await simulator and device navigation validation. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
-| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |
+| UI-005 | Settings and About | In Progress | Added Toxxic signature, model identifier, installed RAM, total/available storage, live thermal state, copyable device report and New/Fixed/Patched/Removed/Improved/Older patch-note tabs. Await iOS 16 simulator compilation and real-device validation. |
 | UI-006 | App icon and brand identity | In Progress | Custom 1024 × 1024 VANTA icon and matching Home header mark are generated into Xcode asset catalogs; Test Run must compile the asset catalog before this is Done. No IPA rebuild solely for routine UI checks. |
 
 ## Phase 2 — Backend
@@ -73,7 +73,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 21 simulator tests pass; owner confirms IPA installation and app launch on a real device. Physical-device import/inspection validation remains. |
+| VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to the selected media ID; thumbnail rows clear old images before loading and reject cancelled/stale results. Files picker now accepts common movie UTIs and the app registers video document types for iOS document handling. Await CI and physical-device verification. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -125,6 +125,19 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — Real-device UI bug fixes and device diagnostics
+
+- Owner-reported defects from physical-device testing: stale thumbnail/metadata when switching clips; custom iPhone dock remains interactive over pushed About screens; Files does not consistently recognise the app as a video destination/importer.
+- Isolated review-sheet identity by media ID in Home and Library so each selected clip receives a fresh AVPlayer and MediaReviewViewModel. The review view pauses and releases its AVPlayer item when dismissed. Thumbnail rendering now hides any prior image while the new media ID loads and checks cancellation before publishing results.
+- Added a navigation-depth preference from About to the phone root shell. The custom dock animates out while pushed About/detail screens are visible and returns when navigating back. iPad sidebar navigation is unchanged.
+- Expanded Files picker filters to movie, MPEG-4, QuickTime and generic video UTTypes. Registered common movie UTIs in CFBundleDocumentTypes and enabled opening documents in place so iOS can associate video files with VANTA. Imported files are still copied into the app library; original source files remain untouched.
+- Expanded Device Information with hardware model identifier, installed physical RAM, total and available volume storage, current thermal state, OS/app versions and a copy-to-clipboard report. RAM is explicitly labelled installed memory, not free memory; thermal state refreshes on the system notification.
+- Added the Made by Toxxic signature to About the App. Reworked Patch Notes into horizontal category tabs: New, Fixed, Patched, Removed, Improved and Older, with an empty state for releases that do not yet exist.
+- Recorded the owner's GPL-compatible HandBrake direction: keep the engine integration source owner-controlled and separate from the HandBrake upstream project; do not expose private repository details in the app UI. A separate repository does not automatically isolate a linked iOS app from GPLv2 obligations, so obtain a qualified review of the exact linkage/distribution model before bundling.
+- Verification is pending on a macOS runner. No new IPA was created; only create one after the updated app compiles and passes Test Run, because the owner requested avoiding an IPA per test.
+- Next: resolve any CI compiler/configuration failures, then ask the owner to repeat the three real-device flows and confirm the new device report and patch-note navigation.
+
 
 ### 2026-12-02 — Icon pipeline static validation
 
