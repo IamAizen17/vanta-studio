@@ -421,3 +421,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Test Run #317 completed repository validation successfully but failed the iOS simulator compile on three NOVA issues: explicit CFRelease under ARC, a closure assignment that triggered explicit-self diagnostics, and a malformed preferred-transform load expression.
 - Corrected ownership to rely on ARC-managed Core Foundation bridging, assigned the Sendable event handler directly, and simplified the AVAssetTrack preferred-transform load.
 - The corrected source is committed on test-flight. A fresh Test Run is still required to confirm the fixes and reveal any subsequent errors.
+
+
+### NOVA CI compile correction 2
+
+- Test Run #322 passed repository validation and XcodeGen, then found that the encoding operation's initializer did not accept the progress/event handler. The previous assignment therefore resolved to the stored property itself.
+- Added the event-handler parameter to the operation initializer and passed the callback from the preparation factory. The latest source is committed; a fresh macOS compile/test run is required.
