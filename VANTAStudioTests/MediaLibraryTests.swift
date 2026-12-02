@@ -42,7 +42,29 @@ final class MediaLibraryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: second.url.path))
     }
 
-    func testLibraryListsImportedMediaNewestFirst() async throws {
+    func testMoveStagedImportMovesFileIntoLibrary() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let stagedURL = testRoot.appendingPathComponent("staged.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data("video".utf8).write(to: stagedURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let imported = try await library.importFile(
+            from: stagedURL,
+            displayFilename: "Photo Library Video.mov",
+            moveSource: true
+        )
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagedURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: imported.url.path))
+        XCTAssertEqual(imported.filename, "Photo Library Video.mov")
+    }
+
+    func testLibraryListsImportedMedia() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
         let sourceURL = testRoot.appendingPathComponent("clip.mov")
