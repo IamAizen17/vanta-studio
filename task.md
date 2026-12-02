@@ -29,7 +29,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 |---|---|---|---|
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
-| FND-003 | Manual IPA builder | In Progress | workflow_dispatch generates the Xcode project, archives on macOS and uploads unsigned IPA; verify with a real workflow run. |
+| FND-003 | Manual IPA builder | In Progress | A `[build-ipa]` commit on test-flight or workflow_dispatch generates the Xcode project, archives on macOS and uploads unsigned IPA; verify with a real workflow run. |
 | FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, documentation validation, XcodeGen generation and simulator tests; verify with a real workflow run. |
 | FND-005 | Validate CI YAML and scripts | In Progress | Current workflow YAML and embedded Bash parse locally; Actions XcodeGen generation passed, but corrected scheme discovery and the full iOS job still need a new run. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
