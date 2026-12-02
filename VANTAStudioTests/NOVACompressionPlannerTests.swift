@@ -106,3 +106,50 @@ final class NOVACompressionPlannerTests: XCTestCase {
         )
     }
 }
+
+    func testWhatsAppPresetApplies1080pAndBitrateCeilings() {
+        let preset = EncodingPresetCatalog.preset(for: "whatsapp-status-hd")
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 29,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 1,
+            profile: preset.profile,
+            resolution: preset.resolution,
+            sourceVideoBitrate: 10_000_000,
+            sourceAudioBitrate: 256_000,
+            audioChannelCount: 2,
+            maximumVideoBitrate: preset.targetVideoBitrate(frameRate: 30),
+            maximumAudioBitrate: preset.maximumAudioBitrate
+        )
+        XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 1_920, height: 1_080))
+        XCTAssertEqual(plan?.videoBitrate, 4_000_000)
+        XCTAssertEqual(plan?.audioBitrate, 128_000)
+    }
+
+    func testYouTubePresetUsesHighFrameRateBitrateRecommendation() {
+        let preset = EncodingPresetCatalog.preset(for: "youtube-1080-sdr")
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 200_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 60,
+            audioTrackCount: 1,
+            profile: preset.profile,
+            resolution: preset.resolution,
+            sourceVideoBitrate: 20_000_000,
+            sourceAudioBitrate: 192_000,
+            audioChannelCount: 2,
+            maximumVideoBitrate: preset.targetVideoBitrate(frameRate: 60),
+            maximumAudioBitrate: preset.maximumAudioBitrate
+        )
+        XCTAssertEqual(plan?.videoBitrate, 12_000_000)
+        XCTAssertEqual(plan?.audioBitrate, 192_000)
+    }
+
+    func testPlatformPresetDurationLimitsAreExplicit() {
+        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-hd").maximumDuration, 29)
+        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-full").maximumDuration, 90)
+        XCTAssertNil(EncodingPresetCatalog.preset(for: "youtube-1080-sdr").maximumDuration)
+    }
