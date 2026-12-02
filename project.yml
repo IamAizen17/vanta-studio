@@ -38,6 +38,7 @@ targets:
               - public.mpeg-4
               - com.apple.quicktime-movie
               - public.avi
+              - public.mpeg
               - org.matroska.mkv
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
