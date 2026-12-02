@@ -31,7 +31,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
 | FND-003 | Manual IPA builder | Done | A marked push on test-flight generated and uploaded a verified unsigned IPA artifact. Manual dispatch is configured but its Run button remains unavailable until the workflow exists on the default branch. |
 | FND-004 | Test Run workflow | Done | Public Actions Test Run #157 completed repository checks, XcodeGen, scheme discovery, simulator build and all 21 XCTest cases with zero failures. |
-| FND-005 | Validate CI YAML and scripts | Done | Public Actions validation passed workflow YAML, embedded Bash, project structure, Info.plist configuration and credential-pattern checks on the current head. |
+| FND-005 | Validate CI YAML and scripts | In Progress | The asset-generation workflow and Python/Swift scripts are added; run Test Run on the updated head to verify YAML, scripts, asset generation and Xcode compilation. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
@@ -125,6 +125,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — Icon pipeline static validation
+
+- Corrected the task ledger and local setup instructions for the new brand asset generator.
+- Local temporary-harness checks passed Python syntax compilation, asset catalog manifest validation and the Swift source parser using Swift 6.2.1 on Linux.
+- The Swift generator depends on Apple CoreGraphics/ImageIO/UniformTypeIdentifiers and cannot be executed in this Linux environment. The macOS simulator build must execute the generator and compile the asset catalog.
+- The connected GitHub workflow actions available in this session do not expose a workflow-dispatch operation, and no new run is associated with the current icon commit. Test Run #157 verifies the previous 21-test app revision, not the new icon pipeline.
+- UI-006 and FND-005 remain In Progress until a new macOS Test Run verifies the generated app icon. No IPA has been built for this change.
+
 
 ### 2026-12-02 — VANTA brand identity and HandBrake feasibility baseline
 
