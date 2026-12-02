@@ -6,7 +6,17 @@ enum SupportedMediaFile {
         "mp4", "mov", "m4v", "avi", "mkv", "mpg", "mpeg"
     ]
 
-    static func isVideoFile(_ url: URL) -> Bool {
+    static var fileImporterContentTypes: [UTType] {
+        var types: Set<UTType> = [.movie, .video, .mpeg4Movie, .quickTimeMovie]
+        for fileExtension in declaredVideoExtensions {
+            if let type = UTType(filenameExtension: fileExtension, conformingTo: .movie) {
+                types.insert(type)
+            }
+        }
+        return Array(types)
+    }
+
+    static func isVideoFile(_ url: URL) {
         guard url.isFileURL else { return false }
 
         let fileExtension = url.pathExtension.lowercased()
