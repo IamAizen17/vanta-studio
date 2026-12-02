@@ -25,10 +25,14 @@ final class MediaImportViewModel: ObservableObject {
     @Published private(set) var recentMedia: [ImportedMedia] = []
     @Published private(set) var isLoadingLibrary = true
     @Published private(set) var isImporting = false
+    @Published private(set) var isCancellingImport = false
+    @Published private(set) var importProgress: Double?
     @Published var errorMessage: String?
     @Published private(set) var statusMessage: String?
 
     private let library: MediaLibrary
+    private var activeImportID: UUID?
+    private var importTask: Task<Void, Never>?
 
     init(library: MediaLibrary = MediaLibrary()) {
         self.library = library
@@ -51,48 +55,104 @@ final class MediaImportViewModel: ObservableObject {
         }
     }
 
-    func importPhoto(_ item: PhotosPickerItem) async {
-        guard !isImporting else { return }
-        isImporting = true
-        statusMessage = nil
-        errorMessage = nil
-        defer { isImporting = false }
+    func importPhoto(_ item: PhotosPickerItem) {
+        guard let operationID = beginImport() else { return }
 
-        do {
-            guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
-                throw MediaLibraryError.sourceUnavailable
-            }
-            defer { try? FileManager.default.removeItem(at: movie.url) }
-            let imported = try await library.importFile(from: movie.url, displayFilename: "Photo Library Video.\(movie.url.pathExtension)", moveSource: true)
-            insert(imported)
-        } catch is CancellationError {
-            return
-        } catch {
-            errorMessage = error.localizedDescription
+        importTask = Task { [weak self] in
+            guard let self else { return }
+            await performPhotoImport(item, operationID: operationID)
+            finishImport(operationID)
         }
     }
 
-    func importFile(_ result: Result<[URL], Error>) async {
-        guard !isImporting else { return }
-
+    func importFile(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            guard let url = urls.first else { return }
-            isImporting = true
-            statusMessage = nil
-            errorMessage = nil
-            defer { isImporting = false }
+            guard let url = urls.first, let operationID = beginImport() else { return }
 
-            do {
-                let imported = try await library.importFile(from: url)
-                insert(imported)
-            } catch {
-                errorMessage = error.localizedDescription
+            importTask = Task { [weak self] in
+                guard let self else { return }
+                await performFileImport(url, operationID: operationID)
+                finishImport(operationID)
             }
         case .failure(let error):
             if let cocoaError = error as? CocoaError, cocoaError.code == .userCancelled {
                 return
             }
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func cancelImport() {
+        guard isImporting, !isCancellingImport else { return }
+        isCancellingImport = true
+        importTask?.cancel()
+    }
+
+    private func beginImport() -> UUID? {
+        guard !isImporting else { return nil }
+
+        let operationID = UUID()
+        activeImportID = operationID
+        isImporting = true
+        isCancellingImport = false
+        importProgress = nil
+        statusMessage = nil
+        errorMessage = nil
+        return operationID
+    }
+
+    private func finishImport(_ operationID: UUID) {
+        guard activeImportID == operationID else { return }
+        activeImportID = nil
+        importTask = nil
+        isImporting = false
+        isCancellingImport = false
+        importProgress = nil
+    }
+
+    private func performPhotoImport(_ item: PhotosPickerItem, operationID: UUID) async {
+        do {
+            guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
+                throw MediaLibraryError.sourceUnavailable
+            }
+            defer { try? FileManager.default.removeItem(at: movie.url) }
+            try Task.checkCancellation()
+
+            let imported = try await library.importFile(
+                from: movie.url,
+                displayFilename: "Photo Library Video.\(movie.url.pathExtension)",
+                moveSource: true
+            )
+            insert(imported)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard activeImportID == operationID else { return }
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performFileImport(_ url: URL, operationID: UUID) async {
+        do {
+            let imported = try await library.importFile(
+                from: url,
+                onProgress: { [weak self] copied, total in
+                    Task { @MainActor [weak self] in
+                        guard let self,
+                              activeImportID == operationID,
+                              total > 0 else {
+                            return
+                        }
+                        importProgress = min(1, Double(copied) / Double(total))
+                    }
+                }
+            )
+            insert(imported)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard activeImportID == operationID else { return }
             errorMessage = error.localizedDescription
         }
     }

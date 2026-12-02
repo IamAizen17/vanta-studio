@@ -136,6 +136,61 @@ final class MediaLibraryTests: XCTestCase {
         XCTAssertEqual(imported.filename, "Photo Library Video.mov")
     }
 
+    func testCancelledCopyPreservesSourceAndRemovesPartialImport() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("large-source.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 4 * 1_048_576).write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let importTask = Task {
+            try await library.importFile(from: sourceURL, onProgress: { _, _ in
+                withUnsafeCurrentTask { task in
+                    task?.cancel()
+                }
+            })
+        }
+
+        do {
+            _ = try await importTask.value
+            XCTFail("A cancelled import must not complete.")
+        } catch is CancellationError {
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+        let imported = try await library.listImportedMedia()
+        XCTAssertTrue(imported.isEmpty)
+
+        let remainingFiles = try FileManager.default.contentsOfDirectory(
+            at: libraryRoot,
+            includingPropertiesForKeys: nil
+        )
+        XCTAssertTrue(remainingFiles.isEmpty)
+    }
+
+    func testLargeFileCopyPreservesExactContents() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("large-source.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+        let contents = Data((0..<(3 * 1_048_576)).map { UInt8($0 % 251) })
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try contents.write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let imported = try await library.importFile(from: sourceURL)
+
+        XCTAssertEqual(imported.fileSize, Int64(contents.count))
+        XCTAssertEqual(try Data(contentsOf: imported.url), contents)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+    }
+
     func testLibraryListsImportedMedia() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)

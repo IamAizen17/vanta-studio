@@ -29,7 +29,14 @@ actor MediaLibrary {
         self.rootURL = rootURL ?? applicationSupport?.appendingPathComponent("VANTAStudio/ImportedMedia", isDirectory: true)
     }
 
-    func importFile(from sourceURL: URL, displayFilename: String? = nil, moveSource: Bool = false) throws -> ImportedMedia {
+    func importFile(
+        from sourceURL: URL,
+        displayFilename: String? = nil,
+        moveSource: Bool = false,
+        onProgress: (@Sendable (Int64, Int64) -> Void)? = nil
+    ) async throws -> ImportedMedia {
+        try Task.checkCancellation()
+
         let didStartAccessing = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if didStartAccessing {
@@ -44,21 +51,8 @@ actor MediaLibrary {
             throw MediaLibraryError.storageUnavailable
         }
 
-        var stagingURL: URL?
-        defer {
-            if let stagingURL {
-                try? fileManager.removeItem(at: stagingURL)
-            }
-        }
-
         do {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-
-            let sourceAttributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
-            let sourceSize = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
-            guard sourceSize > 0 else {
-                throw MediaLibraryError.emptySource
-            }
 
             let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
             let candidateFilename = URL(fileURLWithPath: sourceFilename).lastPathComponent
@@ -66,35 +60,127 @@ actor MediaLibrary {
                 ? "Imported Video.mov"
                 : candidateFilename
             let destinationURL = uniqueDestination(for: safeFilename, in: rootURL)
-            let temporaryURL = rootURL.appendingPathComponent(".vanta-import-\(UUID().uuidString).tmp", isDirectory: false)
-            stagingURL = temporaryURL
 
+            let size: Int64
             if moveSource {
-                try fileManager.moveItem(at: sourceURL, to: temporaryURL)
+                let sourceAttributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
+                size = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                guard size > 0 else {
+                    throw MediaLibraryError.emptySource
+                }
+
+                try Task.checkCancellation()
+                try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                onProgress?(size, size)
             } else {
-                try fileManager.copyItem(at: sourceURL, to: temporaryURL)
+                let temporaryURL = rootURL
+                    .appendingPathComponent(".vanta-import-\(UUID().uuidString).tmp", isDirectory: false)
+                defer {
+                    try? fileManager.removeItem(at: temporaryURL)
+                }
+
+                var coordinationError: NSError?
+                var copyError: Error?
+                var copiedSize: Int64 = 0
+
+                let coordinator = NSFileCoordinator(filePresenter: nil)
+                coordinator.coordinate(
+                    readingItemAt: sourceURL,
+                    options: [],
+                    error: &coordinationError
+                ) { coordinatedURL in
+                    do {
+                        let attributes = try fileManager.attributesOfItem(atPath: coordinatedURL.path)
+                        let expectedSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                        guard expectedSize > 0 else {
+                            throw MediaLibraryError.emptySource
+                        }
+
+                        try Self.copyFile(
+                            from: coordinatedURL,
+                            to: temporaryURL,
+                            expectedSize: expectedSize,
+                            onProgress: onProgress
+                        )
+                        copiedSize = expectedSize
+                    } catch {
+                        copyError = error
+                    }
+                }
+
+                if let coordinationError {
+                    throw coordinationError
+                }
+                if let copyError {
+                    throw copyError
+                }
+                try Task.checkCancellation()
+
+                let stagedAttributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
+                let stagedSize = (stagedAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                guard stagedSize > 0, stagedSize == copiedSize else {
+                    throw MediaLibraryError.importFailed
+                }
+
+                try fileManager.moveItem(at: temporaryURL, to: destinationURL)
+                size = stagedSize
             }
 
-            let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
-            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            guard size > 0 else {
-                throw MediaLibraryError.emptySource
+            let finalAttributes = try fileManager.attributesOfItem(atPath: destinationURL.path)
+            let finalSize = (finalAttributes[.size] as? NSNumber)?.int64Value ?? 0
+            guard finalSize > 0, finalSize == size else {
+                if !moveSource {
+                    try? fileManager.removeItem(at: destinationURL)
+                }
+                throw MediaLibraryError.importFailed
             }
-
-            try fileManager.moveItem(at: temporaryURL, to: destinationURL)
-            stagingURL = nil
 
             return ImportedMedia(
                 id: destinationURL.absoluteString,
                 url: destinationURL,
                 filename: safeFilename,
-                fileSize: size,
+                fileSize: finalSize,
                 importedAt: Date()
             )
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as MediaLibraryError {
             throw error
         } catch {
             throw MediaLibraryError.importFailed
+        }
+    }
+
+    private static func copyFile(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        expectedSize: Int64,
+        onProgress: (@Sendable (Int64, Int64) -> Void)?
+    ) throws {
+        guard FileManager.default.createFile(atPath: destinationURL.path, contents: nil) else {
+            throw MediaLibraryError.importFailed
+        }
+
+        let sourceHandle = try FileHandle(forReadingFrom: sourceURL)
+        let destinationHandle = try FileHandle(forWritingTo: destinationURL)
+        defer {
+            try? sourceHandle.close()
+            try? destinationHandle.close()
+        }
+
+        var copiedSize: Int64 = 0
+        while let chunk = try sourceHandle.read(upToCount: 1_048_576), !chunk.isEmpty {
+            try Task<Never, Never>.checkCancellation()
+            try destinationHandle.write(contentsOf: chunk)
+            copiedSize += Int64(chunk.count)
+            onProgress?(copiedSize, expectedSize)
+        }
+
+        try destinationHandle.synchronize()
+        try Task<Never, Never>.checkCancellation()
+
+        guard copiedSize == expectedSize else {
+            throw MediaLibraryError.sourceUnavailable
         }
     }
 

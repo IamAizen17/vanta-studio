@@ -40,19 +40,15 @@ struct HomeView: View {
         )
         .onChange(of: selectedPhoto) { item in
             guard let item else { return }
-            Task {
-                await importModel.importPhoto(item)
-                selectedPhoto = nil
-            }
+            importModel.importPhoto(item)
+            selectedPhoto = nil
         }
         .fileImporter(
             isPresented: $isFileImporterPresented,
             allowedContentTypes: [.movie],
             allowsMultipleSelection: false
         ) { result in
-            Task {
-                await importModel.importFile(result)
-            }
+            importModel.importFile(result)
         }
         .alert("Unable to import video", isPresented: Binding(
             get: { importModel.errorMessage != nil },
@@ -160,9 +156,36 @@ struct HomeView: View {
             }
 
             if importModel.isImporting {
-                ProgressView()
-                    .tint(.white)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 12) {
+                    if let progress = importModel.importProgress {
+                        ProgressView(value: progress)
+                            .tint(.white)
+                            .frame(width: 76)
+                    } else {
+                        ProgressView()
+                            .tint(.white)
+                    }
+
+                    Text(
+                        importModel.isCancellingImport
+                            ? "Cancelling import…"
+                            : importModel.importProgress.map { "Importing \(Int($0 * 100))%" } ?? "Importing video…"
+                    )
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    Button("Cancel") {
+                        importModel.cancelImport()
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .disabled(importModel.isCancellingImport)
+                    .accessibilityHint("Stops the current video import.")
+                }
             }
         }
         .padding(20)
