@@ -205,7 +205,7 @@ open VANTAStudio.xcodeproj
 
 Select the shared `VANTAStudio` scheme and an iOS 16+ simulator or device. The generated project is not committed; regenerate it after changing `project.yml`.
 
-The app icon and Home brand mark share one checked-in 1024 × 1024 PNG source. `scripts/prepare-assets.py` validates its SHA-256 and generates ignored Xcode asset-catalog PNG copies before project generation. The current bundle identifier is `com.vantastudio.app`. Confirm the final identifier and ownership before App Store signing or release.
+The app icon and Home brand mark share one vector-drawn 1024 × 1024 design. `scripts/generate-brand-assets.swift` renders both PNGs with Core Graphics; `scripts/prepare-assets.py` validates the catalog manifests and generated images. The generated PNG copies are ignored by Git and recreated before XcodeGen. The current bundle identifier is `com.vantastudio.app`. Confirm the final identifier and ownership before App Store signing or release.
 
 ## Security principles
 
