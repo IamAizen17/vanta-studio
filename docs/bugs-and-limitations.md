@@ -14,7 +14,7 @@ This was the initial baseline and is no longer the current repository state. A S
 
 | Area | Current evidence | Limitation |
 |---|---|---|
-| App project | `project.yml` defines an iOS app and unit-test target. Earlier GitHub Actions runs generated the Xcode project successfully. | The corrected workflows now validate either project/workspace scheme JSON, check embedded Bash syntax, run simulator tests and package a verified unsigned IPA. No run has yet executed these latest workflow revisions; Xcode compilation remains pending. |
+| App project | `project.yml` defines an iOS app and unit-test target. The current macOS Actions run generated the project, discovered the shared scheme, compiled and archived the iOS app, packaged the unsigned IPA and uploaded its artifact. | The first archive caught and led to a fix for a missing SwiftUI import. The succeeding archive passed. Simulator XCTest is still running; launch-screen and device-orientation plist settings were added after archive warnings and await a fresh build. |
 | App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. Home/Library media rows have combined VoiceOver labels and action hints; review loading states are labelled. | Simulator/device layout validation and full Dynamic Type/VoiceOver/contrast audit are pending. |
 | Design system | Centralised semantic colours and shared card/section components exist. | Full component and accessibility audit is pending. |
 | Video import | Photos picker and Files importer copy selected videos into app-local Application Support storage. AVFoundation metadata inspection, cached thumbnail generation and a review screen are implemented in source. | Xcode compilation, simulator tests and physical-device validation are pending. FPS is the track's nominal frame rate, not a measured per-frame rate; variable-frame-rate timing is not analysed. The displayed file type is inferred from the filename extension, not parsed as a container signature. |
@@ -40,6 +40,7 @@ This was the initial baseline and is no longer the current repository state. A S
 | RISK-012 | Current bundle identifier `com.vantastudio.app` is provisional and may not be owned/available. | Open | Confirm final identifier before signing, App Store Connect or release. |
 | RISK-013 | Photos picker transfer and Files security-scoped copy have not yet been exercised on a physical device. | Open | Test large videos, cancellation, low storage and relaunch on device. |
 | RISK-014 | AVFoundation metadata inspection and ImageIO thumbnail generation have not yet been compiled or exercised on iOS. | Open | Run macOS CI; test rotated, variable-frame-rate, audio-less and multi-audio sample videos on device. |
+| RISK-015 | The first successful archive reported missing launch-screen configuration and incomplete interface-orientation declarations for a universal iPhone/iPad app. | Fix committed; verification pending | Rebuild after the new XcodeGen Info.plist settings and inspect the generated Info.plist; validate portrait/landscape on iPhone and iPad. |
 
 ## 4. Product limitations to communicate
 
