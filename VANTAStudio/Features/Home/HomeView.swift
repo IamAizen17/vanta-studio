@@ -9,8 +9,7 @@ struct HomeView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPhotosPickerPresented = false
     @State private var isFileImporterPresented = false
-    @State private var selectedTool: HomeTool?
-    @State private var selectedMedia: ImportedMedia?
+    @State private var activeSheet: HomeSheet?
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -65,15 +64,17 @@ struct HomeView: View {
         } message: {
             Text(importModel.errorMessage ?? "Please try another video.")
         }
-        .sheet(item: $selectedTool) { tool in
-            ToolInfoSheet(tool: tool)
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(item: $selectedMedia) { media in
-            ImportedMediaSheet(media: media)
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+        .sheet(item: $activeSheet) { sheet in
+            Group {
+                switch sheet {
+                case .tool(let tool):
+                    ToolInfoSheet(tool: tool)
+                case .media(let media):
+                    ImportedMediaSheet(media: media)
+                }
+            }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
     }
 
@@ -201,7 +202,7 @@ struct HomeView: View {
                         if tool == .aiStudio {
                             onSelectTab(.aiStudio)
                         } else {
-                            selectedTool = tool
+                            activeSheet = .tool(tool)
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 15) {
@@ -265,7 +266,7 @@ struct HomeView: View {
                 VStack(spacing: 10) {
                     ForEach(importModel.recentMedia.prefix(5)) { media in
                         Button {
-                            selectedMedia = media
+                            activeSheet = .media(media)
                         } label: {
                             RecentMediaRow(media: media)
                         }
@@ -273,6 +274,18 @@ struct HomeView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+private enum HomeSheet: Identifiable {
+    case tool(HomeTool)
+    case media(ImportedMedia)
+
+    var id: String {
+        switch self {
+        case .tool(let tool): return "tool-\(tool.id)"
+        case .media(let media): return "media-\(media.id)"
         }
     }
 }
