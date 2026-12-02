@@ -132,7 +132,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added unit tests for source preservation, unique output names and library listing.
 - Updated both GitHub Actions workflows to install XcodeGen and generate the project before Xcode discovery. Excluded the internal project workspace from workspace discovery.
 - Added `.gitignore` for generated Xcode project/build artifacts and updated setup, workflow and limitations documentation.
-- Verification: GitHub file writes and read-backs are available; no Xcode/macOS build has been run in this session. No simulator, physical-device or GitHub Actions test result is claimed.
+- Verification: GitHub file writes and read-backs completed. Ruby/PyYAML parsed the XcodeGen spec and workflow YAML; embedded bash scripts in both workflows passed `bash -n`. No XcodeGen generation, Xcode/macOS build, simulator, physical-device or GitHub Actions test result is claimed.
 - Known blockers: first XcodeGen generation/build/test; physical-device import testing; final bundle identifier confirmation; HandBrake feasibility and GPL distribution decision remain blocked.
 - Next: run the Test Run workflow, resolve all compiler/project-spec failures, then implement metadata inspection and a verified media review screen.
  
