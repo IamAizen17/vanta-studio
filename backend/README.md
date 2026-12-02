@@ -9,7 +9,7 @@ This directory is the root of the separate Vercel backend project. Link the repo
 | GET | `/api/v1/health` | Public | Liveness check. |
 | GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
 | GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
-| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, usage-event, subscription and usage-event metrics for the last 30 days. |
+| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, subscription and recorded usage-event metrics for the last 30 days. |
 
 Protected requests use:
 
@@ -27,7 +27,7 @@ The initial migration is in `supabase/migrations/`. It creates:
 
 - `profiles`: one profile per Auth user; role defaults to `user`.
 - `subscriptions`: one subscription/entitlement record per user, defaulting to the Free plan.
-- `daily_usage`: UTC-day counters for cloud exports, AI jobs and import bytes.
+- `daily_usage`: UTC-day counters for server-side cloud exports and AI jobs. Local-only imports are not sent to the backend.
 - `usage_events`: server-recorded usage events for analytics.
 - `admin_audit_logs`: restricted administrative audit records.
 - Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
