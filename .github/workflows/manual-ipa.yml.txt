@@ -1,0 +1,245 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main, test-flight]
+  workflow_dispatch:
+    inputs:
+      project_path:
+        description: "Optional path to .xcodeproj or .xcworkspace. Leave blank to detect it."
+        required: false
+        type: string
+      scheme:
+        description: "Optional shared Xcode scheme. Leave blank to detect it."
+        required: false
+        type: string
+      configuration:
+        description: "Xcode build configuration."
+        required: true
+        default: Release
+        type: choice
+        options: [Release, Debug]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
+    name: Archive and package unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      BUILD_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$BUILD_CONFIGURATION" in
+            Release|Debug) ;;
+            *) echo "::error::Unsupported configuration: $BUILD_CONFIGURATION"; exit 1 ;;
+          esac
+          [[ -s project.yml ]] || { echo "::error::project.yml is missing."; exit 1; }
+
+      - name: Install XcodeGen and generate project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          python3 scripts/prepare-assets.py
+          xcodegen generate --spec project.yml
+          [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create VANTAStudio.xcodeproj."; exit 1; }
+
+      - name: Record toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcode-select -p
+          xcodegen --version
+
+      - name: Discover and validate project and scheme
+        id: discover
+        env:
+          INPUT_PROJECT_PATH: ${{ inputs.project_path }}
+          INPUT_SCHEME: ${{ inputs.scheme }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PROJECT_PATH="$INPUT_PROJECT_PATH"
+          if [[ -z "$PROJECT_PATH" ]]; then
+            WORKSPACES=()
+            PROJECTS=()
+            while IFS= read -r path; do [[ -n "$path" ]] && WORKSPACES+=("$path"); done < <(find . -maxdepth 6 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -print | sort)
+            while IFS= read -r path; do [[ -n "$path" ]] && PROJECTS+=("$path"); done < <(find . -maxdepth 5 -type d -name '*.xcodeproj' -print | sort)
+            if (( ${#WORKSPACES[@]} == 1 )); then
+              PROJECT_PATH="${WORKSPACES[0]}"
+            elif (( ${#WORKSPACES[@]} > 1 )); then
+              echo "::error::Multiple workspaces found. Set project_path explicitly."
+              exit 1
+            elif (( ${#PROJECTS[@]} == 1 )); then
+              PROJECT_PATH="${PROJECTS[0]}"
+            elif (( ${#PROJECTS[@]} > 1 )); then
+              echo "::error::Multiple projects found. Set project_path explicitly."
+              exit 1
+            else
+              echo "::error::No Xcode project or workspace found."
+              exit 1
+            fi
+          fi
+
+          case "$PROJECT_PATH" in
+            *.xcworkspace) PROJECT_KIND=workspace ;;
+            *.xcodeproj) PROJECT_KIND=project ;;
+            *) echo "::error::project_path must end in .xcworkspace or .xcodeproj."; exit 1 ;;
+          esac
+
+          PROJECT_PATH="$(python3 - "$PROJECT_PATH" <<'PY'
+          import os, sys
+          root = os.path.realpath(os.environ["GITHUB_WORKSPACE"])
+          path = os.path.realpath(os.path.join(root, sys.argv[1]))
+          if os.path.commonpath((root, path)) != root:
+              raise SystemExit("Project path must remain inside the checked-out repository.")
+          if not os.path.exists(path):
+              raise SystemExit(f"Project path does not exist: {sys.argv[1]}")
+          print(os.path.relpath(path, root))
+          PY
+          )"
+
+          if [[ "$PROJECT_KIND" == workspace ]]; then
+            PROJECT_FLAG=(-workspace "$PROJECT_PATH")
+          else
+            PROJECT_FLAG=(-project "$PROJECT_PATH")
+          fi
+
+          xcodebuild "${PROJECT_FLAG[@]}" -list -json > "$RUNNER_TEMP/xcode-list.json"
+          SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" INPUT_SCHEME="$INPUT_SCHEME" python3 - <<'PY'
+          import json, os
+          with open(os.environ["XCODE_LIST_PATH"], encoding="utf-8") as handle:
+              data = json.load(handle)
+          schemes = data.get("workspace", {}).get("schemes") or data.get("project", {}).get("schemes") or []
+          requested = os.environ.get("INPUT_SCHEME", "").strip()
+          if requested:
+              if requested not in schemes:
+                  raise SystemExit(f"Requested scheme not found: {requested}. Available: {', '.join(schemes)}")
+              print(requested)
+          elif schemes:
+              print(schemes[0])
+          else:
+              raise SystemExit("No shared scheme found. Share the scheme and commit it.")
+          PY
+          )"
+
+          {
+            echo "project_path=$PROJECT_PATH"
+            echo "project_kind=$PROJECT_KIND"
+            echo "scheme=$SCHEME"
+          } >> "$GITHUB_OUTPUT"
+          echo "Selected $PROJECT_KIND: $PROJECT_PATH"
+          echo "Selected scheme: $SCHEME"
+
+      - name: Archive for generic iOS device
+        env:
+          PROJECT_PATH: ${{ steps.discover.outputs.project_path }}
+          PROJECT_KIND: ${{ steps.discover.outputs.project_kind }}
+          SCHEME: ${{ steps.discover.outputs.scheme }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$PROJECT_KIND" == workspace ]]; then
+            PROJECT_FLAG=(-workspace "$PROJECT_PATH")
+          else
+            PROJECT_FLAG=(-project "$PROJECT_PATH")
+          fi
+
+          ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
+          set -o pipefail
+          xcodebuild archive "${PROJECT_FLAG[@]}" -scheme "$SCHEME" -configuration "$BUILD_CONFIGURATION" -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee "$RUNNER_TEMP/archive.log"
+
+          [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
+            echo "::error::Archive completed without an Applications directory."
+            exit 1
+          }
+          echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
+
+      - name: Package and verify unsigned IPA
+        env:
+          PROJECT_PATH: ${{ steps.discover.outputs.project_path }}
+          SCHEME: ${{ steps.discover.outputs.scheme }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_ROOT="$ARCHIVE_PATH/Products/Applications"
+          APPS=()
+          while IFS= read -r path; do [[ -n "$path" ]] && APPS+=("$path"); done < <(find "$APP_ROOT" -maxdepth 1 -type d -name '*.app' -print)
+          (( ${#APPS[@]} == 1 )) || {
+            echo "::error::Expected exactly one app bundle, found ${#APPS[@]}."
+            exit 1
+          }
+          APP_PATH="${APPS[0]}"
+          INFO_PLIST="$APP_PATH/Info.plist"
+          [[ -s "$INFO_PLIST" ]] || { echo "::error::App Info.plist is missing."; exit 1; }
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO_PLIST")"
+          [[ -n "$EXECUTABLE" && -x "$APP_PATH/$EXECUTABLE" ]] || {
+            echo "::error::App executable is missing or not executable."
+            exit 1
+          }
+
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-payload"
+          mkdir -p "$PACKAGE_DIR/Payload"
+          /usr/bin/ditto "$APP_PATH" "$PACKAGE_DIR/Payload/$(basename "$APP_PATH")"
+
+          OUTPUT="$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$OUTPUT" Payload)
+          [[ -s "$OUTPUT" ]] || { echo "::error::IPA package is empty."; exit 1; }
+          /usr/bin/unzip -t "$OUTPUT"
+
+          BUILD_INFO="$GITHUB_WORKSPACE/VANTA-STUDIO-build-info.txt"
+          {
+            echo "Product: VANTA STUDIO"
+            echo "Commit: $GITHUB_SHA"
+            echo "Ref: $GITHUB_REF"
+            echo "Configuration: $BUILD_CONFIGURATION"
+            echo "Project: $PROJECT_PATH"
+            echo "Scheme: $SCHEME"
+            echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
+            echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
+            echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST")"
+            echo "Signing: Unsigned"
+            echo "Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "SHA-256:"
+            shasum -a 256 "$OUTPUT"
+          } > "$BUILD_INFO"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-unsigned-ipa-${{ github.run_number }}
+          path: |
+            VANTA-STUDIO-unsigned.ipa
+            VANTA-STUDIO-build-info.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload archive log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-xcode-archive-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/archive.log
+          if-no-files-found: ignore
+          retention-days: 7
