@@ -46,9 +46,9 @@ enum EncodingPresetCatalog {
 
     static let all: [EncodingPreset] = [
         EncodingPreset(
-            id: "quality-first", platform: .general, title: "Quality First",
-            subtitle: "Preserve source detail",
-            detail: "Keeps the measured source bitrate where possible. Output size may stay similar or increase.",
+            id: "quality-first", platform: .general, title: "Standard Compression",
+            subtitle: "Resolution-aware bitrate targeting",
+            detail: "Restores VANTA's previous pixel-rate compression method. Lower output resolutions receive proportionally lower video bitrates.",
             profile: .quality, resolution: .original,
             standardFrameRateVideoBitrate: nil, highFrameRateVideoBitrate: nil,
             maximumAudioBitrate: nil, maximumDuration: nil, maximumEstimatedOutputBytes: nil, workflowNote: nil
@@ -87,6 +87,24 @@ enum EncodingPresetCatalog {
             standardFrameRateVideoBitrate: 8_000_000, highFrameRateVideoBitrate: 12_000_000,
             maximumAudioBitrate: 384_000, maximumDuration: nil, maximumEstimatedOutputBytes: nil,
             workflowNote: "The source frame rate is preserved. This profile is SDR-oriented; it does not perform HDR-to-SDR tone mapping or guarantee every YouTube bitstream requirement."
+        ),
+        EncodingPreset(
+            id: "youtube-1440-sdr", platform: .youtube, title: "YouTube · 1440p SDR",
+            subtitle: "16 Mbps · 24 Mbps above 30 FPS",
+            detail: "MP4 H.264 High with YouTube's published SDR upload bitrate recommendations for 1440p. Uses 16 Mbps at standard frame rates and 24 Mbps above 30 FPS.",
+            profile: .quality, resolution: .p1440,
+            standardFrameRateVideoBitrate: 16_000_000, highFrameRateVideoBitrate: 24_000_000,
+            maximumAudioBitrate: 384_000, maximumDuration: nil, maximumEstimatedOutputBytes: nil,
+            workflowNote: "The source frame rate is preserved. The source bitrate is never increased. 1440p output requires a source at least this large and an encoder that accepts the requested dimensions."
+        ),
+        EncodingPreset(
+            id: "youtube-2160-sdr", platform: .youtube, title: "YouTube · 4K SDR",
+            subtitle: "40 Mbps · 60 Mbps above 30 FPS",
+            detail: "MP4 H.264 High with a target inside YouTube's published SDR upload range for 2160p: 40 Mbps at standard frame rates and 60 Mbps above 30 FPS.",
+            profile: .quality, resolution: .p2160,
+            standardFrameRateVideoBitrate: 40_000_000, highFrameRateVideoBitrate: 60_000_000,
+            maximumAudioBitrate: 384_000, maximumDuration: nil, maximumEstimatedOutputBytes: nil,
+            workflowNote: "The source frame rate is preserved. The source bitrate is never increased. 4K output requires a source at least this large and an encoder that accepts the requested dimensions."
         ),
         EncodingPreset(
             id: "youtube-720-sdr", platform: .youtube, title: "YouTube · 720p SDR",
