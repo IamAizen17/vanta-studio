@@ -1,0 +1,115 @@
+name: Test Run
+
+on:
+  push:
+    branches: [main, test-flight]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-run-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-checks:
+    name: Repository and documentation checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate required files
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(README.md task.md docs/design.md docs/engine.md docs/workflow.md docs/bugs-and-limitations.md .github/workflows/manual-ipa.yml .github/workflows/test-run.yml)
+          for file in "${required[@]}"; do
+            [[ -s "$file" ]] || { echo "::error::Missing or empty: $file"; exit 1; }
+            echo "Found $file"
+          done
+      - name: Validate workflow YAML syntax
+        run: |
+          ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].each { |path| data = YAML.load_file(path); abort("Invalid workflow structure: #{path}") unless data.is_a?(Hash) && data["jobs"]; puts "Validated #{path}" }'
+      - name: Check for accidental secret patterns
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RInE -- '(sk_live_[A-Za-z0-9]+|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' --exclude-dir=.git --exclude='*.md' .; then
+            echo "::error::Potential credential or private key found in repository."
+            exit 1
+          fi
+
+  ios-build-and-tests:
+    name: iOS build and tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Discover Xcode project and shared scheme
+        id: discover
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(find . -maxdepth 5 -name '*.xcworkspace' -print | sort | head -n 1 || true)"
+          PROJECT="$(find . -maxdepth 5 -name '*.xcodeproj' -print | sort | head -n 1 || true)"
+          if [[ -n "$WORKSPACE" ]]; then
+            PROJECT_PATH="$WORKSPACE"
+            PROJECT_KIND=workspace
+          elif [[ -n "$PROJECT" ]]; then
+            PROJECT_PATH="$PROJECT"
+            PROJECT_KIND=project
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Xcode project/workspace exists yet. iOS build/test skipped; repository checks still run."
+            exit 0
+          fi
+          if [[ "$PROJECT_KIND" == workspace ]]; then
+            xcodebuild -workspace "$PROJECT_PATH" -list -json > "$RUNNER_TEMP/xcode-list.json"
+          else
+            xcodebuild -project "$PROJECT_PATH" -list -json > "$RUNNER_TEMP/xcode-list.json"
+          fi
+          SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" python3 - <<'PY'
+          import json, os
+          with open(os.environ["XCODE_LIST_PATH"], encoding="utf-8") as handle:
+              data = json.load(handle)
+          schemes = data.get("workspace", {}).get("schemes", [])
+          if not schemes:
+              raise SystemExit("No shared scheme found. Share it in Xcode and commit it.")
+          print(schemes[0])
+          PY
+          )"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
+          echo "project_kind=$PROJECT_KIND" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+      - name: Build and test on iOS Simulator
+        if: steps.discover.outputs.found == 'true'
+        env:
+          PROJECT_PATH: ${{ steps.discover.outputs.project_path }}
+          PROJECT_KIND: ${{ steps.discover.outputs.project_kind }}
+          SCHEME: ${{ steps.discover.outputs.scheme }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$PROJECT_KIND" == workspace ]]; then
+            PROJECT_FLAG=(-workspace "$PROJECT_PATH")
+          else
+            PROJECT_FLAG=(-project "$PROJECT_PATH")
+          fi
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          [[ -n "$DEVICE_ID" ]] || { echo "::error::No available iPhone Simulator device."; exit 1; }
+          xcodebuild test "${PROJECT_FLAG[@]}" \
+            -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -resultBundlePath "$RUNNER_TEMP/VANTA-TestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Upload test results
+        if: always() && steps.discover.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-test-results-${{ github.run_number }}
+          path: ${{ runner.temp }}/VANTA-TestResults.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
