@@ -103,22 +103,21 @@ struct MediaReviewView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Button {} label: {
-                            Text("Continue to Compressor")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(VANTATheme.background)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 52)
-                                .background(VANTATheme.textTertiary, in: RoundedRectangle(cornerRadius: 15))
-                        }
-                        .disabled(true)
-
-                        Text("Compression will unlock after the local encoding engine is validated for iOS.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(VANTATheme.textTertiary)
-                            .multilineTextAlignment(.center)
+                    if let inspection = model.inspection {
+                        NavigationLink {
+                            NOVACompressionView(media: media, inspection: inspection)
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                Text("Continue to NOVA Compressor")
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(VANTATheme.background)
                             .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
+                        }
+                        .accessibilityHint("Choose compression quality and output resolution.")
                     }
                 }
                 .padding(VANTATheme.pageInset)
