@@ -1,0 +1,44 @@
+name: VANTAStudio
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    SUPPORTS_MACCATALYST: NO
+targets:
+  VANTAStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: VANTAStudio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vantastudio.app
+        INFOPLIST_KEY_CFBundleDisplayName: "VANTA STUDIO"
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
+  VANTAStudioTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: VANTAStudioTests
+    dependencies:
+      - target: VANTAStudio
+schemes:
+  VANTAStudio:
+    build:
+      targets:
+        VANTAStudio: all
+        VANTAStudioTests: [test]
+    test:
+      config: Debug
+      targets:
+        - VANTAStudioTests
