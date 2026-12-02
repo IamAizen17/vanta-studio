@@ -3,11 +3,11 @@ import CoreMedia
 import CryptoKit
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 enum MediaInspectorError: LocalizedError, Sendable {
     case noVideoTrack
     case invalidDuration
+    case invalidVideoDimensions
     case inspectionFailed
     case thumbnailUnavailable
 
@@ -17,6 +17,8 @@ enum MediaInspectorError: LocalizedError, Sendable {
             return "This file does not contain a readable video track."
         case .invalidDuration:
             return "VANTA could not read the video's duration."
+        case .invalidVideoDimensions:
+            return "VANTA could not read the video's dimensions."
         case .inspectionFailed:
             return "VANTA could not inspect this video. Try importing it again."
         case .thumbnailUnavailable:
@@ -36,7 +38,7 @@ actor MediaInspector {
             let durationTime = try await asset.load(.duration)
             let duration = CMTimeGetSeconds(durationTime)
 
-            guard duration.isFinite, duration >= 0 else {
+            guard duration.isFinite, duration > 0 else {
                 throw MediaInspectorError.invalidDuration
             }
 
@@ -45,11 +47,19 @@ actor MediaInspector {
                 throw MediaInspectorError.noVideoTrack
             }
 
-            let naturalSize = try await videoTrack.load(.naturalSize)
-            let preferredTransform = try await videoTrack.load(.preferredTransform)
-            let nominalFrameRate = try await videoTrack.load(.nominalFrameRate)
-            let videoDescriptions = try await videoTrack.load(.formatDescriptions)
+            let (naturalSize, preferredTransform, nominalFrameRate, videoDescriptions) = try await videoTrack.load(
+                .naturalSize,
+                .preferredTransform,
+                .nominalFrameRate,
+                .formatDescriptions
+            )
             let displaySize = naturalSize.applying(preferredTransform)
+            let width = Self.pixelDimension(displaySize.width)
+            let height = Self.pixelDimension(displaySize.height)
+
+            guard width > 0, height > 0 else {
+                throw MediaInspectorError.invalidVideoDimensions
+            }
 
             let frameRateValue = Double(nominalFrameRate)
             let frameRate = frameRateValue.isFinite && frameRateValue > 0
@@ -102,11 +112,11 @@ actor MediaInspector {
 
             return MediaInspection(
                 duration: duration,
-                width: Self.pixelDimension(displaySize.width),
-                height: Self.pixelDimension(displaySize.height),
+                width: width,
+                height: height,
                 frameRate: frameRate,
                 videoCodec: videoCodec,
-                container: Self.containerName(for: media.url),
+                fileExtension: Self.fileExtension(for: media.url),
                 audioTracks: inspectedAudioTracks,
                 thumbnailURL: thumbnailURL
             )
@@ -141,7 +151,10 @@ actor MediaInspector {
         let destinationURL = directoryURL.appendingPathComponent(filename).appendingPathExtension("jpg")
 
         if fileManager.fileExists(atPath: destinationURL.path) {
-            return destinationURL
+            if Self.isValidImage(at: destinationURL) {
+                return destinationURL
+            }
+            try? fileManager.removeItem(at: destinationURL)
         }
 
         let temporaryURL = directoryURL
@@ -163,7 +176,7 @@ actor MediaInspector {
 
         guard let destination = CGImageDestinationCreateWithURL(
             temporaryURL as CFURL,
-            UTType.jpeg.identifier as CFString,
+            "public.jpeg" as CFString,
             1,
             nil
         ) else {
@@ -191,10 +204,18 @@ actor MediaInspector {
         return Int(dimension.rounded())
     }
 
-    private static func containerName(for url: URL) -> String {
+    private static func fileExtension(for url: URL) -> String {
         guard !url.pathExtension.isEmpty else { return "Unknown" }
-        return UTType(filenameExtension: url.pathExtension)?.localizedDescription
-            ?? url.pathExtension.uppercased()
+        return url.pathExtension.uppercased()
+    }
+
+    private static func isValidImage(at url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              CGImageSourceGetCount(source) > 0,
+              CGImageSourceCreateImageAtIndex(source, 0, nil) != nil else {
+            return false
+        }
+        return true
     }
 
     private static func codecName(for code: FourCharCode) -> String {
