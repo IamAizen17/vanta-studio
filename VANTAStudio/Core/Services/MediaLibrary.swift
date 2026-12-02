@@ -22,11 +22,10 @@ enum MediaLibraryError: LocalizedError {
 
 actor MediaLibrary {
     private let rootURL: URL?
-    private let fileManager: FileManager
+    private let fileManager = FileManager.default
 
-    init(rootURL: URL? = nil, fileManager: FileManager = .default) {
-        self.fileManager = fileManager
-        let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    init(rootURL: URL? = nil) {
+        let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         self.rootURL = rootURL ?? applicationSupport?.appendingPathComponent("VANTAStudio/ImportedMedia", isDirectory: true)
     }
 
