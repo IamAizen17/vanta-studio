@@ -15,7 +15,7 @@ enum MediaLibraryError: LocalizedError {
         case .emptySource:
             return "The selected file is empty and cannot be imported."
         case .importFailed:
-            return "The video could not be copied into the VANTA library."
+            return "The video could not be safely imported into the VANTA library."
         }
     }
 }
