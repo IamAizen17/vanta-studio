@@ -37,6 +37,7 @@ final class MediaReviewViewModel: ObservableObject {
     }
 }
 
+@MainActor
 struct MediaReviewView: View {
     let media: ImportedMedia
 
@@ -164,9 +165,9 @@ struct MediaReviewView: View {
 
                 metadataRow("Duration", value: inspection.formattedDuration)
                 metadataRow("Resolution", value: inspection.resolution)
-                metadataRow("Frame rate", value: inspection.formattedFrameRate)
+                metadataRow("Nominal FPS", value: inspection.formattedFrameRate)
                 metadataRow("Video codec", value: inspection.videoCodec)
-                metadataRow("Container", value: inspection.container)
+                metadataRow("File type", value: inspection.container)
                 metadataRow(
                     "Audio",
                     value: inspection.audioTracks.isEmpty
