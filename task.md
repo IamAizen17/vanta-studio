@@ -486,3 +486,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Changed files: EncodingPreset.swift, PresetsView.swift, NOVACompressionPlanner.swift, NOVAEngine.swift, NOVACompressionView.swift, HomeView.swift, NOVACompressionPlannerTests.swift, README.md, docs/design.md, docs/engine.md, docs/bugs-and-limitations.md, task.md.
 - Next: run CI, fix any compile/test failures, then validate representative uploads on a physical iPhone.
 - Evidence qualification: StatusDrop's workaround was tested on Android; its iOS behaviour and VANTA's share-sheet approximation remain unverified.
+
+### 2026-12-02 — WhatsApp profile limits refinement
+
+- Inspected StatusDrop's Android client README in addition to its repository overview. Confirmed exact profile envelopes: 1080p CRF 23 up to 29 seconds/15.8 MB, 1080p single clip up to 89 seconds/60 MB, and 720p CRF 24 up to 59 seconds/15.8 MB.
+- Updated VANTA's bitrate-targeted approximations to 4 Mbps 1080p and 1.9 Mbps 720p, added duration validation and estimated output-budget warnings.
+- Explicitly documented that VANTA does not use x264 CRF, does not automatically split, and does not hard-enforce actual output size. The StatusDrop delivery workaround remains Android-tested only; iOS and VANTA's share-sheet approximation are unverified.
+- Added planner assertions for the WhatsApp 1080p size estimate and exact duration limits.
+- Verification remains pending on the final commit's GitHub Actions simulator build and XCTest run.
