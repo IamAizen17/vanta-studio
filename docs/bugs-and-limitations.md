@@ -15,7 +15,7 @@ This was the initial baseline and is no longer the current repository state. A S
 | Area | Current evidence | Limitation |
 |---|---|---|
 | App project | `project.yml` defines an iOS app and unit-test target. GitHub Actions successfully ran XcodeGen project generation. | The workflow's first scheme-discovery implementation failed to read the `project.schemes` JSON key; both workflows now support project and workspace output, but the correction has not yet run in Actions. Xcode compilation remains pending. |
-| App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. | Simulator/device layout validation is pending. |
+| App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. Home/Library media rows have combined VoiceOver labels and action hints; review loading states are labelled. | Simulator/device layout validation and full Dynamic Type/VoiceOver/contrast audit are pending. |
 | Design system | Centralised semantic colours and shared card/section components exist. | Full component and accessibility audit is pending. |
 | Video import | Photos picker and Files importer copy selected videos into app-local Application Support storage. AVFoundation metadata inspection, cached thumbnail generation and a review screen are implemented in source. | Xcode compilation, simulator tests and physical-device validation are pending. FPS is the track's nominal frame rate, not a measured per-frame rate; variable-frame-rate timing is not analysed. The displayed file type is inferred from the filename extension, not parsed as a container signature. |
 | Media processing | No encoding engine is connected. | Compression and export are not available. |
