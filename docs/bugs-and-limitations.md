@@ -20,7 +20,7 @@ This was the initial baseline and is no longer the current repository state. A S
 | Video import | Photos picker and Files importer copy selected videos into app-local Application Support storage. AVFoundation metadata inspection, cached thumbnail generation and a review screen are implemented in source. | Xcode compilation, simulator tests and physical-device validation are pending. FPS is the track's nominal frame rate, not a measured per-frame rate; variable-frame-rate timing is not analysed. The displayed file type is inferred from the filename extension, not parsed as a container signature. |
 | Media processing | No encoding engine is connected. | Compression and export are not available. |
 | AI/cloud/backend | No inference, auth, entitlement, backend or cloud worker integration exists. | These features remain planned only. |
-| Tests | Media library unit tests cover source preservation, unique destinations and listing. | Tests have not yet run on an Xcode simulator. |
+| Tests | Media library tests cover source preservation, empty-file rejection, collision-safe imports, staged moves and listing. Seven media inspection tests cover formatting and invalid values. | Tests have not yet run on an Xcode simulator. |
 
 ## 3. Unverified technical risks
 
