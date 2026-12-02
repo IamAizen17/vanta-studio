@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  supabaseAdminRPC,
   supabaseAdminRequest,
   supabaseUserRequest
 } = require("../lib/supabase-rest");
@@ -60,6 +61,27 @@ test("admin REST requests use service role only on the server", async () => {
     });
     assert.equal(result.ok, true);
     assert.equal(result.count, 1);
+  } finally {
+    if (previous === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = previous;
+  }
+});
+
+test("admin RPC uses a server-only service role and JSON POST body", async () => {
+  const previous = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = "https://project.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "server-secret";
+  try {
+    const result = await supabaseAdminRPC("admin_overview", { actor_id: "user-1" }, async (url, options) => {
+      assert.equal(new URL(url).pathname, "/rest/v1/rpc/admin_overview");
+      assert.equal(options.method, "POST");
+      assert.equal(options.headers.apikey, "server-secret");
+      assert.deepEqual(JSON.parse(options.body), { actor_id: "user-1" });
+      return new Response(JSON.stringify({ users: { total: 12 } }), { status: 200 });
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.data, { users: { total: 12 } });
   } finally {
     if (previous === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = previous;
