@@ -155,4 +155,57 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-hd").maximumEstimatedOutputBytes, 15_800_000)
         XCTAssertNil(EncodingPresetCatalog.preset(for: "youtube-1080-sdr").maximumDuration)
     }
+
+    func testStandardCompressionUsesLowerBitrateAt720pThan1080p() {
+        let plan1080 = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 200_000_000, duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30, audioTrackCount: 0, profile: .quality, resolution: .p1080,
+            sourceVideoBitrate: 20_000_000
+        )
+        let plan720 = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 200_000_000, duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30, audioTrackCount: 0, profile: .quality, resolution: .p720,
+            sourceVideoBitrate: 20_000_000
+        )
+        XCTAssertEqual(plan1080?.videoBitrate, 8_709_120)
+        XCTAssertEqual(plan720?.videoBitrate, 3_870_720)
+        XCTAssertGreaterThan(plan1080?.videoBitrate ?? 0, plan720?.videoBitrate ?? 0)
+    }
+
+    func testYouTube1440PresetUsesStandardAndHighFrameRateTargets() {
+        let preset = EncodingPresetCatalog.preset(for: "youtube-1440-sdr")
+        XCTAssertEqual(preset.targetVideoBitrate(frameRate: 30), 16_000_000)
+        XCTAssertEqual(preset.targetVideoBitrate(frameRate: 60), 24_000_000)
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 800_000_000, duration: 60,
+            sourceDimensions: VideoDimensions(width: 3_840, height: 2_160),
+            frameRate: 60, audioTrackCount: 1, profile: preset.profile,
+            resolution: preset.resolution, sourceVideoBitrate: 80_000_000,
+            sourceAudioBitrate: 384_000,
+            maximumVideoBitrate: preset.targetVideoBitrate(frameRate: 60),
+            maximumAudioBitrate: preset.maximumAudioBitrate
+        )
+        XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 2_560, height: 1_440))
+        XCTAssertEqual(plan?.videoBitrate, 24_000_000)
+    }
+
+    func testYouTube4KPresetUsesStandardAndHighFrameRateTargets() {
+        let preset = EncodingPresetCatalog.preset(for: "youtube-2160-sdr")
+        XCTAssertEqual(preset.targetVideoBitrate(frameRate: 30), 40_000_000)
+        XCTAssertEqual(preset.targetVideoBitrate(frameRate: 60), 60_000_000)
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 1_500_000_000, duration: 60,
+            sourceDimensions: VideoDimensions(width: 3_840, height: 2_160),
+            frameRate: 60, audioTrackCount: 1, profile: preset.profile,
+            resolution: preset.resolution, sourceVideoBitrate: 100_000_000,
+            sourceAudioBitrate: 384_000,
+            maximumVideoBitrate: preset.targetVideoBitrate(frameRate: 60),
+            maximumAudioBitrate: preset.maximumAudioBitrate
+        )
+        XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 3_840, height: 2_160))
+        XCTAssertEqual(plan?.videoBitrate, 60_000_000)
+    }
+
 }
