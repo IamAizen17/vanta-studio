@@ -49,7 +49,7 @@ async function request(endpoint, headers, method = "GET", fetchImpl = fetch, bod
     }
 
     const data = await response.json();
-    return { ok: true, data: Array.isArray(data) ? data : [], count };
+    return { ok: true, data, count };
   } catch {
     return { ok: false, status: 503 };
   }
@@ -92,7 +92,7 @@ async function supabaseAdminRequest(table, query, method = "GET", fetchImpl = fe
   }
 
   const endpoint = new URL(`/rest/v1/${encodeURIComponent(table)}?${queryString(query)}`, config.base);
-  const prefer = method === "HEAD" ? "count=exact" : "count=exact";
+  const prefer = "count=exact";
   return request(endpoint, {
     apikey: config.serviceRoleKey,
     Authorization: `Bearer ${config.serviceRoleKey}`,
