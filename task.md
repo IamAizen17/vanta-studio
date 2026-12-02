@@ -67,7 +67,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
 | ENG-006 | Engine abstraction/capability model | Backlog | UI exposes only validated capabilities. |
-| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |\n| ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |\n| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
+| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
+| ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |
+| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
 
 ## Phase 4 — Core media features
 
