@@ -29,9 +29,10 @@ jobs:
             [[ -s "$file" ]] || { echo "::error::Missing or empty: $file"; exit 1; }
             echo "Found $file"
           done
-      - name: Validate workflow YAML syntax
+      - name: Validate workflow and XcodeGen YAML
         run: |
           ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].each { |path| data = YAML.load_file(path); abort("Invalid workflow structure: #{path}") unless data.is_a?(Hash) && data["jobs"]; puts "Validated #{path}" }'
+          ruby -e 'require "yaml"; spec = YAML.load_file("project.yml"); abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"; abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"; abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio"); puts "Validated project.yml structure"'
       - name: Check for accidental secret patterns
         shell: bash
         run: |
