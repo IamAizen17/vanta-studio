@@ -14,19 +14,21 @@ This was the initial baseline and is no longer the current repository state. A S
 
 | Area | Current evidence | Limitation |
 |---|---|---|
-| App project | `project.yml` defines an iOS app and unit-test target. Test Run #153 passed the simulator build and all 18 XCTest cases. IPA #26 successfully archived and packaged version 0.1.0 (build 1); its Info.plist was inspected for launch-screen and iPhone/iPad orientation declarations. | Unsigned archive only; physical-device layout and media workflow validation remain. Bundle identifier is provisional. |
+| App project | `project.yml` defines an iOS app and unit-test target. Test Run #157 passed the simulator build and all 21 XCTest cases. IPA #31 successfully archived and packaged version 0.1.0 (build 1); its Info.plist and SHA-256 were inspected. The owner reports that the IPA installs and launches on a real device. | Unsigned archive only; detailed physical-device import, playback and layout validation remain. Bundle identifier is provisional. |
 | App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. Home/Library media rows have combined VoiceOver labels and action hints; review loading states are labelled. | Simulator/device layout validation and full Dynamic Type/VoiceOver/contrast audit are pending. |
 | Design system | Centralised semantic colours and shared card/section components exist. | Full component and accessibility audit is pending. |
-| Video import/library | Photos picker and Files importer store selected videos in app-local Application Support. Files imports use coordinated 1 MiB streaming copies with byte progress, cooperative cancellation, capacity preflight and atomic staging finalization; Photos staging is moved into the library. The Library supports confirmed deletion of app-owned regular files, rejects external paths and symlinks, and invalidates thumbnails. Test Run #156 passes all 21 simulator tests. | Physical-device validation remains. Photos transfer progress is indeterminate. FPS is nominal track rate, not per-frame timing; variable-frame-rate timing is not analysed. File type is shown from filename extension, not a parsed container signature. |
+| Video import/library | Photos picker and Files importer store selected videos in app-local Application Support. Files imports use coordinated 1 MiB streaming copies with byte progress, cooperative cancellation, capacity preflight and atomic staging finalization; Photos staging is moved into the library. The Library supports confirmed deletion of app-owned regular files, rejects external paths and symlinks, and invalidates thumbnails. Test Run #157 passes all 21 simulator tests. | Physical-device validation remains. Photos transfer progress is indeterminate. FPS is nominal track rate, not per-frame timing; variable-frame-rate timing is not analysed. File type is shown from filename extension, not a parsed container signature. |
 | Media processing | No encoding engine is connected. | Compression and export are not available. |
 | AI/cloud/backend | No inference, auth, entitlement, backend or cloud worker integration exists. | These features remain planned only. |
-| Tests | Twelve media-library XCTest cases cover source preservation, empty-file rejection, collision-safe imports, staged moves, listing, empty staged-source preservation, path-safe names, cancellation cleanup, exact large-file copying, deletion source preservation, external-path rejection and symlink rejection. Nine media-inspection tests cover formatting and invalid values. Test Run #156 passed all 21 cases on an iOS Simulator. | Simulator success does not validate real Files provider coordination, Photos permissions, physical storage pressure, device playback or device-specific thumbnail lifecycle. |
+| Tests | Twelve media-library XCTest cases cover source preservation, empty-file rejection, collision-safe imports, staged moves, listing, empty staged-source preservation, path-safe names, cancellation cleanup, exact large-file copying, deletion source preservation, external-path rejection and symlink rejection. Nine media-inspection tests cover formatting and invalid values. Test Run #157 passed all 21 cases on an iOS Simulator. | Simulator success does not validate real Files provider coordination, Photos permissions, physical storage pressure, device playback or device-specific thumbnail lifecycle. |
+
+The owner has confirmed a real-device installation and app-launch smoke test. This does not yet verify Photos/Files imports, AVFoundation inspection, thumbnail generation, export or long-running processing on device.
 
 ## 3. Unverified technical risks
 
 | ID | Risk | Status | Required investigation |
 |---|---|---|---|
-| RISK-001 | HandBrake/libhb iOS build compatibility and dependencies unknown. | Open | Build pinned source for iOS arm64 and link minimal app. |
+| RISK-001 | HandBrake 1.11.2 source is now identified by published archive checksum; iOS arm64 build compatibility and full dependency audit remain unknown. | Open | Build pinned source for iOS arm64 and link minimal app. |
 | RISK-002 | GPL-2.0 obligations may conflict with proprietary distribution. | Open / release blocker | Decide distribution model and audit all dependencies. |
 | RISK-003 | VideoToolbox integration with selected HandBrake build unproven. | Open | Inspect interfaces and test hardware encode on device. |
 | RISK-004 | iOS may interrupt long-running local encoding. | Open | Implement recovery and test suspend/termination. |
@@ -42,6 +44,7 @@ This was the initial baseline and is no longer the current repository state. A S
 | RISK-014 | AVFoundation metadata inspection and ImageIO thumbnail generation compile in the simulator target; model formatting tests pass. | Physical-device validation open | Test rotated, variable-frame-rate, audio-less and multi-audio sample videos on device. |
 | RISK-015 | The first archive exposed missing launch-screen and orientation metadata. | Resolved in IPA #26 | Inspected the packaged Info.plist and confirmed a top-level UILaunchScreen dictionary plus iPhone/iPad orientation arrays. Device layout checks remain under UI-002. |
 | RISK-016 | XcodeGen initially emitted a default bundle version of 1.0 instead of project version 0.1.0. | Resolved in IPA #26 | Inspected the packaged Info.plist and verified version 0.1.0 and build 1. |
+| RISK-017 | The initial IPA did not include a branded app icon. | Fix implemented; archive verification pending | AppIcon asset catalog and app target setting now exist; Test Run must compile the asset catalog. Do not create an IPA solely for this check. |
 
 ## 4. Product limitations to communicate
 
