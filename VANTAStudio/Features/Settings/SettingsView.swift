@@ -237,6 +237,9 @@ struct DeviceInformationView: View {
             Section("Device") {
                 LabeledContent("Device", value: snapshot.deviceType)
                 LabeledContent("Model identifier", value: snapshot.hardwareModel)
+                Text("The model identifier is the hardware code reported by iOS; Apple does not expose a retail model name for every device through a public API.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
                 LabeledContent("Operating system", value: snapshot.operatingSystem)
             }
 
@@ -270,6 +273,9 @@ struct DeviceInformationView: View {
         .background(VANTATheme.background)
         .navigationTitle("Device Information")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            snapshot = DeviceInformationSnapshot.current()
+        }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
             snapshot = DeviceInformationSnapshot.current()
         }
