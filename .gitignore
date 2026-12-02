@@ -1,0 +1,18 @@
+# Xcode-generated project and build output
+VANTAStudio.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.xcarchive
+*.ipa
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Apple tooling
+.DS_Store
+*.xccheckout
+*.xcuserstate
+xcuserdata/
