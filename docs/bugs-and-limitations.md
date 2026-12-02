@@ -8,9 +8,21 @@
 |---|---|---|---|
 | REPO-001 | Repository initially contained a minimal README and no iOS project, source modules, tests or shared scheme. | Confirmed at initial inspection | App compilation and runtime tests cannot yet be performed. CI must report this accurately. |
 
-Recheck repository before relying on this snapshot.
+This was the initial baseline and is no longer the current repository state. A SwiftUI source tree and XcodeGen project specification have since been added.
 
-## 2. Unverified technical risks
+## 2. Current implementation snapshot
+
+| Area | Current evidence | Limitation |
+|---|---|---|
+| App project | `project.yml` defines an iOS app and unit-test target. | XcodeGen generation and Xcode compilation have not yet been executed in this environment. |
+| App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. | Simulator/device layout validation is pending. |
+| Design system | Centralised semantic colours and shared card/section components exist. | Full component and accessibility audit is pending. |
+| Video import | Photos picker and Files importer copy selected videos into app-local Application Support storage. | Metadata inspection, thumbnail generation, file lifecycle UI and device testing are pending. |
+| Media processing | No encoding engine is connected. | Compression and export are not available. |
+| AI/cloud/backend | No inference, auth, entitlement, backend or cloud worker integration exists. | These features remain planned only. |
+| Tests | Media library unit tests cover source preservation, unique destinations and listing. | Tests have not yet run on an Xcode simulator. |
+
+## 3. Unverified technical risks
 
 | ID | Risk | Status | Required investigation |
 |---|---|---|---|
@@ -24,8 +36,11 @@ Recheck repository before relying on this snapshot.
 | RISK-008 | Cloud quota reset timezone and refund rules unapproved. | Open | Product decision; enforce atomically server-side. |
 | RISK-009 | AI model catalogue, licences and device matrix undefined. | Open | Select initial models and test Core ML/Metal compatibility. |
 | RISK-010 | Liquid Glass fallback on iOS 16–18 untested. | Open | Availability-gate newer APIs and test minimum OS. |
+| RISK-011 | XcodeGen project generation and first simulator build have not yet been verified. | Open | Run Test Run on macOS and fix project/spec/compiler errors. |
+| RISK-012 | Current bundle identifier `com.vantastudio.app` is provisional and may not be owned/available. | Open | Confirm final identifier before signing, App Store Connect or release. |
+| RISK-013 | Photos picker transfer and Files security-scoped copy have not yet been exercised on a physical device. | Open | Test large videos, cancellation, low storage and relaunch on device. |
 
-## 3. Product limitations to communicate
+## 4. Product limitations to communicate
 
 - AI cards marked Coming Soon are not operational until their engines exist.
 - Cloud Render is planned, not operational until backend, storage, queue and worker are deployed.
@@ -38,7 +53,7 @@ Recheck repository before relying on this snapshot.
 - Processor and RAM details may not be fully exposed by public APIs; show only verified values.
 - Unsigned IPA is not TestFlight-ready and cannot be installed as a signed app without an appropriate signing process.
 
-## 4. Bug report template
+## 5. Bug report template
 
 For each observed bug:
 - ID: BUG-NNN
@@ -56,6 +71,6 @@ For each observed bug:
 - Regression test:
 - Related task/PR:
 
-## 5. Update rules
+## 6. Update rules
 
 Add only observed bugs or clearly labelled risks. Keep fixed issues with a link to their fix rather than deleting history. Resolve risks only when evidence supports it. Update after tests reveal platform or engine limitations.
