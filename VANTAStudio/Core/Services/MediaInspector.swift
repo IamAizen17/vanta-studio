@@ -135,7 +135,7 @@ actor MediaInspector {
         )
 
         let cacheKey = SHA256.hash(
-            data: Data(media.url.standardizedFileURL.absoluteString.utf8)
+            data: Data("thumbnail-v1|\(media.url.standardizedFileURL.absoluteString)".utf8)
         )
         let filename = cacheKey.map { String(format: "%02x", $0) }.joined()
         let destinationURL = directoryURL.appendingPathComponent(filename).appendingPathExtension("jpg")
@@ -156,7 +156,7 @@ actor MediaInspector {
         let asset = AVURLAsset(url: media.url)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 1_280, height: 720)
+        generator.maximumSize = CGSize(width: 480, height: 270)
 
         let generatedImage = try await generator.image(at: .zero)
         try Task.checkCancellation()
