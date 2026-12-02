@@ -44,6 +44,13 @@ jobs:
             scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
+            backend/package.json
+            backend/README.md
+            backend/supabase/config.toml
+            backend/supabase/migrations/202612030001_initial_schema.sql
+            backend/api/v1/me.js
+            backend/api/v1/usage.js
+            backend/api/v1/admin/overview.js
           )
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty file: $file"; exit 1; }
@@ -129,6 +136,25 @@ jobs:
           while IFS= read -r -d '' file; do
             node --check "$file"
           done < <(find api lib test -type f -name '*.js' -print0)
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const sql = fs.readFileSync("supabase/migrations/202612030001_initial_schema.sql", "utf8");
+          const delimiters = sql.match(/\\$\\$/g) || [];
+          if (delimiters.length === 0 || delimiters.length % 2 !== 0) {
+            throw new Error("Supabase migration has unbalanced dollar-quoted function bodies.");
+          }
+          for (const required of [
+            "enable row level security",
+            "handle_new_user",
+            "admin_overview",
+            "revoke all on function public.admin_overview"
+          ]) {
+            if (!sql.toLowerCase().includes(required.toLowerCase())) {
+              throw new Error("Supabase migration is missing required security element: " + required);
+            }
+          }
+          console.log("Supabase migration structural checks passed.");
+          NODE
           npm test
 
   ios-build-and-tests:
