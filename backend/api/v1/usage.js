@@ -22,7 +22,7 @@ module.exports = async function usage(request, response) {
       limit: "1"
     }),
     supabaseUserRequest(auth.accessToken, "daily_usage", {
-      select: "usage_date,local_import_bytes,cloud_exports,ai_jobs",
+      select: "usage_date,cloud_exports,ai_jobs",
       user_id: `eq.${auth.user.id}`,
       usage_date: `eq.${new Date().toISOString().slice(0, 10)}`,
       limit: "1"
@@ -45,7 +45,6 @@ module.exports = async function usage(request, response) {
     },
     usage: usage.data[0] || {
       usage_date: new Date().toISOString().slice(0, 10),
-      local_import_bytes: 0,
       cloud_exports: 0,
       ai_jobs: 0
     }
