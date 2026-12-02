@@ -255,7 +255,8 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         audioReaderOutput: AVAssetReaderTrackOutput?,
         audioWriterInput: AVAssetWriterInput?,
         temporaryOutputURL: URL,
-        sourceDuration: TimeInterval
+        sourceDuration: TimeInterval,
+        onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) {
         self.request = request
         self.sourceInspection = sourceInspection
@@ -437,7 +438,8 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
             audioReaderOutput: audioReaderOutput,
             audioWriterInput: audioWriterInput,
             temporaryOutputURL: temporaryURL,
-            sourceDuration: duration
+            sourceDuration: duration,
+            onEvent: onEvent
         )
     }
 
