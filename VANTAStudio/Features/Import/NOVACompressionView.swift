@@ -1,4 +1,5 @@
 import Combine
+import Combine
 import SwiftUI
 
 @MainActor
@@ -336,6 +337,11 @@ struct NOVACompressionView: View {
                     Text("Actual output: \(ByteCountFormatter.string(fromByteCount: outputSize, countStyle: .file))")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
+                    Text(outputSize < model.media.fileSize
+                         ? "Reduced by \(ByteCountFormatter.string(fromByteCount: model.media.fileSize - outputSize, countStyle: .file))."
+                         : "This source was already highly compressed. The output is not smaller.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(outputSize < model.media.fileSize ? VANTATheme.teal : VANTATheme.amber)
                     ShareLink(item: outputURL) {
                         Label("Share compressed video", systemImage: "square.and.arrow.up")
                             .font(.system(size: 14, weight: .semibold))

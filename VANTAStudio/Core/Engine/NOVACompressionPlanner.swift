@@ -1,6 +1,6 @@
 import Foundation
 
-enum NOVACompressionProfile: String, CaseIterable, Identifiable, Sendable {
+enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Sendable {
     case quality
     case balanced
     case compact
