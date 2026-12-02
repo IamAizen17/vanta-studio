@@ -115,6 +115,8 @@ Long encoding jobs must not run inside Supabase Edge Functions. Backend function
 
 ## Backend and data
 
+A separate Vercel project foundation now lives in `backend/` (set that directory as the Vercel Root Directory). It provides a public liveness endpoint and a protected `/api/v1/me` endpoint that validates Supabase access tokens server-side. See [backend/README.md](backend/README.md) for deployment and environment setup. This is infrastructure foundation only; sign-in flows, database schema, RLS policies, billing and cloud operations are not active.
+
 Supabase is intended for accounts, profiles, entitlements, presets, job metadata, quotas, notifications and aggregate analytics. Row Level Security isolates user records. Admin role checks and privileged actions are enforced server-side.
 
 Resend credentials, Supabase service-role keys, Whop secrets, storage credentials and worker secrets must never be embedded in the iOS app.
