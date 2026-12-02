@@ -54,8 +54,17 @@ actor MediaLibrary {
         do {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
 
+            let sourceAttributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
+            let sourceSize = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
+            guard sourceSize > 0 else {
+                throw MediaLibraryError.emptySource
+            }
+
             let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
-            let safeFilename = sourceFilename.isEmpty ? "Imported Video.mov" : URL(fileURLWithPath: sourceFilename).lastPathComponent
+            let candidateFilename = URL(fileURLWithPath: sourceFilename).lastPathComponent
+            let safeFilename = candidateFilename.isEmpty || candidateFilename == "." || candidateFilename == ".."
+                ? "Imported Video.mov"
+                : candidateFilename
             let destinationURL = uniqueDestination(for: safeFilename, in: rootURL)
             let temporaryURL = rootURL.appendingPathComponent(".vanta-import-\(UUID().uuidString).tmp", isDirectory: false)
             stagingURL = temporaryURL
