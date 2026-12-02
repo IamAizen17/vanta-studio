@@ -148,6 +148,28 @@ create trigger on_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_user();
 
+create or replace function public.handle_user_email_updated()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.email is distinct from old.email then
+    update public.profiles
+    set email = new.email,
+        updated_at = now()
+    where id = new.id;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists on_auth_user_email_updated on auth.users;
+create trigger on_auth_user_email_updated
+after update of email on auth.users
+for each row execute function public.handle_user_email_updated();
+
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -190,7 +212,7 @@ drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile"
 on public.profiles for update to authenticated
 using ((select auth.uid()) = id)
-with check ((select auth.uid()) = id and role = 'user');
+with check ((select auth.uid()) = id);
 
 drop policy if exists "Users read own subscription" on public.subscriptions;
 create policy "Users read own subscription"
