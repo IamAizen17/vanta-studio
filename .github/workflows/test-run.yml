@@ -139,7 +139,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const sql = fs.readFileSync("supabase/migrations/202612030001_initial_schema.sql", "utf8");
-          const delimiters = sql.match(/\\$\\$/g) || [];
+          const delimiters = sql.match(/\$\$/g) || [];
           if (delimiters.length === 0 || delimiters.length % 2 !== 0) {
             throw new Error("Supabase migration has unbalanced dollar-quoted function bodies.");
           }
