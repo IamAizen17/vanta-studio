@@ -1,9 +1,18 @@
 import SwiftUI
 
+private struct RootNavigationDepthKey: PreferenceKey {
+    static let defaultValue = 0
+
+    static func reduce(value: inout Int, nextValue: () -> Int) {
+        value = max(value, nextValue())
+    }
+}
+
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
+    @State private var navigationDepth = 0
 
     var body: some View {
         Group {
@@ -34,8 +43,16 @@ struct RootView: View {
                     NavigationStack {
                         destination(for: selectedTab)
                     }
+                    .onPreferenceChange(RootNavigationDepthKey.self) { depth in
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            navigationDepth = depth
+                        }
+                    }
 
-                    BottomNavigationBar(selection: $selectedTab)
+                    if navigationDepth == 0 {
+                        BottomNavigationBar(selection: $selectedTab)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
                 .background(VANTATheme.background)
             }
@@ -46,6 +63,7 @@ struct RootView: View {
     private func selectTab(_ tab: AppTab) {
         selectedTab = tab
         sidebarSelection = tab
+        navigationDepth = 0
     }
 
     @ViewBuilder
