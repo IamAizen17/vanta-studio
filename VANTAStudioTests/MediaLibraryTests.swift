@@ -71,7 +71,8 @@ final class MediaLibraryTests: XCTestCase {
         }
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
-        XCTAssertTrue(try await library.listImportedMedia().isEmpty)
+        let importedMedia = try await library.listImportedMedia()
+        XCTAssertTrue(importedMedia.isEmpty)
     }
 
     func testDisplayFilenameCannotEscapeLibraryDirectory() async throws {
