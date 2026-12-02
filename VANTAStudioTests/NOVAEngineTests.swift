@@ -25,9 +25,13 @@ final class NOVAEngineTests: XCTestCase {
         }
     }
 
-    func testNOVADoesNotAdvertiseUnsupportedCodecs() {
+    func testNOVADoesNotAdvertiseUnknownCodecTypes() {
         let capabilities = NOVAEncoderInventory.capabilities()
 
-        XCTAssertFalse(capabilities.supportedVideoCodecs.contains(.hevc))
+        XCTAssertTrue(capabilities.supportedVideoCodecs.isSubset(of: Set([.h264, .hevc])))
+        XCTAssertEqual(
+            capabilities.supportedVideoCodecs,
+            capabilities.softwareVideoCodecs.union(capabilities.hardwareVideoCodecs)
+        )
     }
 }
