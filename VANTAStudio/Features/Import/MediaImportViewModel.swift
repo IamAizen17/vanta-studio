@@ -3,6 +3,8 @@ import SwiftUI
 import Combine
 import CoreTransferable
 import PhotosUI
+import Photos
+import UIKit
 
 struct PickedMovie: Transferable {
     let url: URL
@@ -34,18 +36,29 @@ final class MediaImportViewModel: ObservableObject {
     private let library: MediaLibrary
     private var activeImportID: UUID?
     private var importTask: Task<Void, Never>?
+    private var libraryChangeObserver: AnyCancellable?
+    private var appActivationObserver: AnyCancellable?
 
     init(library: MediaLibrary = MediaLibrary()) {
         self.library = library
-        Task {
-            await refresh()
-        }
+        libraryChangeObserver = NotificationCenter.default.publisher(for: .vantaMediaLibraryDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in await self?.refresh() }
+            }
+        appActivationObserver = NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in await self?.refresh() }
+            }
+        Task { await refresh() }
     }
 
     func refresh() async {
-        isLoadingLibrary = true
-        defer { isLoadingLibrary = false }
-
+        let shouldShowInitialLoading = isLoadingLibrary && recentMedia.isEmpty
+        defer {
+            if shouldShowInitialLoading { isLoadingLibrary = false }
+        }
         do {
             recentMedia = try await library.listImportedMedia()
             errorMessage = nil
@@ -136,9 +149,10 @@ final class MediaImportViewModel: ObservableObject {
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
 
+            let originalFilename = Self.originalPhotoFilename(for: item) ?? movie.url.lastPathComponent
             let imported = try await library.importFile(
                 from: movie.url,
-                displayFilename: "Photo Library Video.\(movie.url.pathExtension)",
+                displayFilename: originalFilename,
                 moveSource: true
             )
             insert(imported)
@@ -187,6 +201,15 @@ final class MediaImportViewModel: ObservableObject {
 
     func clearReviewRequest() {
         selectedMediaForReview = nil
+    }
+
+    private static func originalPhotoFilename(for item: PhotosPickerItem) -> String? {
+        guard let identifier = item.itemIdentifier else { return nil }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
+        guard let asset = assets.firstObject else { return nil }
+        return PHAssetResource.assetResources(for: asset)
+            .first(where: { $0.type == .video || $0.type == .fullSizeVideo })?
+            .originalFilename
     }
 
     private func insert(_ media: ImportedMedia) {
