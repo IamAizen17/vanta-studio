@@ -64,7 +64,7 @@ enum EncodingPresetCatalog {
         ),
         EncodingPreset(
             id: "whatsapp-status-full", platform: .whatsapp, title: "Status HD · Full Length",
-            subtitle: "1080p · up to 90 seconds",
+            subtitle: "1080p · up to 89 seconds",
             detail: "VANTA's bitrate-targeted approximation of StatusDrop's single-clip HD mode: 1080p H.264, up to 89 seconds and a 60 MB output ceiling. Requires a reliable connection; WhatsApp may still recompress it.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
@@ -94,7 +94,7 @@ enum EncodingPresetCatalog {
             detail: "MP4 H.264 High with YouTube's published SDR bitrate recommendations for 720p. Preserves the source frame rate and does not upscale.",
             profile: .quality, resolution: .p720,
             standardFrameRateVideoBitrate: 5_000_000, highFrameRateVideoBitrate: 7_500_000,
-            maximumAudioBitrate: 384_000, maximumDuration: nil,
+            maximumAudioBitrate: 384_000, maximumDuration: nil, maximumEstimatedOutputBytes: nil,
             workflowNote: "The source frame rate is preserved. This profile does not perform HDR-to-SDR tone mapping."
         )
     ]
