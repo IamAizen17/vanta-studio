@@ -47,7 +47,7 @@ def validate_pngs() -> None:
         if not path.is_file():
             raise SystemExit(f"Generated asset is missing: {path}")
         data = path.read_bytes()
-        if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or len(data) < 24:
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 24:
             raise SystemExit(f"Generated asset is not a valid PNG: {path}")
         if struct.unpack(">II", data[16:24]) != (1024, 1024):
             raise SystemExit(f"Generated asset must be 1024 x 1024: {path}")
