@@ -15,6 +15,7 @@ struct MediaLibraryView: View {
                     Image(systemName: "film.stack")
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(VANTATheme.textTertiary)
+                        .accessibilityHidden(true)
                     Text("Your library is empty")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(VANTATheme.textPrimary)
@@ -49,11 +50,14 @@ struct MediaLibraryView: View {
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(VANTATheme.textTertiary)
+                                    .accessibilityHidden(true)
                             }
                             .padding(.vertical, 4)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Opens video preview and metadata.")
                         .listRowBackground(VANTATheme.surface)
                     }
                 }
