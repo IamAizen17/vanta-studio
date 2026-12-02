@@ -238,10 +238,10 @@ actor MediaLibrary {
             throw MediaLibraryError.storageUnavailable
         }
 
-        let libraryURL = rootURL.standardizedFileURL
+        let libraryPath = rootURL.standardizedFileURL.path
         let targetURL = media.url.standardizedFileURL
         guard targetURL.isFileURL,
-              targetURL.deletingLastPathComponent() == libraryURL,
+              targetURL.deletingLastPathComponent().path == libraryPath,
               !targetURL.lastPathComponent.hasPrefix(".vanta-import-") else {
             throw MediaLibraryError.invalidLibraryItem
         }

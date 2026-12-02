@@ -207,7 +207,8 @@ final class MediaLibraryTests: XCTestCase {
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: imported.url.path))
-        XCTAssertTrue(try await library.listImportedMedia().isEmpty)
+        let remainingMedia = try await library.listImportedMedia()
+        XCTAssertTrue(remainingMedia.isEmpty)
     }
 
     func testDeleteRejectsFilesOutsideLibrary() async throws {
