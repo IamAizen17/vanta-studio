@@ -573,19 +573,46 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 }
             }
 
-            guard !FileManager.default.fileExists(atPath: request.outputURL.path) else {
-                throw NOVAEngineError.outputAlreadyExists
-            }
-            try FileManager.default.moveItem(at: temporaryOutputURL, to: request.outputURL)
-
             let elapsed = max(Date().timeIntervalSince(startedAt), 0)
-            transition(to: .completed)
-            complete(.success(EncodingOutput(outputURL: request.outputURL, elapsedTime: elapsed)))
+            try commitOutput(elapsedTime: elapsed)
         } catch is CancellationError {
             complete(.failure(CancellationError()))
         } catch {
             fail(error)
         }
+    }
+
+    private func commitOutput(elapsedTime: TimeInterval) throws {
+        lock.lock()
+        guard !terminal, !cancelled else {
+            lock.unlock()
+            throw CancellationError()
+        }
+        guard !FileManager.default.fileExists(atPath: request.outputURL.path) else {
+            lock.unlock()
+            throw NOVAEngineError.outputAlreadyExists
+        }
+
+        do {
+            try FileManager.default.moveItem(at: temporaryOutputURL, to: request.outputURL)
+        } catch {
+            lock.unlock()
+            throw error
+        }
+
+        terminal = true
+        state = .completed
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+
+        onEvent(.stateChanged(.completed))
+        continuation?.resume(
+            returning: EncodingOutput(
+                outputURL: request.outputURL,
+                elapsedTime: elapsedTime
+            )
+        )
     }
 
     private func transition(to next: EncodingJobState) {
