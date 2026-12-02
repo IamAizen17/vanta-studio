@@ -106,10 +106,18 @@ final class NOVACompressionViewModel: ObservableObject {
                     withIntermediateDirectories: true
                 )
 
-                let baseName = media.url.deletingPathExtension().lastPathComponent
-                let output = directory
-                    .appendingPathComponent("\(baseName)-nova-\(jobID.uuidString.prefix(8))")
-                    .appendingPathExtension("mp4")
+                let baseName = URL(fileURLWithPath: media.filename)
+                    .deletingPathExtension()
+                    .lastPathComponent
+                let preferredName = "\(baseName)_vantaoptimized"
+                var output = directory.appendingPathComponent(preferredName).appendingPathExtension("mp4")
+                var suffix = 2
+                while FileManager.default.fileExists(atPath: output.path) {
+                    output = directory
+                        .appendingPathComponent("\(preferredName)_\(suffix)")
+                        .appendingPathExtension("mp4")
+                    suffix += 1
+                }
 
                 let configuration = EncodingConfiguration(
                     container: .mp4,
@@ -411,9 +419,9 @@ struct NOVACompressionView: View {
                         Text(resolution.title).tag(resolution)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .disabled(model.isRunning)
-                Text("Resolution is never increased above the source. The original frame rate is preserved.")
+                Text("Resolution is never increased above the source. The original frame rate is preserved. Higher output sizes require compatible source dimensions and encoder support.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
             }
