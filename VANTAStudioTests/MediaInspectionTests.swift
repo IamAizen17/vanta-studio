@@ -1,0 +1,53 @@
+import XCTest
+@testable import VANTAStudio
+
+final class MediaInspectionTests: XCTestCase {
+    func testDurationFormattingUsesMinutesAndSeconds() {
+        let inspection = makeInspection(duration: 65.9)
+
+        XCTAssertEqual(inspection.formattedDuration, "1:05")
+    }
+
+    func testDurationFormattingIncludesHoursWhenNeeded() {
+        let inspection = makeInspection(duration: 3_661)
+
+        XCTAssertEqual(inspection.formattedDuration, "1:01:01")
+    }
+
+    func testResolutionUsesDisplayDimensions() {
+        let inspection = makeInspection(width: 3_840, height: 2_160)
+
+        XCTAssertEqual(inspection.resolution, "3840 × 2160")
+        XCTAssertEqual(inspection.aspectRatio, 16.0 / 9.0, accuracy: 0.0001)
+    }
+
+    func testMissingFrameRateIsNotPresentedAsZero() {
+        let inspection = makeInspection(frameRate: nil)
+
+        XCTAssertEqual(inspection.formattedFrameRate, "Not reported")
+    }
+
+    func testFrameRateFormatting() {
+        let inspection = makeInspection(frameRate: 29.97)
+
+        XCTAssertEqual(inspection.formattedFrameRate, "29.97 FPS")
+    }
+
+    private func makeInspection(
+        duration: TimeInterval = 0,
+        width: Int = 1_920,
+        height: Int = 1_080,
+        frameRate: Double? = 30
+    ) -> MediaInspection {
+        MediaInspection(
+            duration: duration,
+            width: width,
+            height: height,
+            frameRate: frameRate,
+            videoCodec: "H.264",
+            container: "MPEG-4 movie",
+            audioTracks: [],
+            thumbnailURL: nil
+        )
+    }
+}
