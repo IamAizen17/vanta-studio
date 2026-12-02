@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** Native SwiftUI foundation and local media import  
+**Current phase:** Native SwiftUI foundation and local media workflow  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -72,7 +72,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, display dimensions, nominal FPS, video codec, container and audio tracks; cached thumbnails and a media review screen are implemented. Simulator and physical-device validation remain.
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, transformed display dimensions, nominal FPS, video codec and audio track details; cached thumbnails and a media review screen are implemented. File type is inferred from extension. Simulator and physical-device validation remain.
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
