@@ -68,7 +68,7 @@ struct AboutView: View {
                     AboutPlaceholderView(title: "Licenses", message: "Third-party notices will be listed here when dependencies are selected.")
                 }
                 NavigationLink("Library") {
-                    AboutPlaceholderView(title: "Library", message: "Your imported videos are stored locally in the VANTA application library.")
+                    MediaLibraryView()
                 }
             }
 
