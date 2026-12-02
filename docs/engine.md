@@ -8,6 +8,23 @@ Provide reliable local transcoding, advanced settings constrained by real capabi
 
 ## 2. Intended technology
 
+### 2.1 HandBrake feasibility baseline (2026-12-02)
+
+The current upstream release candidate for investigation is **HandBrake 1.11.2**. The official source archive is `HandBrake-1.11.2-source.tar.bz2`, SHA-256 `12b046350f2422dc28783ff94229aff4ba5fe5e683431e057355d36163b2593a` (verified against the HandBrake project's published checksum list). This is a candidate source pin, not an approved dependency or bundled binary. Resolve and record the signed Git tag commit before any integration build.
+
+Source inspection covered the release's `configure`, `make/configure.py`, `make/include/main.defs`, `make/include/metal.defs`, `libhb/module.defs`, `LICENSE` and `COPYING`:
+
+- The upstream product is officially distributed for Linux, macOS and Windows; no official iOS build target or iOS binary is documented.
+- The make configuration builds `libhb`, but its Darwin path compiles `libhb/platform/macosx` sources and Metal shaders. The inspected Metal compile flags include `-std=macos-metal2.4`. The source does not expose a ready-made iOS target in the inspected build definitions.
+- `libhb/module.defs` declares a substantial dependency surface including FFmpeg, x264, x265, libvpx, SVT-AV1, dav1d, zimg, subtitle/font libraries, DVD/Blu-ray libraries and others. The final build can be reduced through feature selection, but each retained dependency needs an exact version, licence and iOS build audit.
+- The HandBrake `LICENSE` states that a compiled HandBrake build is GPLv2. The Fraunhofer FDK AAC library is explicitly incompatible with GPLv2 and is excluded by default; it must not be enabled in a distributable build.
+
+**Conclusion:** libhb is a plausible source-level candidate, but iOS arm64 compatibility is unproven. A macOS build or simulator compile is not evidence of an iOS device build. The Darwin platform layer, Metal target, POSIX/threading assumptions, dependency set, VideoToolbox integration and iOS sandbox/file access need a minimal arm64 proof of concept. Do not add HandBrake source, binaries or a bridge to the app until the owner approves a GPL-compatible distribution strategy.
+
+Evidence: [HandBrake 1.11.2 release](https://github.com/HandBrake/HandBrake/releases), [official source checksums](https://github.com/HandBrake/HandBrake/wiki/Checksums), [HandBrake licence](https://github.com/HandBrake/HandBrake/blob/1.11.2/LICENSE), [source build definitions](https://github.com/HandBrake/HandBrake/tree/1.11.2/make).
+
+## 2.2 Intended technology
+
 ### HandBrake
 
 HandBrake is the intended transcoding foundation. The candidate is its transcoding library (libhb), not its desktop GUI and not an assumption that the desktop CLI can simply be embedded in iOS.
