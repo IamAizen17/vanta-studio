@@ -123,6 +123,7 @@ Original videos and local exports remain on device for local processing. Cloud r
 
 ```text
 vanta-studio/
+├── AGENTS.md
 ├── .github/workflows/
 │   ├── manual-ipa.yml
 │   └── test-run.yml
@@ -138,6 +139,8 @@ vanta-studio/
 The app, backend, workers, engine build scripts and tests will be added in later tasks. Do not assume these directories already exist.
 
 ## Development workflow
+
+**All human and AI agents must read [AGENTS.md](AGENTS.md) before every task.** It is the mandatory operating contract for investigation, implementation, security, testing, task tracking and handoff.
 
 The long-lived working PR is **test flight**, from `test-flight` into `main`. Keep using it until the owner requests a replacement. Do not merge without explicit approval.
 
