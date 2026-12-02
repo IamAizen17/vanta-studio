@@ -395,12 +395,6 @@ struct NOVACompressionView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let workflowNote = model.selectedPreset.workflowNote {
-                    Text(workflowNote)
-                        .font(.system(size: 10))
-                        .foregroundStyle(VANTATheme.amber)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
     }

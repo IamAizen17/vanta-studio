@@ -101,12 +101,6 @@ struct PresetsView: View {
                             .font(.system(size: 10, weight: .medium, design: .rounded))
                             .foregroundStyle(VANTATheme.textTertiary)
                     }
-                    if let workflowNote = preset.workflowNote {
-                        Text(workflowNote)
-                            .font(.system(size: 11))
-                            .foregroundStyle(VANTATheme.amber)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                     HStack {
                         Text(isSelected ? "Currently applied to NOVA" : "Use this preset")
                             .font(.system(size: 11, weight: .semibold))

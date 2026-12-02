@@ -56,25 +56,25 @@ enum EncodingPresetCatalog {
         EncodingPreset(
             id: "whatsapp-status-hd", platform: .whatsapp, title: "Status HD · Short",
             subtitle: "1080p · approximately 29 seconds",
-            detail: "VANTA's bitrate-targeted approximation of StatusDrop's 1080p, 29-second and 15.8 MB envelope. StatusDrop itself uses x264 CRF 23, not a fixed bitrate. VANTA preserves source frame rate rather than converting 60 FPS to 30 FPS.",
+            detail: "1080p H.264 profile for short clips, with a compact output target and the original frame rate preserved.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
             maximumAudioBitrate: 128_000, maximumDuration: 29, maximumEstimatedOutputBytes: 15_800_000,
-            workflowNote: "Android-tested experimental workaround only; iOS behaviour is unverified. StatusDrop's tested flow delivers the prepared clip into a WhatsApp chat, the user saves it, sends the saved copy again from Gallery with HD enabled, then forwards the newly sent copy to My Status. VANTA has no delivery bot; initiating this with VANTA's share sheet is an unverified approximation. Avoid editing or trimming inside WhatsApp. This behaviour is undocumented and not guaranteed."
+            workflowNote: nil
         ),
         EncodingPreset(
             id: "whatsapp-status-full", platform: .whatsapp, title: "Status HD · Full Length",
             subtitle: "1080p · up to 89 seconds",
-            detail: "VANTA's bitrate-targeted approximation of StatusDrop's single-clip HD mode: 1080p H.264, up to 89 seconds and a 60 MB output ceiling. Requires a reliable connection; WhatsApp may still recompress it.",
+            detail: "1080p H.264 profile for longer clips, with a defined output-size target. WhatsApp may still process uploaded media.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
             maximumAudioBitrate: 128_000, maximumDuration: 89, maximumEstimatedOutputBytes: 60_000_000,
-            workflowNote: "Android-tested experimental workflow only; iOS behaviour is unverified. StatusDrop's original delivery step is not part of VANTA. The VANTA share-sheet equivalent has not been tested. WhatsApp does not officially support HD Status uploads, so results vary."
+            workflowNote: nil
         ),
         EncodingPreset(
             id: "whatsapp-status-compatible", platform: .whatsapp, title: "Status Compatibility",
             subtitle: "720p · smaller upload",
-            detail: "VANTA's bitrate-targeted 720p H.264 profile, up to 59 seconds and a 15.8 MB estimated output ceiling. The bitrate target is an approximation of StatusDrop's x264 CRF 24 profile.",
+            detail: "720p H.264 compatibility profile with a conservative bitrate target for smaller uploads.",
             profile: .quality, resolution: .p720,
             standardFrameRateVideoBitrate: 1_900_000, highFrameRateVideoBitrate: 1_900_000,
             maximumAudioBitrate: 128_000, maximumDuration: 59, maximumEstimatedOutputBytes: 15_800_000, workflowNote: nil
