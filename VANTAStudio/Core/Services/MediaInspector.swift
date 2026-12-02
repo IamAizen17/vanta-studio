@@ -66,9 +66,7 @@ actor MediaInspector {
             for (index, track) in audioTracks.enumerated() {
                 let descriptions = try await track.load(.formatDescriptions)
                 let description = descriptions.first
-                let streamDescription = description.flatMap {
-                    CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee
-                }
+                let streamDescription = description?.audioStreamBasicDescription
 
                 let codec = description.map {
                     Self.codecName(for: CMFormatDescriptionGetMediaSubType($0))
@@ -217,7 +215,7 @@ actor MediaInspector {
         case "apcn": return "Apple ProRes 422"
         case "apch": return "Apple ProRes 422 HQ"
         case "ap4h": return "Apple ProRes 4444"
-        case "mp4a": return "AAC"
+        case "mp4a", "aac", "aac ": return "AAC"
         case "ac-3": return "Dolby Digital"
         case "ec-3": return "Dolby Digital Plus"
         case "lpcm": return "Linear PCM"
