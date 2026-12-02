@@ -23,6 +23,7 @@ struct PickedMovie: Transferable {
 @MainActor
 final class MediaImportViewModel: ObservableObject {
     @Published private(set) var recentMedia: [ImportedMedia] = []
+    @Published private(set) var isLoadingLibrary = true
     @Published private(set) var isImporting = false
     @Published var errorMessage: String?
     @Published private(set) var statusMessage: String?
@@ -37,6 +38,9 @@ final class MediaImportViewModel: ObservableObject {
     }
 
     func refresh() async {
+        isLoadingLibrary = true
+        defer { isLoadingLibrary = false }
+
         do {
             recentMedia = try await library.listImportedMedia()
         } catch {
