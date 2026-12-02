@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var isPhotosPickerPresented = false
     @State private var isFileImporterPresented = false
     @State private var activeSheet: HomeSheet?
+    @State private var isPresetsPresented = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -32,6 +33,9 @@ struct HomeView: View {
         }
         .background(VANTATheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $isPresetsPresented) {
+            PresetsView()
+        }
         .photosPicker(
             isPresented: $isPhotosPickerPresented,
             selection: $selectedPhoto,
@@ -243,6 +247,8 @@ struct HomeView: View {
                             onSelectTab(.aiStudio)
                         } else if tool == .compressor {
                             isPhotosPickerPresented = true
+                        } else if tool == .presets {
+                            isPresetsPresented = true
                         } else {
                             activeSheet = .tool(tool)
                         }
@@ -403,7 +409,7 @@ private enum HomeTool: String, CaseIterable, Identifiable {
         case .advancedEncoder:
             return "Advanced controls will be generated from real encoder capabilities. No unsupported codec or quality options will be exposed."
         case .presets:
-            return "Preset creation and persistence are planned. Presets will only expose settings supported by the active processing engine."
+            return "Choose WhatsApp and YouTube upload profiles or return to Quality First."
         }
     }
 }
