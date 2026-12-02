@@ -46,17 +46,34 @@ jobs:
             echo "Found $file"
           done
 
-      - name: Validate YAML structure
+      - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
         run: |
           set -euo pipefail
           ruby - <<'RUBY'
           require "yaml"
+          require "tempfile"
+
           Dir[".github/workflows/*.yml"].sort.each do |path|
             workflow = YAML.load_file(path)
             abort("Invalid workflow structure: #{path}") unless workflow.is_a?(Hash) && workflow["jobs"].is_a?(Hash) && !workflow["jobs"].empty?
-            puts "Validated #{path}"
+
+            workflow["jobs"].each do |job_name, job|
+              Array(job["steps"]).each_with_index do |step, index|
+                next unless step["shell"] == "bash" && step["run"].is_a?(String)
+
+                Tempfile.create(["vanta-workflow-", ".sh"]) do |script|
+                  script.write(step["run"])
+                  script.flush
+                  unless system("bash", "-n", script.path)
+                    abort("Bash syntax error in #{path}, job #{job_name}, step #{index + 1}")
+                  end
+                end
+              end
+            end
+            puts "Validated YAML and embedded Bash: #{path}"
           end
+
           spec = YAML.load_file("project.yml")
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
