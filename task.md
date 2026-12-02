@@ -73,7 +73,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to the selected media ID; thumbnail rows clear old images before loading and reject cancelled/stale results. Files picker now accepts common movie UTIs and the app registers video document types for iOS document handling. Await CI and physical-device verification. |
+| VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to media ID; stale thumbnails are rejected. Photos, in-app Files picker and external Files Open In events route through the shared import model. External URLs are restricted to supported local video types and copied through security-scoped coordinated 1 MiB streaming with cancellation, staging cleanup and source preservation. Await CI and physical-device verification. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -125,6 +125,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — Files app external video opening
+
+- Added a supported-video URL validator for local file URLs and the video extensions declared by the app. Non-file URLs and unsupported document types are rejected before import.
+- Moved the Home import view model's ownership to the app shell and inject it into Home, so external open events and in-app pickers use the same import state and library refresh path.
+- Added root-level `.onOpenURL` handling. Opening a supported video in VANTA selects Home and passes the security-scoped URL to the existing media-library actor.
+- The external-open path reuses the existing NSFileCoordinator read, 1 MiB streaming copy, capacity preflight, progress, cancellation, staging cleanup and byte-count verification. It copies into VANTA storage and does not move or modify the Files source.
+- Added the MPEG document UTI declaration and unit coverage for supported extensions, non-video files and remote URLs.
+- Verification is pending: this environment has not run XcodeGen, iOS simulator XCTest or a physical-device Files provider flow. A previous baseline marker commit returned no GitHub Actions run or artifact. This commit is marked for a fresh unsigned IPA archive and the Test Run workflow; inspect actual run results before claiming success.
+- HandBrake remains unlinked and unbundled. Continue with dependency/build feasibility and licensing gates only after the Files integration passes CI and the current IPA artifact is verified.
+
 
 ### 2026-12-02 — Real-device UI bug fixes and device diagnostics
 
