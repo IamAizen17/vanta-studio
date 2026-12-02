@@ -124,6 +124,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — Explicit generated Info.plist correction
+
+- Inspected the successful IPA's actual `Payload/VANTAStudio.app/Info.plist`, not just the XcodeGen source. The `INFOPLIST_KEY_UILaunchScreen_Generation` build-setting approach emitted a nested `UILaunchScreen` dictionary instead of the intended top-level launch-screen dictionary. Device-specific orientation arrays were present.
+- Replaced the build-setting workaround with XcodeGen's explicit `info.path` and `info.properties` configuration at `build/VANTAStudio-Info.plist`. The app target now disables automatic Info.plist generation while the unit-test target retains its generated plist. The explicit plist declares a top-level `UILaunchScreen: {}`, iPhone portrait/landscape orientations and all four iPad orientations.
+- Extended Test Run's repository validation to assert the generated plist path, launch-screen dictionary, orientation arrays and target generation mode.
+- The previous Release IPA archive passed and its warnings about missing launch-screen configuration/orientations disappeared, but the plist inspection found the nested dictionary. The explicit Info.plist correction is therefore a separate required fix, not yet verified.
+- Next: run the current marker commit through both workflows; inspect the resulting IPA Info.plist and ensure the simulator tests still pass.
+ 
 ### 2026-12-02 — First real public iOS build
 
 - Public marked-push Actions execution started both workflows on commit `1ff793282194abf97b494f53c6d3048e1d4aac99`. Repository/workflow validation passed; XcodeGen generation and scheme discovery passed. The first Release archive exposed a compile error: `PhotosPickerItem` was unresolved in `MediaImportViewModel.swift`, which also caused a cascading `HomeView` binding error.
