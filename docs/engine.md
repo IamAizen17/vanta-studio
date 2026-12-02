@@ -10,7 +10,7 @@ Provide reliable local transcoding, advanced settings constrained by real capabi
 
 ### 2.1 HandBrake feasibility baseline (2026-12-02)
 
-The current upstream stable release selected for investigation is **HandBrake 1.11.2**. The official source archive is `HandBrake-1.11.2-source.tar.bz2`, SHA-256 `12b046350f2422dc28783ff94229aff4ba5fe5e683431e057355d36163b2593a` (verified against the HandBrake project's published checksum list). This is a candidate source pin, not an approved dependency or bundled binary. Resolve and record the signed Git tag commit before any integration build.
+The current upstream stable release selected for investigation is **HandBrake 1.11.2**. The official source archive is `HandBrake-1.11.2-source.tar.bz2`, SHA-256 `12b046350f2422dc28783ff94229aff4ba5fe5e683431e057355d36163b2593a` (verified against the HandBrake project's published checksum list). The signed release tag resolves to commit `9eb6c936803e8b071035b1a77662cb0db58441ea` (verified signature). This is a candidate source pin, not an approved dependency or bundled binary.
 
 Source inspection covered the release's `configure`, `make/configure.py`, `make/include/main.defs`, `make/include/metal.defs`, `libhb/module.defs`, `LICENSE` and `COPYING`:
 
