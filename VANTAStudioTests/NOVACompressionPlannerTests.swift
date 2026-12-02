@@ -59,7 +59,7 @@ final class NOVACompressionPlannerTests: XCTestCase {
     }
 
     private func makePlan(
-        profile: NOVACompressionProfile,
+        profile: NOVACompressionProfile = .quality,
         audioTrackCount: Int = 1
     ) -> NOVACompressionPlan? {
         NOVACompressionPlanner.makePlan(
