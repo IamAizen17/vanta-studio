@@ -29,9 +29,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 |---|---|---|---|
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
-| FND-003 | Manual IPA builder | In Progress | Manual dispatch accepts optional project/scheme and Release/Debug inputs; marked pushes on main/test-flight generate, validate and upload an unsigned IPA with metadata/checksum. Real Actions archive run still required. |
+| FND-003 | Manual IPA builder | Done | A marked push on test-flight generated and uploaded a verified unsigned IPA artifact. Manual dispatch is configured but its Run button remains unavailable until the workflow exists on the default branch. |
 | FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, repository/credential checks, YAML plus embedded Bash validation, XcodeGen generation, shared-scheme validation and simulator XCTest; verify with a real workflow run. |
-| FND-005 | Validate CI YAML and scripts | In Progress | Workflows now self-validate embedded Bash and retain Xcode/test/archive logs. Latest Actions execution is still unverified; do not mark Done until both simulator and IPA runs succeed. |
+| FND-005 | Validate CI YAML and scripts | In Progress | Public Actions run passed workflow YAML, embedded Bash, project structure and credential checks. The latest launch/orientation build-setting guard still needs its next CI run. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
@@ -124,6 +124,16 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — First real public iOS build
+
+- Public marked-push Actions execution started both workflows on commit `1ff793282194abf97b494f53c6d3048e1d4aac99`. Repository/workflow validation passed; XcodeGen generation and scheme discovery passed. The first Release archive exposed a compile error: `PhotosPickerItem` was unresolved in `MediaImportViewModel.swift`, which also caused a cascading `HomeView` binding error.
+- Added an explicit `SwiftUI` import to `MediaImportViewModel.swift`. The next marked push triggered Test Run #140 and Build iOS IPA #14.
+- Build iOS IPA #14 completed successfully on macOS 15 / Xcode 16.4: XcodeGen generation, shared-scheme validation, generic iOS Release archive, app bundle/executable validation, IPA ZIP integrity verification and artifact uploads all passed. Artifact contains `VANTA-STUDIO-unsigned.ipa` and build metadata; SHA-256: `980878f335670a4ab181d9b79a9af273288280e26773c69168a9b524f49858c2`. Artifact is unsigned and not TestFlight-ready.
+- Archive warnings revealed that the universal app had no generated launch-screen Info.plist entry and did not declare all interface orientations. Updated `project.yml` with launch-screen generation and device-specific iPhone/iPad orientation settings using documented Xcode Info.plist build settings. Extended CI's project-spec validation to require these settings. The follow-up archive/test run is pending.
+- Test Run #140 repository/workflow validation passed, including YAML, embedded Bash, project target/scheme and credential-pattern checks. Simulator XCTest was still in progress when this log was written; no test pass is claimed.
+- Files changed in this slice: `MediaImportViewModel.swift`, `project.yml`, `.github/workflows/test-run.yml`, `docs/bugs-and-limitations.md`, `task.md`.
+- Next: wait for the fresh CI run to verify the launch/orientation settings, resolve any XCTest or compile failures, then test the IPA on iPhone and iPad. Compression remains blocked on HandBrake feasibility and licensing approval.
+ 
 ### 2026-12-02 — Public repository CI and IPA workflow hardening
 
 - Confirmed GitHub repository visibility is `public`; default branch remains `main`.
