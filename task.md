@@ -384,3 +384,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Files changed: `VANTAStudio/Core/Engine/NOVAEngine.swift`, `VANTAStudioTests/NOVAEngineTests.swift`, and this task log.
 - Verification: repository read-back only. No xcodebuild, XcodeGen, XCTest, simulator, physical-device encode or benchmark was run for this change.
 - Next: obtain a fresh macOS Test Run on this exact branch head, fix compiler/test failures, then run H.264/AAC fixtures on the owner's iPhone. In parallel, owner creates the separate ANVIL engine repository.
+
+
+### 2026-12-02 — NOVA pipeline hardening
+
+- Enforced NOVA's advertised one-job concurrency limit at actor level, including the asynchronous preparation window. Added cancellation tracking while preparing and kept security-scoped input/output access alive until the operation exits.
+- Added a finalization critical section so cancellation cannot race the atomic move from the verified temporary MP4 to the requested destination. Failure/cancellation now emits the matching terminal job-state event.
+- Added explicit even-dimension validation and derived AAC sample-rate/channel settings from the source audio format.
+- No Apple SDK build or runtime test was available. These changes remain unverified until the macOS workflow and physical-device tests run.
