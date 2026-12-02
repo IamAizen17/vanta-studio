@@ -392,3 +392,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a finalization critical section so cancellation cannot race the atomic move from the verified temporary MP4 to the requested destination. Failure/cancellation now emits the matching terminal job-state event.
 - Added explicit even-dimension validation and derived AAC sample-rate/channel settings from the source audio format.
 - No Apple SDK build or runtime test was available. These changes remain unverified until the macOS workflow and physical-device tests run.
+
+
+### 2026-12-02 — Shared contract concurrency annotation
+
+- Marked `EncodingValidationIssue` as `Sendable` because NOVA returns typed validation failures across the actor boundary. This keeps the error payload concurrency-safe under Swift concurrency checking.
+- Verification remains pending an iOS SDK build; no compiler result is available from this environment.
