@@ -42,7 +42,7 @@ struct MediaInspection: Equatable, Sendable {
     }
 
     var formattedDuration: String {
-        guard duration.isFinite, duration >= 0 else { return "Unknown" }
+        guard duration.isFinite, duration >= 0, duration < Double(Int.max) else { return "Unknown" }
 
         let totalSeconds = Int(duration.rounded(.down))
         let hours = totalSeconds / 3_600
