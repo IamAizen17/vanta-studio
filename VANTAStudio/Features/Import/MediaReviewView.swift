@@ -75,7 +75,9 @@ struct MediaReviewView: View {
                     } else if model.isLoading {
                         VANTACard {
                             HStack(spacing: 12) {
-                                ProgressView().tint(VANTATheme.cyan)
+                                ProgressView()
+                                    .tint(VANTATheme.cyan)
+                                    .accessibilityLabel("Loading video metadata")
                                 Text("Reading video metadata…")
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(VANTATheme.textSecondary)
@@ -150,6 +152,7 @@ struct MediaReviewView: View {
                 if model.isLoading {
                     ProgressView()
                         .tint(.white)
+                        .accessibilityLabel("Loading video preview")
                         .padding(14)
                         .background(.black.opacity(0.55), in: Circle())
                 }
@@ -199,5 +202,6 @@ struct MediaReviewView: View {
                 .textSelection(.enabled)
         }
         .padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
     }
 }
