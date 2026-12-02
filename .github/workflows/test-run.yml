@@ -78,16 +78,20 @@ jobs:
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
-          settings = spec.dig("targets", "VANTAStudio", "settings", "base") || {}
-          required_settings = %w[
-            INFOPLIST_KEY_UILaunchScreen_Generation
-            INFOPLIST_KEY_UISupportedInterfaceOrientations
-            INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone
-            INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad
-          ]
-          missing_settings = required_settings.reject { |key| settings.key?(key) }
-          abort("Missing required Info.plist build settings: #{missing_settings.join(', ')}") unless missing_settings.empty?
-          puts "Validated project.yml and launch/orientation settings"
+          app_target = spec.dig("targets", "VANTAStudio") || {}
+          info = app_target["info"] || {}
+          properties = info["properties"] || {}
+          abort("Missing generated app Info.plist path") unless info["path"] == "build/VANTAStudio-Info.plist"
+          abort("Missing launch-screen dictionary") unless properties["UILaunchScreen"].is_a?(Hash)
+          orientations = properties["UISupportedInterfaceOrientations"] || []
+          iphone = properties["UISupportedInterfaceOrientations~iphone"] || []
+          ipad = properties["UISupportedInterfaceOrientations~ipad"] || []
+          abort("Missing iPhone portrait/landscape support") unless (orientations + iphone).include?("UIInterfaceOrientationPortrait") && iphone.include?("UIInterfaceOrientationLandscapeLeft") && iphone.include?("UIInterfaceOrientationLandscapeRight")
+          required_ipad = %w[UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight]
+          abort("Missing iPad interface orientations") unless required_ipad.all? { |orientation| ipad.include?(orientation) }
+          app_settings = app_target.dig("settings", "base") || {}
+          abort("Generated Info.plist must disable automatic plist generation") unless app_settings["GENERATE_INFOPLIST_FILE"] == "NO"
+          puts "Validated project.yml and explicit launch/orientation Info.plist properties"
           RUBY
 
       - name: Check for accidental credential patterns
