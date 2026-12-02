@@ -51,6 +51,8 @@ def validate_pngs() -> None:
             raise SystemExit(f"Generated asset is not a valid PNG: {path}")
         if struct.unpack(">II", data[16:24]) != (1024, 1024):
             raise SystemExit(f"Generated asset must be 1024 x 1024: {path}")
+        if data[25] != 2:
+            raise SystemExit(f"Generated app icon must be RGB without an alpha channel: {path}")
         images.append(data)
     if images[0] != images[1]:
         raise SystemExit("App icon and in-app brand mark must use identical artwork.")
