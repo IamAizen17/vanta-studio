@@ -126,6 +126,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+
+### 2026-12-02 — Verification matrix update
+
+- Updated the limitations register to distinguish the previous 21-test CI revision from the current source, which contains two additional external-file URL tests.
+- The latest branch head is marked for a new unsigned IPA archive. GitHub Actions has not yet returned a run or artifact for the previous marker attempts; no build/test success is claimed.
+
 ### 2026-12-02 — HandBrake iOS source/API feasibility review
 
 - Confirmed the upstream HandBrake VideoToolbox documentation describes its hardware encoder support for Macs. Apple's VideoToolbox framework exposes VTCompressionSession to iOS, but the existing HandBrake VideoToolbox implementation is under the macOS platform layer. iOS hardware encoding therefore requires a dedicated iOS backend/port; enabling the Mac backend is not a valid approach.
