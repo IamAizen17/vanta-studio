@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const {
   readBearerToken,
   verifySupabaseAccessToken
-} = require("../api/_lib/supabase-auth");
+} = require("../lib/supabase-auth");
 
 test("reads a well-formed bearer token", () => {
   assert.equal(
