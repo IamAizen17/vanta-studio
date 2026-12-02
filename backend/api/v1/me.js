@@ -1,10 +1,10 @@
 "use strict";
 
-const { requireMethod, sendJson } = require("../_lib/http");
+const { requireMethod, sendJson } = require("../../lib/http");
 const {
   readBearerToken,
   verifySupabaseAccessToken
-} = require("../_lib/supabase-auth");
+} = require("../../lib/supabase-auth");
 
 module.exports = async function me(request, response) {
   if (!requireMethod(request, response, "GET")) {
