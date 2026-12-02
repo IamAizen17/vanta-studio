@@ -65,12 +65,6 @@ enum NOVAEncoderInventory {
     static func capabilities() -> EngineCapabilities {
         var encoderList: CFArray?
         let status = VTCopyVideoEncoderList(nil, &encoderList)
-        defer {
-            if let encoderList {
-                CFRelease(encoderList)
-            }
-        }
-
         var hardwareCodecs = Set<EngineVideoCodec>()
         var softwareCodecs = Set<EngineVideoCodec>()
 
@@ -274,7 +268,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         self.temporaryOutputURL = temporaryOutputURL
         self.sourceDuration = sourceDuration
         self.startedAt = Date()
-        self.onEvent = { event in onEvent(event) }
+        self.onEvent = onEvent
     }
 
     static func prepare(
@@ -297,10 +291,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
             throw NOVAEngineError.unsupportedVideoConfiguration
         }
 
-        let preferredTransform = try await videoTrack.load(.preferredTransform) = try await videoTrack.load(
-            .naturalSize,
-            .preferredTransform
-        )
+        let preferredTransform = try await videoTrack.load(.preferredTransform)
 
         if let requestedRate = request.configuration.outputFrameRate {
             let sourceRate = sourceInspection.frameRate ?? 0
