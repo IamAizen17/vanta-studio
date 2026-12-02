@@ -361,3 +361,21 @@ Settings includes Storage Management and Report a Bug. Bug reports are assembled
 Device Information maps known iPhone and iPad hardware identifiers to marketing names. Unknown identifiers remain visible and are not guessed. Installed RAM is distinct from the current process memory budget. The "Available to VANTA" value uses Apple's `os_proc_available_memory()` API and is advisory, not a system-wide free-RAM measurement.
 
 The Compressor quick tool is enabled because NOVA is connected. AI Studio, independent Advanced Encoder controls, and Presets remain unavailable until their implementation and engine capabilities exist. NOVA currently exposes only H.264/MP4, optional AAC, automatic encoder selection, source frame-rate preservation, and the implemented quality/resolution profiles.
+
+## 6.16 Platform encoding presets
+
+The Home > Quick Tools > Presets entry opens the built-in profile library. Profiles are grouped by General, WhatsApp and YouTube; selecting one persists the default used by the NOVA compressor. The compressor also exposes a local preset menu so the active profile can be changed without leaving the media workflow.
+
+WhatsApp profiles:
+- Status HD · Short: 1080p H.264, approximately 4 Mbps video, AAC up to 128 kbps, source duration limited to 29 seconds. VANTA does not split long videos; longer sources must use another profile or be trimmed first.
+- Status HD · Full Length: 1080p H.264 at approximately 4 Mbps, up to 90 seconds. A 90-second output can approach 45–48 MB.
+- Status Compatibility: 720p H.264 at approximately 3 Mbps, up to 90 seconds.
+- The StatusDrop-inspired chat resend workflow is advisory and experimental. WhatsApp does not document it and does not support HD media for Status. Never describe these presets as disabling WhatsApp compression.
+
+YouTube profiles:
+- 1080p SDR: H.264 High, CABAC, frame reordering, 2-second keyframe interval, 8 Mbps for standard frame rates and 12 Mbps above 30 FPS.
+- 720p SDR: 5 Mbps for standard frame rates and 7.5 Mbps above 30 FPS.
+- Source frame rate is preserved. Audio is capped at the platform profile's recommended ceiling without upsampling lower-bitrate source audio.
+- AVAssetWriter is asked to optimize MP4 for network use. The current adapter does not expose every YouTube bitstream requirement (including explicit B-frame count, closed-GOP control, no-edit-list control or HDR tone mapping); profiles are upload-oriented, not a formal conformance guarantee.
+
+The preset is applied through NOVA's existing bitrate planner and AVAssetWriter configuration. A preset's duration limit is validated before the encode action is enabled. Custom user-authored preset persistence/import/export remains a separate task.
