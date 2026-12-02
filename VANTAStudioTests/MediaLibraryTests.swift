@@ -147,13 +147,13 @@ final class MediaLibraryTests: XCTestCase {
         let library = MediaLibrary(rootURL: libraryRoot)
         let imported = try await library.importFile(
             from: stagedURL,
-            displayFilename: "Photo Library Video.mov",
+            displayFilename: "IMG_1042.MOV",
             moveSource: true
         )
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: stagedURL.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: imported.url.path))
-        XCTAssertEqual(imported.filename, "Photo Library Video.mov")
+        XCTAssertEqual(imported.filename, "IMG_1042.MOV")
     }
 
     func testCancelledCopyPreservesSourceAndRemovesPartialImport() async throws {
