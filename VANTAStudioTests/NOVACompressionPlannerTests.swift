@@ -125,6 +125,7 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertEqual(plan?.dimensions, VideoDimensions(width: 1_920, height: 1_080))
         XCTAssertEqual(plan?.videoBitrate, 4_000_000)
         XCTAssertEqual(plan?.audioBitrate, 128_000)
+        XCTAssertLessThanOrEqual(plan?.estimatedOutputBytes ?? Int64.max, preset.maximumEstimatedOutputBytes ?? 0)
     }
 
     func testYouTubePresetUsesHighFrameRateBitrateRecommendation() {
@@ -149,7 +150,9 @@ final class NOVACompressionPlannerTests: XCTestCase {
 
     func testPlatformPresetDurationLimitsAreExplicit() {
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-hd").maximumDuration, 29)
-        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-full").maximumDuration, 90)
+        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-full").maximumDuration, 89)
+        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-compatible").maximumDuration, 59)
+        XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-hd").maximumEstimatedOutputBytes, 15_800_000)
         XCTAssertNil(EncodingPresetCatalog.preset(for: "youtube-1080-sdr").maximumDuration)
     }
 }
