@@ -327,6 +327,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         let writer: AVAssetWriter
         do {
             writer = try AVAssetWriter(outputURL: temporaryURL, fileType: .mp4)
+            writer.shouldOptimizeForNetworkUse = true
         } catch {
             throw NOVAEngineError.writerCreationFailed
         }
@@ -351,6 +352,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
 
         let compressionProperties: [String: Any] = [
             AVVideoAverageBitRateKey: request.configuration.averageVideoBitrate,
+            AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             AVVideoAllowFrameReorderingKey: true,
             AVVideoMaxKeyFrameIntervalDurationKey: 2,
             AVVideoH264EntropyModeKey: AVVideoH264EntropyModeCABAC
