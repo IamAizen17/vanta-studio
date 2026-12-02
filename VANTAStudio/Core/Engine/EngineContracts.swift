@@ -60,8 +60,9 @@ struct EngineCapabilities: Equatable, Sendable {
     let engineVersion: String
     let supportedContainers: Set<OutputContainer>
     let supportedVideoCodecs: Set<EngineVideoCodec>
-    let supportedAudioModes: Set<AudioEncodingMode>
+    let softwareVideoCodecs: Set<EngineVideoCodec>
     let hardwareVideoCodecs: Set<EngineVideoCodec>
+    let supportedAudioModes: Set<AudioEncodingMode>
     let maximumWidth: Int?
     let maximumHeight: Int?
     let maximumVideoBitrate: Int?
@@ -81,6 +82,7 @@ struct EngineCapabilities: Equatable, Sendable {
         (maximumVideoBitrate.map { $0 > 0 } ?? true) &&
         (maximumAudioBitrate.map { $0 > 0 } ?? true) &&
         (maximumFrameRate.map { $0.isValid } ?? true) &&
+        softwareVideoCodecs.isSubset(of: supportedVideoCodecs) &&
         hardwareVideoCodecs.isSubset(of: supportedVideoCodecs)
     }
 }
@@ -92,8 +94,12 @@ enum EncodingValidationIssue: Equatable {
     case unsupportedAudioMode
     case invalidVideoBitrate
     case missingAudioBitrate
+    case invalidAudioBitrate
+    case audioBitrateExceedsCapabilities
     case unexpectedAudioBitrate
     case hardwareEncoderUnavailable
+    case softwareEncoderUnavailable
+    case aacRequiresAudio
     case invalidOutputDimensions
     case outputDimensionsExceedCapabilities
     case invalidFrameRate
@@ -135,6 +141,11 @@ enum EncodingConfigurationValidator {
             issues.append(.hardwareEncoderUnavailable)
         }
 
+        if configuration.encoderMode == .software &&
+            !capabilities.softwareVideoCodecs.contains(configuration.videoCodec) {
+            issues.append(.softwareEncoderUnavailable)
+        }
+
         let effectiveDimensions = configuration.outputDimensions ??
             VideoDimensions(width: source.width, height: source.height)
         if let dimensions = configuration.outputDimensions, !dimensions.isValidForYUV420 {
@@ -165,10 +176,17 @@ enum EncodingConfigurationValidator {
                 issues.append(.unexpectedAudioBitrate)
             }
         case .aac:
-            guard let bitrate = configuration.averageAudioBitrate, bitrate > 0,
-                  capabilities.maximumAudioBitrate.map({ bitrate <= $0 }) ?? true else {
+            guard let bitrate = configuration.averageAudioBitrate else {
                 issues.append(.missingAudioBitrate)
                 break
+            }
+            if bitrate <= 0 {
+                issues.append(.invalidAudioBitrate)
+            } else if capabilities.maximumAudioBitrate.map({ bitrate > $0 }) ?? false {
+                issues.append(.audioBitrateExceedsCapabilities)
+            }
+            if source.audioTracks.isEmpty {
+                issues.append(.aacRequiresAudio)
             }
         }
 
