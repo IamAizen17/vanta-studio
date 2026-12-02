@@ -494,3 +494,16 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Explicitly documented that VANTA does not use x264 CRF, does not automatically split, and does not hard-enforce actual output size. The StatusDrop delivery workaround remains Android-tested only; iOS and VANTA's share-sheet approximation are unverified.
 - Added planner assertions for the WhatsApp 1080p size estimate and exact duration limits.
 - Verification remains pending on the final commit's GitHub Actions simulator build and XCTest run.
+
+### 2026-12-02 — Beta 0.1.2 build 3 requested updates
+
+- Added YouTube 1440p SDR (16/24 Mbps) and 4K SDR (40/60 Mbps) presets using Google's published upload ranges.
+- Restored the previous resolution-aware pixel-rate bitrate ceiling for Standard compression. Explicit YouTube targets bypass the generic ceiling; the source bitrate is never increased.
+- Added regression tests for 720p versus 1080p bitrate planning and YouTube 1440p/4K target selection.
+- Added a swipe-left delete footnote in Library.
+- Reworked patch notes into version/build-specific release tabs, preserving the previous 0.1.2 build 2 and initial 0.1.0 notes.
+- Removed available app memory and model identifier references from Device Information. The resolved model name and installed RAM remain visible.
+- Added library mutation notifications and foreground refresh so Recent Media updates without restarting the app.
+- Photos imports now retain the original asset filename through staging. NOVA exports use [original file name]_vantaoptimized.mp4 and collision-safe suffixes.
+- Incremented CURRENT_PROJECT_VERSION from 2 to 3 for this implementation/test milestone.
+- Verification pending current-head XcodeGen, simulator build and XCTest. Physical-device encode, Photos import naming and live library behaviour checks remain required.
