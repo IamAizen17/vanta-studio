@@ -86,7 +86,7 @@ struct EngineCapabilities: Equatable, Sendable {
     }
 }
 
-enum EncodingValidationIssue: Equatable {
+enum EncodingValidationIssue: Equatable, Sendable {
     case invalidEngineCapabilities
     case unsupportedContainer
     case unsupportedVideoCodec
