@@ -80,8 +80,10 @@ jobs:
 
           PROJECT_PATH="$INPUT_PROJECT_PATH"
           if [[ -z "$PROJECT_PATH" ]]; then
-            mapfile -t WORKSPACES < <(find . -maxdepth 6 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -print | sort)
-            mapfile -t PROJECTS < <(find . -maxdepth 5 -type d -name '*.xcodeproj' -print | sort)
+            WORKSPACES=()
+            PROJECTS=()
+            while IFS= read -r path; do [[ -n "$path" ]] && WORKSPACES+=("$path"); done < <(find . -maxdepth 6 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -print | sort)
+            while IFS= read -r path; do [[ -n "$path" ]] && PROJECTS+=("$path"); done < <(find . -maxdepth 5 -type d -name '*.xcodeproj' -print | sort)
             if (( ${#WORKSPACES[@]} == 1 )); then
               PROJECT_PATH="${WORKSPACES[0]}"
             elif (( ${#WORKSPACES[@]} > 1 )); then
@@ -180,7 +182,8 @@ jobs:
         run: |
           set -euo pipefail
           APP_ROOT="$ARCHIVE_PATH/Products/Applications"
-          mapfile -t APPS < <(find "$APP_ROOT" -maxdepth 1 -type d -name '*.app' -print)
+          APPS=()
+          while IFS= read -r path; do [[ -n "$path" ]] && APPS+=("$path"); done < <(find "$APP_ROOT" -maxdepth 1 -type d -name '*.app' -print)
           (( ${#APPS[@]} == 1 )) || {
             echo "::error::Expected exactly one app bundle, found ${#APPS[@]}."
             exit 1
@@ -232,7 +235,7 @@ jobs:
           retention-days: 14
 
       - name: Upload archive log
-        if: always() && hashFiles('${{ runner.temp }}/archive.log') != ''
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vanta-studio-xcode-archive-log-${{ github.run_number }}
