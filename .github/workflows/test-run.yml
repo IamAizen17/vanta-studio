@@ -104,11 +104,6 @@ jobs:
           required_video_types = %w[public.movie public.video public.mpeg-4 com.apple.quicktime-movie public.avi org.matroska.mkv]
           abort("Missing video document type declarations") unless required_video_types.all? { |identifier| video_types.include?(identifier) }
           abort("Files document importing must be enabled") unless properties["LSSupportsOpeningDocumentsInPlace"] == true
-          document_types = properties["CFBundleDocumentTypes"] || []
-          video_types = document_types.flat_map { |document| document["LSItemContentTypes"] || [] }
-          required_video_types = %w[public.movie public.video public.mpeg-4 com.apple.quicktime-movie public.avi org.matroska.mkv]
-          abort("Missing video document type declarations") unless required_video_types.all? { |identifier| video_types.include?(identifier) }
-          abort("Files document importing must be enabled") unless properties["LSSupportsOpeningDocumentsInPlace"] == true
           puts "Validated project.yml, app icon selection and explicit launch/orientation Info.plist properties"
           RUBY
 
