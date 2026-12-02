@@ -132,14 +132,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 - Queried the repository Actions run collection for branch `test-flight`. The newest returned Test Run is #236 on an earlier commit and is cancelled; the latest returned IPA workflow is #88 on an earlier non-marker commit and is skipped.
 - No workflow run is associated with the current Files/HandBrake source revision. The GitHub contents-API commits are visible on the branch, but no corresponding push workflow was created for them.
-- The latest task-ledger commit remains marked `[build-ipa]` for an unsigned archive request. A user-authenticated push to `test-flight` is required to create a fresh Actions event; do not treat the older runs as validation of this source revision.
+- A marker commit was created through the GitHub contents integration, but it did not produce an Actions event. The current task-ledger update restores `[build-ipa]` on the branch head; a user-authenticated push is still required to create a fresh Actions event. Do not treat the older runs as validation of this source revision.
 
 
 
 ### 2026-12-02 — Verification matrix update
 
 - Updated the limitations register to distinguish the previous 21-test CI revision from the current source, which contains two additional external-file URL tests.
-- The latest branch head is marked for a new unsigned IPA archive. GitHub Actions has not yet returned a run or artifact for the previous marker attempts; no build/test success is claimed.
+- The latest branch-head commit is marked `[build-ipa]` for a new unsigned archive. GitHub Actions has not returned a run or artifact for commits created through this integration; no build/test success is claimed.
 
 ### 2026-12-02 — HandBrake iOS source/API feasibility review
 
@@ -333,5 +333,5 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - The initial marked commit `9f05c405295960c56a9db77c5412cf94cadadc1d` returned no push or pull-request workflow runs and no artifact. The owner then explicitly asked to continue work on the issues.
 - Implemented the Files external-open path and added regression tests. A subsequent marker commit `661d5bfd6a36253d15e313147e74fb7c08dcd111` also returned no workflow runs or artifact when checked.
 - HandBrake research and documentation proceeded without adding or linking engine code. The Files change and current engine feasibility plan remain unverified by Xcode/macOS CI.
-- A fresh `[build-ipa]` marker is being placed on the current branch head after the latest documentation updates. Inspect the actual Actions run and artifact; do not claim a build unless both are returned and verified.
+- The current task-ledger revision carries the `[build-ipa]` marker. The integration-created commit has not started a workflow; a user-authenticated push is required before the IPA can be built. Inspect the actual Actions run and artifact; do not claim a build unless both are returned and verified.
 - The IPA workflow produces an unsigned device IPA, not a TestFlight-signed package.
