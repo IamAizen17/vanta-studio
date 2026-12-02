@@ -119,7 +119,7 @@ struct NOVAExportView: View {
                         .foregroundStyle(VANTATheme.textTertiary)
                     }
                 }
-                Text(previewSelection == .original ? "Original source preview" : "Compressed H.264 output preview")
+                Text(previewSelection == .original ? "Original source preview" : "Compressed \(model.videoCodec.displayName) output preview")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
@@ -170,7 +170,7 @@ struct NOVAExportView: View {
             VStack(alignment: .leading, spacing: 0) {
                 sectionTitle("EXPORT METADATA").padding(.bottom, 8)
                 metadataRow("Container", value: "MP4")
-                metadataRow("Video codec", value: "H.264")
+                metadataRow("Video codec", value: model.videoCodec.displayName)
                 metadataRow("Audio", value: model.plan?.audioBitrate == nil ? "None" : "AAC")
                 metadataRow("Profile", value: model.profile.title)
                 metadataRow("Output resolution", value: "\(model.plan?.dimensions.width ?? model.inspection.width) × \(model.plan?.dimensions.height ?? model.inspection.height)")
