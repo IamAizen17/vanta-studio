@@ -44,10 +44,10 @@ The owner has confirmed a real-device installation and app-launch smoke test and
 | RISK-014 | AVFoundation metadata inspection and ImageIO thumbnail generation compile in the simulator target; model formatting tests pass. | Physical-device validation open | Test rotated, variable-frame-rate, audio-less and multi-audio sample videos on device. |
 | RISK-015 | The first archive exposed missing launch-screen and orientation metadata. | Resolved in IPA #26 | Inspected the packaged Info.plist and confirmed a top-level UILaunchScreen dictionary plus iPhone/iPad orientation arrays. Device layout checks remain under UI-002. |
 | RISK-016 | XcodeGen initially emitted a default bundle version of 1.0 instead of project version 0.1.0. | Resolved in IPA #26 | Inspected the packaged Info.plist and verified version 0.1.0 and build 1. |
+| RISK-017 | The initial IPA did not include a branded app icon. | Fix implemented; archive verification pending | AppIcon asset catalog and app target setting now exist; Test Run must compile the asset catalog. Do not create an IPA solely for this check. |
 | RISK-018 | Owner reported stale thumbnail/metadata when opening a different video after dismissing a previous review. | Fix implemented; CI/device verification pending | Review sheets now use media-ID identity, the player is released on dismissal, and thumbnail state is cleared and cancellation-checked before publishing. |
 | RISK-019 | Owner reported the iPhone custom dock remained visible and interactive while About was pushed. | Fix implemented; CI/device verification pending | About publishes navigation depth to the phone root shell, which hides the dock while detail navigation is active. |
 | RISK-020 | Owner reported Files did not consistently recognise VANTA as a supported video destination/importer. | Fix implemented; CI/device verification pending | Registered common movie UTIs in CFBundleDocumentTypes, enabled opening in place and expanded fileImporter UTTypes. |
-| RISK-017 | The initial IPA did not include a branded app icon. | Fix implemented; archive verification pending | AppIcon asset catalog and app target setting now exist; Test Run must compile the asset catalog. Do not create an IPA solely for this check. |
 
 ## 4. Product limitations to communicate
 
