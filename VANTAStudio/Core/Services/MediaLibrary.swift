@@ -45,8 +45,7 @@ actor MediaLibrary {
 
             let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
             let safeFilename = sourceFilename.isEmpty ? "Imported Video.mov" : URL(fileURLWithPath: sourceFilename).lastPathComponent
-            let uniquePrefix = String(UUID().uuidString.prefix(8))
-            let destinationURL = rootURL.appendingPathComponent("\(uniquePrefix)-\(safeFilename)", isDirectory: false)
+            let destinationURL = uniqueDestination(for: safeFilename)
 
             if moveSource {
                 try fileManager.moveItem(at: sourceURL, to: destinationURL)
@@ -69,6 +68,24 @@ actor MediaLibrary {
         } catch {
             throw MediaLibraryError.importFailed
         }
+    }
+
+    private func uniqueDestination(for filename: String) -> URL {
+        let originalURL = rootURL.appendingPathComponent(filename, isDirectory: false)
+        var candidateURL = originalURL
+        var suffix = 2
+
+        while fileManager.fileExists(atPath: candidateURL.path) {
+            let baseName = originalURL.deletingPathExtension().lastPathComponent
+            let fileExtension = originalURL.pathExtension
+            let candidateName = fileExtension.isEmpty
+                ? "\(baseName) \(suffix)"
+                : "\(baseName) \(suffix).\(fileExtension)"
+            candidateURL = rootURL.appendingPathComponent(candidateName, isDirectory: false)
+            suffix += 1
+        }
+
+        return candidateURL
     }
 
     func listImportedMedia() throws -> [ImportedMedia] {
