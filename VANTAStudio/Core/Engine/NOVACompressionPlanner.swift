@@ -56,7 +56,7 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
     }
 }
 
-enum NOVAOutputResolution: String, CaseIterable, Identifiable, Sendable {
+enum NOVAOutputResolution: String, CaseIterable, Identifiable, Hashable, Sendable {
     case original
     case p1080
     case p720
@@ -101,7 +101,9 @@ enum NOVACompressionPlanner {
         resolution: NOVAOutputResolution,
         sourceVideoBitrate: Int? = nil,
         sourceAudioBitrate: Int? = nil,
-        audioChannelCount: Int? = nil
+        audioChannelCount: Int? = nil,
+        maximumVideoBitrate: Int? = nil,
+        maximumAudioBitrate: Int? = nil
     ) -> NOVACompressionPlan? {
         guard sourceFileSize > 0,
               duration.isFinite, duration > 0,
@@ -109,7 +111,9 @@ enum NOVACompressionPlanner {
               audioTrackCount >= 0,
               sourceVideoBitrate.map({ $0 > 0 }) ?? true,
               sourceAudioBitrate.map({ $0 > 0 && $0 <= Int.max / 2 }) ?? true,
-              sourceVideoBitrate.map({ $0 <= Int.max / 2 }) ?? true else {
+              sourceVideoBitrate.map({ $0 <= Int.max / 2 }) ?? true,
+              maximumVideoBitrate.map({ $0 > 0 && $0 <= Int.max / 2 }) ?? true,
+              maximumAudioBitrate.map({ $0 > 0 && $0 <= Int.max / 2 }) ?? true else {
             return nil
         }
 
@@ -122,13 +126,14 @@ enum NOVACompressionPlanner {
 
         let audioBitrate: Int?
         if audioTrackCount > 0 {
+            let profileTarget: Int
             if let sourceAudioBitrate {
-                let target = max(48_000, Int((Double(sourceAudioBitrate) * profile.audioBitrateRatio).rounded()))
-                audioBitrate = profile.maximumAudioBitrate.map { min($0, target) } ?? target
+                profileTarget = max(48_000, Int((Double(sourceAudioBitrate) * profile.audioBitrateRatio).rounded()))
             } else {
-                let fallback = audioChannelCount == 1 ? 96_000 : 192_000
-                audioBitrate = profile.maximumAudioBitrate.map { min($0, fallback) } ?? fallback
+                profileTarget = audioChannelCount == 1 ? 96_000 : 192_000
             }
+            let profileLimited = profile.maximumAudioBitrate.map { min($0, profileTarget) } ?? profileTarget
+            audioBitrate = maximumAudioBitrate.map { min($0, profileLimited) } ?? profileLimited
         } else {
             audioBitrate = nil
         }
@@ -138,6 +143,9 @@ enum NOVACompressionPlanner {
         let fallbackVideoBitrate = Int(min(estimatedSourceVideoBitrate, Double(Int.max / 2)))
         let originalVideoBitrate = Double(sourceVideoBitrate ?? fallbackVideoBitrate)
         var targetVideoBitrate = originalVideoBitrate * profile.sourceBitrateRatio
+        if let maximumVideoBitrate {
+            targetVideoBitrate = min(targetVideoBitrate, Double(maximumVideoBitrate))
+        }
 
         if let bitsPerPixel = profile.bitsPerPixelPerFrame {
             let pixelCeiling = Double(dimensions.width) * Double(dimensions.height) * fps * bitsPerPixel
