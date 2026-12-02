@@ -106,9 +106,8 @@ func renderBrandMark(to url: URL) throws {
     context.setFillColor(color(0.44, 0.90, 1.0, 0.86))
     context.fillPath()
 
-    context.fillEllipse(in: CGRect(x: 492, y: 570, width: 40, height: 40))
     context.setFillColor(color(0.88, 0.98, 1.0, 0.94))
-    context.fillPath()
+    context.fillEllipse(in: CGRect(x: 492, y: 570, width: 40, height: 40))
 
     guard let image = context.makeImage(),
           let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
