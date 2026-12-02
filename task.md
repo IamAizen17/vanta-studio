@@ -44,7 +44,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
-| UI-005 | Settings and About | Backlog | Dynamic version/build, patch notes, licences and navigation. |
+| UI-005 | Settings and About | In Progress | Dynamic version/build, device information and local Library navigation exist; patch-note content and third-party licence catalogue remain. |
 
 ## Phase 2 — Backend
 
@@ -127,7 +127,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 ### 2026-12-02 — Native app foundation
 
 - Added `project.yml` as the XcodeGen source of truth for an iOS 16 SwiftUI app, iPad support and a shared `VANTAStudio` scheme with a unit-test target.
-- Added the initial app source tree: app entry point, semantic theme/components, adaptive iPhone tabs/iPad sidebar, Home, Queue, AI Studio and Settings/About screens.
+- Added the initial app source tree: app entry point, semantic theme/components, adaptive iPhone tabs/iPad sidebar, Home, Queue, AI Studio, Settings/About and a functional local Library screen.
 - Implemented Photos and Files video import into an app-local Application Support library. Files imports are copied, staged Photos imports are moved into persistent storage to avoid a second full-size copy, and original user media is preserved. Library operations run behind an actor. Imports are staged under hidden temporary names and atomically finalized; abandoned staging files are cleaned on the next library scan. Destination names are collision-safe and retain readable filenames; picker cancellation is not reported as an error.
 - Added unit tests for source preservation, unique output names and library listing.
 - Updated both GitHub Actions workflows to install XcodeGen and generate the project before Xcode discovery. Excluded the internal project workspace from workspace discovery.
