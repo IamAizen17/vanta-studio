@@ -1,0 +1,433 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+
+struct HomeView: View {
+    let onSelectTab: (AppTab) -> Void
+
+    @StateObject private var importModel = MediaImportViewModel()
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var isPhotosPickerPresented = false
+    @State private var isFileImporterPresented = false
+    @State private var selectedTool: HomeTool?
+    @State private var selectedMedia: ImportedMedia?
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12)
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                header
+                heroCard
+                quickTools
+                recentProjects
+            }
+            .padding(.horizontal, VANTATheme.pageInset)
+            .padding(.top, 18)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
+        }
+        .background(VANTATheme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .photosPicker(
+            isPresented: $isPhotosPickerPresented,
+            selection: $selectedPhoto,
+            matching: .videos,
+            photoLibrary: .shared()
+        )
+        .onChange(of: selectedPhoto) { item in
+            guard let item else { return }
+            Task {
+                await importModel.importPhoto(item)
+                selectedPhoto = nil
+            }
+        }
+        .fileImporter(
+            isPresented: $isFileImporterPresented,
+            allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie],
+            allowsMultipleSelection: false
+        ) { result in
+            Task {
+                await importModel.importFile(result)
+            }
+        }
+        .alert("Unable to import video", isPresented: Binding(
+            get: { importModel.errorMessage != nil },
+            set: { if !$0 { importModel.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {
+                importModel.errorMessage = nil
+            }
+        } message: {
+            Text(importModel.errorMessage ?? "Please try another video.")
+        }
+        .sheet(item: $selectedTool) { tool in
+            ToolInfoSheet(tool: tool)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $selectedMedia) { media in
+            ImportedMediaSheet(media: media)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("VANTA")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .tracking(3.2)
+                    .foregroundStyle(VANTATheme.cyan)
+
+                Text("Studio")
+                    .font(.system(size: 27, weight: .bold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+            }
+
+            Spacer()
+
+            Image(systemName: "waveform.path")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(VANTATheme.textSecondary)
+                .frame(width: 46, height: 46)
+                .background(VANTATheme.surface, in: Circle())
+                .overlay(Circle().stroke(VANTATheme.border, lineWidth: 1))
+                .accessibilityLabel("VANTA Studio")
+        }
+    }
+
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Label("CREATOR WORKSPACE", systemImage: "circle.grid.2x2.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.78))
+
+                Spacer()
+
+                Text("BETA 0.1")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Make every\nframe count.")
+                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .tracking(-0.8)
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("Your video workspace starts here. Import a clip to build your local library.")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    isPhotosPickerPresented = true
+                } label: {
+                    Label(importModel.isImporting ? "Importing…" : "Import from Photos", systemImage: "photo.badge.plus")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(VANTATheme.background)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .disabled(importModel.isImporting)
+
+                Button {
+                    isFileImporterPresented = true
+                } label: {
+                    Image(systemName: "folder")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.18), lineWidth: 1))
+                }
+                .disabled(importModel.isImporting)
+                .accessibilityLabel("Browse Files")
+            }
+
+            if importModel.isImporting {
+                ProgressView()
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(20)
+        .background {
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(
+                    colors: [
+                        Color(red: 20.0 / 255.0, green: 108.0 / 255.0, blue: 151.0 / 255.0),
+                        Color(red: 34.0 / 255.0, green: 67.0 / 255.0, blue: 126.0 / 255.0),
+                        Color(red: 22.0 / 255.0, green: 43.0 / 255.0, blue: 70.0 / 255.0)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                Circle()
+                    .fill(.white.opacity(0.08))
+                    .frame(width: 190, height: 190)
+                    .offset(x: 62, y: -92)
+
+                Circle()
+                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .frame(width: 145, height: 145)
+                    .offset(x: 28, y: -56)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+    }
+
+    private var quickTools: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VANTASectionHeader(title: "Quick Tools")
+
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(HomeTool.allCases) { tool in
+                    Button {
+                        if tool == .aiStudio {
+                            onSelectTab(.aiStudio)
+                        } else {
+                            selectedTool = tool
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 15) {
+                            Image(systemName: tool.symbol)
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(tool.tint)
+                                .frame(width: 42, height: 42)
+                                .background(tool.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(tool.title)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(VANTATheme.textPrimary)
+                                Text(tool.subtitle)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                                    .lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(15)
+                        .frame(maxWidth: .infinity, minHeight: 126, alignment: .leading)
+                        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var recentProjects: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VANTASectionHeader(title: "Recent Projects")
+
+            if let statusMessage = importModel.statusMessage {
+                Label(statusMessage, systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(VANTATheme.teal)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if importModel.recentMedia.isEmpty {
+                VANTACard {
+                    VStack(spacing: 10) {
+                        Image(systemName: "film.stack")
+                            .font(.system(size: 26, weight: .light))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                        Text("Your library is ready")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Text("Videos you import will appear here. Your local files stay on this device.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(importModel.recentMedia.prefix(5)) { media in
+                        Button {
+                            selectedMedia = media
+                        } label: {
+                            RecentMediaRow(media: media)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private enum HomeTool: String, CaseIterable, Identifiable {
+    case compressor
+    case aiStudio
+    case advancedEncoder
+    case presets
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .compressor: return "Compressor"
+        case .aiStudio: return "AI Studio"
+        case .advancedEncoder: return "Advanced Encoder"
+        case .presets: return "Presets"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .compressor: return "Reduce video size"
+        case .aiStudio: return "Enhance every frame"
+        case .advancedEncoder: return "Fine-tune output"
+        case .presets: return "Your encoding profiles"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .compressor: return "arrow.down.right.and.arrow.up.left"
+        case .aiStudio: return "sparkles"
+        case .advancedEncoder: return "slider.horizontal.3"
+        case .presets: return "square.stack.3d.up"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .compressor: return VANTATheme.cyan
+        case .aiStudio: return VANTATheme.violet
+        case .advancedEncoder: return VANTATheme.blue
+        case .presets: return VANTATheme.amber
+        }
+    }
+
+    var explanation: String {
+        switch self {
+        case .compressor:
+            return "The local media library is in place. Compression will be enabled after the encoding engine passes the iOS build, licensing and device validation gates."
+        case .aiStudio:
+            return "AI enhancement is planned. Model selection, device compatibility and verified on-device inference are not connected yet."
+        case .advancedEncoder:
+            return "Advanced controls will be generated from real encoder capabilities. No unsupported codec or quality options will be exposed."
+        case .presets:
+            return "Preset creation and persistence are planned. Presets will only expose settings supported by the active processing engine."
+        }
+    }
+}
+
+private struct ToolInfoSheet: View {
+    let tool: HomeTool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: tool.symbol)
+                .font(.system(size: 25, weight: .semibold))
+                .foregroundStyle(tool.tint)
+                .frame(width: 54, height: 54)
+                .background(tool.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+
+            Text(tool.title)
+                .font(.system(size: 23, weight: .bold))
+                .foregroundStyle(VANTATheme.textPrimary)
+
+            Text(tool.explanation)
+                .font(.system(size: 14))
+                .foregroundStyle(VANTATheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Label("Not available in this beta build", systemImage: "clock")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(VANTATheme.amber)
+
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VANTATheme.background.ignoresSafeArea())
+    }
+}
+
+private struct RecentMediaRow: View {
+    let media: ImportedMedia
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "film")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(VANTATheme.cyan)
+                .frame(width: 48, height: 48)
+                .background(VANTATheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 13))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(media.filename)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+                    .lineLimit(1)
+                Text("\(media.formattedFileSize) · Imported locally")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(VANTATheme.textTertiary)
+        }
+        .padding(12)
+        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(VANTATheme.border, lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+}
+
+private struct ImportedMediaSheet: View {
+    let media: ImportedMedia
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: "film")
+                .font(.system(size: 26))
+                .foregroundStyle(VANTATheme.cyan)
+
+            Text(media.filename)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(VANTATheme.textPrimary)
+                .lineLimit(2)
+
+            LabeledContent("File size", value: media.formattedFileSize)
+                .foregroundStyle(VANTATheme.textSecondary)
+            LabeledContent("Library", value: "On this device")
+                .foregroundStyle(VANTATheme.textSecondary)
+
+            Text("The video is safely copied into VANTA's local library. Encoding is not enabled in this build yet.")
+                .font(.system(size: 13))
+                .foregroundStyle(VANTATheme.textSecondary)
+
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VANTATheme.background.ignoresSafeArea())
+    }
+}
