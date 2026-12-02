@@ -149,7 +149,13 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertEqual(plan?.audioBitrate, 192_000)
     }
 
-    func testPlatformPresetDurationLimitsAreExplicit() {
+    func testPlatformPresetsRequireH264WhileGeneralSupportsHEVC() {
+        XCTAssertEqual(EncodingPresetPlatform.whatsapp.compatibleVideoCodecs, [.h264])
+        XCTAssertEqual(EncodingPresetPlatform.youtube.compatibleVideoCodecs, [.h264])
+        XCTAssertTrue(EncodingPresetPlatform.general.compatibleVideoCodecs.contains(.hevc))
+    }
+
+    func testPlatformPresetDurationLimitsAreExplicit()
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-hd").maximumDuration, 29)
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-full").maximumDuration, 89)
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-compatible").maximumDuration, 59)
