@@ -61,13 +61,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag commit and source archive SHA-256 recorded; complete dependency/licence inventory and confirm distribution strategy. |
+| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag and source checksum recorded; map the C lifecycle API, isolate macOS-only VideoToolbox/Metal code, inventory every retained dependency and licence, and produce a reproducible iOS feature matrix. |
 | ENG-002 | Decide GPL/distribution model | In Progress | Owner approves GPL-compatible HandBrake distribution direction and separate owner-controlled engine source management. Obtain qualified review of iOS linkage, app-side bridge and corresponding-source obligations before linking or bundling. |
 | ENG-003 | Build libhb for iOS arm64 | Blocked | Reproducible build with documented toolchain. |
 | ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
 | ENG-006 | Engine abstraction/capability model | Backlog | UI exposes only validated capabilities. |
-| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
+| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |\n| ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |\n| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
 
 ## Phase 4 — Core media features
 
@@ -125,6 +125,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — HandBrake iOS source/API feasibility review
+
+- Confirmed the upstream HandBrake VideoToolbox documentation describes its hardware encoder support for Macs. Apple's VideoToolbox framework exposes VTCompressionSession to iOS, but the existing HandBrake VideoToolbox implementation is under the macOS platform layer. iOS hardware encoding therefore requires a dedicated iOS backend/port; enabling the Mac backend is not a valid approach.
+- Mapped the pinned libhb C lifecycle surface from the 1.11.2 header reference: global init, handle creation, scan, title enumeration, job initialization/submission, start/pause/resume/stop, state inspection and cleanup. The API starts internal threads and owns C structures, so Swift integration must be through an opaque C ABI wrapper with serialized ownership and explicit teardown.
+- Added a staged build strategy: software-only H.264/AAC MP4 baseline first, then a separate iOS VideoToolbox encoder experiment, followed by codecs/filters/subtitles only when required. Exclude GUI, optical-disc modules, macOS-only platform code, Metal filters and unneeded codecs from the initial device build. A runtime no-hardware flag is not a substitute for excluding unsupported build-time modules.
+- Documented iOS job execution, one-active-encode policy, durable job state, output verification, interruption recovery, continuous processing availability gates and the background GPU entitlement boundary.
+- No HandBrake source, binary, dependency or bridge was added. The owner-directed separate engine-source repository is not yet available in this session, and the current VANTA branch still has no reproducible iOS arm64 libhb build.
+- Evidence reviewed: HandBrake 1.11.2 release and libhb API reference; HandBrake VideoToolbox documentation; Apple VideoToolbox/VTCompressionSession and long-running iOS task documentation.
+- Next: after the Files import revision passes CI and its unsigned IPA is available, continue with the owner-controlled engine build repository and create the minimal software-only iOS arm64 build. Do not link libhb into VANTA before the physical-device proof and qualified GPL review.
+
 
 ### 2026-12-02 — Files app external video opening
 
@@ -303,7 +314,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ### 2026-12-02 — Owner-requested baseline IPA
 
-- Owner requested a fresh IPA from the current `test-flight` revision before continuing the external Files-app import integration and HandBrake engine work.
-- Trigger the existing manual IPA workflow using its documented `[build-ipa]` push marker. This build is an unsigned device IPA; it is not App Store/TestFlight signed.
-- Do not start implementation changes for external file opening or HandBrake until the baseline IPA workflow result and artifact are checked.
-- If the workflow fails, inspect the actual job logs, fix only the build blocker, and rerun before proceeding.
+- Owner requested a fresh unsigned IPA before continuing the Files-app integration and HandBrake work.
+- The initial marked commit `9f05c405295960c56a9db77c5412cf94cadadc1d` returned no push or pull-request workflow runs and no artifact. The owner then explicitly asked to continue work on the issues.
+- Implemented the Files external-open path and added regression tests. A subsequent marker commit `661d5bfd6a36253d15e313147e74fb7c08dcd111` also returned no workflow runs or artifact when checked.
+- HandBrake research and documentation proceeded without adding or linking engine code. The Files change and current engine feasibility plan remain unverified by Xcode/macOS CI.
+- A fresh `[build-ipa]` marker is being placed on the current branch head after the latest documentation updates. Inspect the actual Actions run and artifact; do not claim a build unless both are returned and verified.
+- The IPA workflow produces an unsigned device IPA, not a TestFlight-signed package.
