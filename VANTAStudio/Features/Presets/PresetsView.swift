@@ -29,19 +29,6 @@ struct PresetsView: View {
                         presetCard(preset)
                     }
                 }
-                VANTACard {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Label("Platform processing notice", systemImage: "info.circle")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(VANTATheme.cyan)
-                        Text("These profiles prepare a compatible upload. They cannot disable WhatsApp or YouTube server-side processing, and cannot guarantee that a platform will preserve the original file. The StatusDrop workaround is documented from Android testing only; iOS behaviour has not been verified.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(VANTATheme.textSecondary)
-                        Text("NOVA preserves the source frame rate and does not automatically split long videos. Duration limits are enforced; output-size limits are estimates, not hard guarantees.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(VANTATheme.textTertiary)
-                    }
-                }
             }
             .padding(VANTATheme.pageInset)
             .frame(maxWidth: 760)
@@ -50,6 +37,7 @@ struct PresetsView: View {
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Presets")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: RootNavigationDepthKey.self, value: 1)
     }
 
     private var header: some View {

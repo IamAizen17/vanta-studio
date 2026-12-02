@@ -101,50 +101,174 @@ struct AboutAppView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Precision video processing. Built for creators.")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(VANTATheme.textPrimary)
+                ZStack(alignment: .leading) {
+                    LinearGradient(
+                        colors: [VANTATheme.surfaceRaised, VANTATheme.backgroundSecondary, VANTATheme.surface],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Circle()
+                        .stroke(VANTATheme.cyan.opacity(0.18), lineWidth: 1)
+                        .frame(width: 190, height: 190)
+                        .offset(x: 230, y: -65)
+                    Circle()
+                        .stroke(VANTATheme.blue.opacity(0.2), lineWidth: 1)
+                        .frame(width: 130, height: 130)
+                        .offset(x: 255, y: -35)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image("VANTABrandMark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 54, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        Text("VANTA STUDIO")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .tracking(1.2)
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Text("Precision video processing, built for creators.")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                        Text(AppVersion.display.uppercased())
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(1)
+                            .foregroundStyle(VANTATheme.cyan)
+                    }
+                    .padding(22)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(VANTATheme.border, lineWidth: 1)
+                }
 
-                Text("VANTA STUDIO is a native video workspace focused on reliable local media handling, advanced encoding and optional AI-assisted enhancement.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(VANTATheme.textSecondary)
-
-                Text("Core processing is designed to keep original media safe and run locally. Optional cloud services will be clearly identified before selected media is uploaded.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(VANTATheme.textSecondary)
-
-                Text("Some features shown in this beta are planned and are not yet available.")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(VANTATheme.amber)
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("MADE BY")
+                VStack(alignment: .leading, spacing: 9) {
+                    Label("THE WORKSPACE", systemImage: "rectangle.3.group")
                         .font(.system(size: 10, weight: .bold))
-                        .tracking(1.8)
-                        .foregroundStyle(VANTATheme.textTertiary)
-                    Text("Toxxic")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .tracking(1.1)
                         .foregroundStyle(VANTATheme.cyan)
-                    Text("Designed and built with care.")
-                        .font(.system(size: 12, weight: .medium))
+                    Text("A focused home for your video workflow.")
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                    Text("VANTA STUDIO brings video inspection, a private on-device media library, encoding profiles and NOVA compression into one native iOS workspace.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                    Text("Your imported originals remain separate from VANTA exports. Compression creates a new output file and does not overwrite the source.")
+                        .font(.system(size: 13))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
                 .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(VANTATheme.border, lineWidth: 1)
+                .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                HStack(alignment: .top, spacing: 12) {
+                    aboutCapability("On-device library", detail: "Local media management", symbol: "externaldrive")
+                    aboutCapability("NOVA engine", detail: "Native video encoding", symbol: "waveform.path")
                 }
-                .padding(.top, 8)
+
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(VANTATheme.amber)
+                    Text("VANTA is in beta. Features such as AI enhancement, accounts and cloud rendering are not enabled in this build.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                .padding(15)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(VANTATheme.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                ToxxicCreditPanel()
             }
-            .padding(24)
-            .frame(maxWidth: 640, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("About the App")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func aboutCapability(_ title: String, detail: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(VANTATheme.cyan)
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+            Text(detail)
+                .font(.system(size: 11))
+                .foregroundStyle(VANTATheme.textTertiary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+        .padding(15)
+        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 17).stroke(VANTATheme.border, lineWidth: 1))
+    }
+}
+
+private struct ToxxicCreditPanel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isAnimating = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [VANTATheme.surfaceRaised, VANTATheme.backgroundSecondary, VANTATheme.surface],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(
+                    AngularGradient(
+                        colors: [VANTATheme.cyan.opacity(0.05), VANTATheme.cyan.opacity(0.75), VANTATheme.blue.opacity(0.5), VANTATheme.cyan.opacity(0.05)],
+                        center: .center
+                    ),
+                    lineWidth: 1.2
+                )
+                .rotationEffect(.degrees(isAnimating ? 360 : 0))
+                .padding(1)
+            Circle()
+                .fill(VANTATheme.cyan.opacity(0.09))
+                .frame(width: 150, height: 150)
+                .blur(radius: 34)
+                .offset(x: 150, y: -18)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label("CREATOR", systemImage: "sparkle")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.4)
+                        .foregroundStyle(VANTATheme.cyan)
+                    Spacer()
+                    Text("VANTA STUDIO")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(1)
+                        .foregroundStyle(VANTATheme.textTertiary)
+                }
+                Text("Made by")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(VANTATheme.textSecondary)
+                Text("Toxxic Tech")
+                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                    .foregroundStyle(VANTATheme.textPrimary)
+                Text("Designed and engineered for creators.")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
+            .padding(21)
+        }
+        .frame(maxWidth: .infinity, minHeight: 154, alignment: .leading)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(VANTATheme.border, lineWidth: 1))
+        .onAppear {
+            guard !reduceMotion else { return }
+            isAnimating = true
+        }
+        .animation(
+            reduceMotion ? nil : .linear(duration: 18).repeatForever(autoreverses: false),
+            value: isAnimating
+        )
     }
 }
 
@@ -297,6 +421,13 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "4", title: "0.1.2 (4)", entries: [
+            PatchNoteEntry(id: "b4-fixed-preset-dock", category: .fixed, title: "Preset navigation dock", detail: "The Presets screen now reports its navigation depth so the bottom dock stays hidden while the page is open."),
+            PatchNoteEntry(id: "b4-fixed-balanced", category: .fixed, title: "Balanced compression bitrate", detail: "Balanced now uses a lower pixel-rate ceiling than Standard, restoring distinct output targets."),
+            PatchNoteEntry(id: "b4-improved-landscape", category: .improved, title: "Landscape workspace", detail: "The compressor and home tools now use wider, multi-column layouts when horizontal space is available."),
+            PatchNoteEntry(id: "b4-improved-about", category: .improved, title: "About the App redesign", detail: "Updated app information and an animated creator credit panel with Reduce Motion support."),
+            PatchNoteEntry(id: "b4-improved-licenses", category: .improved, title: "License information", detail: "Updated framework and dependency disclosures to reflect the current project configuration.")
+        ]),
         PatchNoteRelease(id: "3", title: "0.1.2 (3)", entries: [
             PatchNoteEntry(id: "new-youtube-1440", category: .new, title: "YouTube 1440p SDR preset", detail: "Adds a 1440p upload profile using 16 Mbps at standard frame rates and 24 Mbps above 30 FPS."),
             PatchNoteEntry(id: "new-youtube-4k", category: .new, title: "YouTube 4K SDR preset", detail: "Adds a 2160p upload profile using a 40 Mbps target at standard frame rates and 60 Mbps above 30 FPS."),
@@ -441,51 +572,99 @@ struct LicensesView: View {
     private let appleFrameworks = [
         "AVFoundation",
         "AVKit",
-        "CoreMedia",
-        "CoreTransferable",
-        "CryptoKit",
-        "ImageIO",
+        "Combine",
+        "Darwin",
+        "Foundation",
+        "Photos",
         "PhotosUI",
         "SwiftUI",
-        "UIKit"
+        "UIKit",
+        "UniformTypeIdentifiers"
     ]
 
     var body: some View {
-        List {
-            Section("Apple Platform Frameworks") {
-                ForEach(appleFrameworks, id: \.self) { framework in
-                    Text(framework)
-                        .font(.system(size: 13, weight: .medium))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 15) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("LEGAL & ATTRIBUTION")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.2)
+                        .foregroundStyle(VANTATheme.cyan)
+                    Text("Licenses and notices")
+                        .font(.system(size: 23, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
+                    Text("A current summary of the frameworks and dependencies used by this beta.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(VANTATheme.textSecondary)
                 }
-
-                Text("These frameworks are supplied by Apple and are governed by Apple's applicable developer and platform terms.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(VANTATheme.textSecondary)
+                licenseCard(title: "Apple platform frameworks", symbol: "apple.logo") {
+                    Text("VANTA uses Apple platform frameworks for its native interface, media handling, Photos integration and system services.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                    FlowLayoutFallback(items: appleFrameworks)
+                }
+                licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
+                    Text("No third-party Swift package dependencies are declared in the current XcodeGen project configuration. This section will be updated if external packages or bundled components are introduced.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                licenseCard(title: "NOVA encoding", symbol: "waveform.path") {
+                    Text("NOVA is the app's native encoding workflow. HandBrake and libhb are not bundled or linked by this build, so no HandBrake GPL component is included in the current app.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                licenseCard(title: "VANTA STUDIO source", symbol: "doc.text") {
+                    Text("The repository does not currently declare an open-source license. Unless a license is published by the project owner, no permission to reuse, modify or redistribute the source code is granted beyond rights provided by applicable law.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                Text("This summary describes the dependencies declared by the current project configuration. It is not a substitute for notices required by any future third-party component.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(VANTATheme.textTertiary)
+                    .padding(.horizontal, 3)
             }
-
-            Section("Third-Party Components") {
-                Text("No third-party Swift packages are currently declared in the app project. Applicable notices will be added here before any third-party dependency is distributed.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
-
-            Section("Encoding Engine") {
-                Text("HandBrake/libhb is a planned GPL-2.0 component and is not bundled in this beta. Applicable licence notices and corresponding source information will be provided through the appropriate distribution channel when it is integrated.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
-
-            Section("Project License") {
-                Text("A project-wide source-code license has not been selected. No open-source license is implied by this screen.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
+            .padding(20)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
-        .scrollContentBackground(.hidden)
-        .background(VANTATheme.background)
+        .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Licenses")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func licenseCard<Content: View>(
+        title: String,
+        symbol: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+            content()
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(VANTATheme.border, lineWidth: 1))
+    }
+}
+
+private struct FlowLayoutFallback: View {
+    let items: [String]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                Text(item)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(VANTATheme.cyan)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(VANTATheme.backgroundSecondary, in: RoundedRectangle(cornerRadius: 9))
+            }
+        }
     }
 }
 
@@ -494,7 +673,7 @@ enum AppVersion {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
     }
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
     }
     static var display: String {
         "Beta \(marketingVersion) (\(buildNumber))"

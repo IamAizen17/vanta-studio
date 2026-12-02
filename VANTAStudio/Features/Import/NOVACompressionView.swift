@@ -253,21 +253,46 @@ struct NOVACompressionView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                sourceCard
-                presetCard
-                qualityCard
-                resolutionCard
-                estimateCard
-                actionArea
+        GeometryReader { geometry in
+            let isLandscapeWorkspace = geometry.size.width >= 760
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if isLandscapeWorkspace {
+                        HStack(alignment: .stretch, spacing: 16) {
+                            header
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            sourceCard
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 16) {
+                                presetCard
+                                qualityCard
+                            }
+                            .frame(maxWidth: .infinity)
+                            VStack(spacing: 16) {
+                                resolutionCard
+                                estimateCard
+                                actionArea
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        header
+                        sourceCard
+                        presetCard
+                        qualityCard
+                        resolutionCard
+                        estimateCard
+                        actionArea
+                    }
+                }
+                .padding(VANTATheme.pageInset)
+                .frame(maxWidth: isLandscapeWorkspace ? 1_120 : 720)
+                .frame(maxWidth: .infinity)
             }
-            .padding(VANTATheme.pageInset)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .background(VANTATheme.background.ignoresSafeArea())
         }
-        .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("NOVA Compressor")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -302,7 +327,7 @@ struct NOVACompressionView: View {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to H.264 MP4. Quality First preserves the measured source video bitrate where possible, even when that means a similar or larger file. The original is never overwritten.")
+            Text("NOVA re-encodes to H.264 MP4 using the selected profile and output resolution. The original video is never overwritten.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }

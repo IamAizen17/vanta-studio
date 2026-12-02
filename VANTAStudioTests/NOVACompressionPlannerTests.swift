@@ -40,6 +40,7 @@ final class NOVACompressionPlannerTests: XCTestCase {
         let quality = makePlan(profile: .quality)
         let balanced = makePlan(profile: .balanced)
 
+        XCTAssertEqual(balanced?.videoBitrate, 7_464_960)
         XCTAssertGreaterThan(quality?.videoBitrate ?? 0, balanced?.videoBitrate ?? 0)
     }
 

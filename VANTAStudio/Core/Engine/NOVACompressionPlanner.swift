@@ -34,7 +34,7 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
     fileprivate var bitsPerPixelPerFrame: Double? {
         switch self {
         case .quality: return 0.14
-        case .balanced: return 0.14
+        case .balanced: return 0.12
         case .compact: return 0.10
         }
     }

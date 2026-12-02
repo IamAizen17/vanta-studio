@@ -11,11 +11,12 @@ struct HomeView: View {
     @State private var isFileImporterPresented = false
     @State private var activeSheet: HomeSheet?
     @State private var isPresetsPresented = false
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
+    private var columns: [GridItem] {
+        let count = verticalSizeClass == .compact ? 4 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+    }
 
     var body: some View {
         ScrollView {
@@ -26,7 +27,7 @@ struct HomeView: View {
                 recentProjects
             }
             .padding(.horizontal, VANTATheme.pageInset)
-            .padding(.top, 18)
+            .padding(.top, verticalSizeClass == .compact ? 10 : 18)
             .padding(.bottom, 28)
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
@@ -121,7 +122,7 @@ struct HomeView: View {
     }
 
     private var heroCard: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: verticalSizeClass == .compact ? 11 : 18) {
             HStack {
                 Label("CREATOR WORKSPACE", systemImage: "circle.grid.2x2.fill")
                     .font(.system(size: 10, weight: .bold))
@@ -138,7 +139,7 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("Make every\nframe count.")
-                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .font(.system(size: verticalSizeClass == .compact ? 25 : 31, weight: .bold, design: .rounded))
                     .tracking(-0.8)
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +210,7 @@ struct HomeView: View {
                 }
             }
         }
-        .padding(20)
+        .padding(verticalSizeClass == .compact ? 14 : 20)
         .background {
             ZStack(alignment: .topTrailing) {
                 LinearGradient(
