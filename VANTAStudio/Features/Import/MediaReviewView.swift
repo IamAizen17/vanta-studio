@@ -9,7 +9,6 @@ final class MediaReviewViewModel: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     private let media: ImportedMedia
-    private var loadTask: Task<Void, Never>?
 
     init(media: ImportedMedia) {
         self.media = media
@@ -143,7 +142,6 @@ struct MediaReviewView: View {
             await model.load()
         }
         .onDisappear {
-            model.cancel()
             player.pause()
             player.replaceCurrentItem(with: nil)
         }
