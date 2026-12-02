@@ -1,6 +1,6 @@
 import Foundation
 
-enum EncodingPresetPlatform: String, CaseIterable, Identifiable, Sendable {
+enum EncodingPresetPlatform: String, CaseIterable, Identifiable, Hashable, Sendable {
     case general, whatsapp, youtube
     var id: String { rawValue }
     var title: String {
