@@ -70,10 +70,10 @@ struct HomeView: View {
                 case .tool(let tool):
                     ToolInfoSheet(tool: tool)
                 case .media(let media):
-                    ImportedMediaSheet(media: media)
+                    MediaReviewView(media: media)
                 }
             }
-            .presentationDetents([.medium])
+            .presentationDetents(activeSheet?.isMedia == true ? [.large] : [.medium])
             .presentationDragIndicator(.visible)
         }
     }
@@ -288,6 +288,11 @@ private enum HomeSheet: Identifiable {
         case .media(let media): return "media-\(media.id)"
         }
     }
+
+    var isMedia: Bool {
+        if case .media = self { return true }
+        return false
+    }
 }
 
 private enum HomeTool: String, CaseIterable, Identifiable {
@@ -385,11 +390,7 @@ private struct RecentMediaRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "film")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(VANTATheme.cyan)
-                .frame(width: 48, height: 48)
-                .background(VANTATheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 13))
+            MediaThumbnailView(media: media, size: 48)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(media.filename)
@@ -414,33 +415,3 @@ private struct RecentMediaRow: View {
     }
 }
 
-private struct ImportedMediaSheet: View {
-    let media: ImportedMedia
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: "film")
-                .font(.system(size: 26))
-                .foregroundStyle(VANTATheme.cyan)
-
-            Text(media.filename)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(VANTATheme.textPrimary)
-                .lineLimit(2)
-
-            LabeledContent("File size", value: media.formattedFileSize)
-                .foregroundStyle(VANTATheme.textSecondary)
-            LabeledContent("Library", value: "On this device")
-                .foregroundStyle(VANTATheme.textSecondary)
-
-            Text("The video is safely copied into VANTA's local library. Encoding is not enabled in this build yet.")
-                .font(.system(size: 13))
-                .foregroundStyle(VANTATheme.textSecondary)
-
-            Spacer(minLength: 0)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(VANTATheme.background.ignoresSafeArea())
-    }
-}
