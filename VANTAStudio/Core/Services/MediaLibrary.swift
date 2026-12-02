@@ -118,7 +118,7 @@ actor MediaLibrary {
         do {
             let urls = try fileManager.contentsOfDirectory(
                 at: rootURL,
-                includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+                includingPropertiesForKeys: [.fileSizeKey, .creationDateKey],
                 options: []
             )
 
@@ -129,7 +129,7 @@ actor MediaLibrary {
             return urls.filter {
                 !$0.lastPathComponent.hasPrefix(".vanta-import-") && !$0.hasDirectoryPath
             }.compactMap { url in
-                guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
+                guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .creationDateKey]) else {
                     return nil
                 }
 
@@ -138,7 +138,7 @@ actor MediaLibrary {
                     url: url,
                     filename: url.lastPathComponent,
                     fileSize: Int64(values.fileSize ?? 0),
-                    importedAt: values.contentModificationDate ?? .distantPast
+                    importedAt: values.creationDate ?? .distantPast
                 )
             }
             .sorted { $0.importedAt > $1.importedAt }
