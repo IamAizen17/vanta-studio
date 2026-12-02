@@ -1,5 +1,9 @@
 import Foundation
 
+extension Notification.Name {
+    static let vantaMediaLibraryDidChange = Notification.Name("VANTAMediaLibraryDidChange")
+}
+
 enum MediaLibraryError: LocalizedError, Sendable {
     case storageUnavailable
     case sourceUnavailable
@@ -145,13 +149,15 @@ actor MediaLibrary {
                 throw MediaLibraryError.importFailed
             }
 
-            return ImportedMedia(
+            let importedMedia = ImportedMedia(
                 id: destinationURL.absoluteString,
                 url: destinationURL,
                 filename: safeFilename,
                 fileSize: finalSize,
                 importedAt: Date()
             )
+            NotificationCenter.default.post(name: .vantaMediaLibraryDidChange, object: nil)
+            return importedMedia
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as MediaLibraryError {
@@ -256,6 +262,7 @@ actor MediaLibrary {
                 throw MediaLibraryError.invalidLibraryItem
             }
             try fileManager.removeItem(at: targetURL)
+            NotificationCenter.default.post(name: .vantaMediaLibraryDidChange, object: nil)
         } catch let error as MediaLibraryError {
             throw error
         } catch {
