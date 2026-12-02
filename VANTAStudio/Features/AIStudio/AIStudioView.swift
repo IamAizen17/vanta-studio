@@ -1,10 +1,18 @@
 import SwiftUI
 
+private struct AITool: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let symbol: String
+    let tint: Color
+}
+
 struct AIStudioView: View {
-    private let tools: [(String, String, String, Color)] = [
-        ("AI Upscaling", "Increase resolution with on-device inference.", "arrow.up.left.and.arrow.down.right", VANTATheme.cyan),
-        ("Frame Interpolation", "Generate intermediate frames for smoother motion.", "square.stack.3d.forward.dottedline", VANTATheme.violet),
-        ("Video Restoration", "Future tools for denoising and image cleanup.", "wand.and.stars", VANTATheme.blue)
+    private let tools = [
+        AITool(id: "upscale", title: "AI Upscaling", detail: "Increase resolution with on-device inference.", symbol: "arrow.up.left.and.arrow.down.right", tint: VANTATheme.cyan),
+        AITool(id: "interpolation", title: "Frame Interpolation", detail: "Generate intermediate frames for smoother motion.", symbol: "square.stack.3d.forward.dottedline", tint: VANTATheme.violet),
+        AITool(id: "restoration", title: "Video Restoration", detail: "Future tools for denoising and image cleanup.", symbol: "wand.and.stars", tint: VANTATheme.blue)
     ]
 
     var body: some View {
@@ -19,20 +27,20 @@ struct AIStudioView: View {
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
 
-                ForEach(tools, id: \.0) { tool in
+                ForEach(tools) { tool in
                     VANTACard {
                         HStack(spacing: 14) {
-                            Image(systemName: tool.2)
+                            Image(systemName: tool.symbol)
                                 .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(tool.3)
+                                .foregroundStyle(tool.tint)
                                 .frame(width: 48, height: 48)
-                                .background(tool.3.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
+                                .background(tool.tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
 
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(tool.0)
+                                Text(tool.title)
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(VANTATheme.textPrimary)
-                                Text(tool.1)
+                                Text(tool.detail)
                                     .font(.system(size: 12))
                                     .foregroundStyle(VANTATheme.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
