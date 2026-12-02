@@ -1,3 +1,4 @@
+import Darwin
 import SwiftUI
 import UIKit
 
@@ -10,7 +11,6 @@ struct SettingsView: View {
                 } label: {
                     Label("About VANTA STUDIO", systemImage: "info.circle")
                 }
-
             } header: {
                 Text("App")
             }
@@ -83,13 +83,14 @@ struct AboutView: View {
         .background(VANTATheme.background)
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: RootNavigationDepthKey.self, value: 1)
     }
 }
 
 struct AboutAppView: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 Text("Precision video processing. Built for creators.")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(VANTATheme.textPrimary)
@@ -105,6 +106,27 @@ struct AboutAppView: View {
                 Text("Some features shown in this beta are planned and are not yet available.")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(VANTATheme.amber)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("MADE BY")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.8)
+                        .foregroundStyle(VANTATheme.textTertiary)
+                    Text("Toxxic")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundStyle(VANTATheme.cyan)
+                    Text("Designed and built with care.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(VANTATheme.border, lineWidth: 1)
+                }
+                .padding(.top, 8)
             }
             .padding(24)
             .frame(maxWidth: 640, alignment: .leading)
@@ -116,50 +138,260 @@ struct AboutAppView: View {
     }
 }
 
+private struct DeviceInformationSnapshot {
+    let deviceType: String
+    let hardwareModel: String
+    let operatingSystem: String
+    let physicalMemory: String
+    let totalStorage: String
+    let availableStorage: String
+    let thermalState: String
+    let appVersion: String
+
+    var copyText: String {
+        [
+            "VANTA STUDIO Device Report",
+            "Device: \(deviceType)",
+            "Model Identifier: \(hardwareModel)",
+            "Operating System: \(operatingSystem)",
+            "Installed RAM: \(physicalMemory)",
+            "Total Storage: \(totalStorage)",
+            "Available Storage: \(availableStorage)",
+            "Thermal State: \(thermalState)",
+            "App Version: \(appVersion)"
+        ].joined(separator: "\n")
+    }
+
+    static func current() -> DeviceInformationSnapshot {
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let modelIdentifier = withUnsafePointer(to: &systemInfo.machine) { pointer in
+            pointer.withMemoryRebound(
+                to: CChar.self,
+                capacity: MemoryLayout.size(ofValue: systemInfo.machine)
+            ) {
+                String(cString: $0)
+            }
+        }
+
+        let fileManager = FileManager.default
+        let storageURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
+        let storage = try? storageURL?.resourceValues(forKeys: [
+            .volumeTotalCapacityKey,
+            .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey
+        ])
+
+        let totalBytes = storage??.volumeTotalCapacity.map(Int64.init)
+        let availableBytes = storage??.volumeAvailableCapacityForImportantUsage
+            ?? storage??.volumeAvailableCapacity
+
+        func formattedBytes(_ value: Int64?) -> String {
+            guard let value, value >= 0 else { return "Unavailable" }
+            return ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+        }
+
+        let thermal: String
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: thermal = "Nominal"
+        case .fair: thermal = "Fair"
+        case .serious: thermal = "Serious"
+        case .critical: thermal = "Critical"
+        @unknown default: thermal = "Unknown"
+        }
+
+        return DeviceInformationSnapshot(
+            deviceType: UIDevice.current.model,
+            hardwareModel: modelIdentifier,
+            operatingSystem: "iOS \(UIDevice.current.systemVersion)",
+            physicalMemory: formattedBytes(Int64(clamping: ProcessInfo.processInfo.physicalMemory)),
+            totalStorage: formattedBytes(totalBytes),
+            availableStorage: formattedBytes(availableBytes),
+            thermalState: thermal,
+            appVersion: AppVersion.display
+        )
+    }
+}
+
 struct DeviceInformationView: View {
+    @State private var snapshot = DeviceInformationSnapshot.current()
+    @State private var copied = false
+
     var body: some View {
         List {
-            LabeledContent("Device Type", value: UIDevice.current.model)
-            LabeledContent("Operating System", value: UIDevice.current.systemVersion)
-            LabeledContent("App Version", value: AppVersion.display)
+            Section("Device") {
+                LabeledContent("Device", value: snapshot.deviceType)
+                LabeledContent("Model identifier", value: snapshot.hardwareModel)
+                LabeledContent("Operating system", value: snapshot.operatingSystem)
+            }
+
+            Section("Hardware") {
+                LabeledContent("Installed RAM", value: snapshot.physicalMemory)
+                LabeledContent("Total storage", value: snapshot.totalStorage)
+                LabeledContent("Available storage", value: snapshot.availableStorage)
+                LabeledContent("Thermal state", value: snapshot.thermalState)
+                Text("RAM reports installed physical memory, not currently free memory. Storage values describe the device volume available to this app. Thermal state is a live system snapshot.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
+            }
+
+            Section("Application") {
+                LabeledContent("App version", value: snapshot.appVersion)
+            }
+
+            Section {
+                Button {
+                    UIPasteboard.general.string = snapshot.copyText
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied Device Report" : "Copy Device Information",
+                          systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                .tint(VANTATheme.cyan)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(VANTATheme.background)
         .navigationTitle("Device Information")
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            snapshot = DeviceInformationSnapshot.current()
+        }
     }
 }
 
-struct PatchNotesView: View {
-    var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("VANTA STUDIO")
-                        .font(.system(size: 19, weight: .bold, design: .rounded))
-                        .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Beta 0.1.0 · Initial Release")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(VANTATheme.cyan)
-                }
-                .padding(.vertical, 6)
-            }
+private enum PatchNoteCategory: String, CaseIterable, Identifiable {
+    case new = "New"
+    case fixed = "Fixed"
+    case patched = "Patched"
+    case removed = "Removed"
+    case improved = "Improved"
+    case older = "Older"
 
-            Section("What's Included") {
-                Label("Native iPhone and iPad workspace", systemImage: "rectangle.split.2x1")
-                Label("Import videos from Photos and Files", systemImage: "square.and.arrow.down")
-                Label("Private, on-device media library", systemImage: "internaldrive")
-                Label("Video metadata and audio-track inspection", systemImage: "info.circle")
-                Label("Video preview and cached thumbnails", systemImage: "play.rectangle")
-            }
+    var id: String { rawValue }
 
-            Section("Not Available in This Beta") {
-                Text("Compression, export, AI enhancement, cloud rendering, accounts and subscriptions are not connected yet. These features will appear in patch notes after their underlying services are implemented and validated.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
+    var symbol: String {
+        switch self {
+        case .new: return "sparkle"
+        case .fixed: return "checkmark.circle"
+        case .patched: return "shield.lefthalf.filled"
+        case .removed: return "minus.circle"
+        case .improved: return "arrow.up.right"
+        case .older: return "clock.arrow.circlepath"
         }
-        .scrollContentBackground(.hidden)
+    }
+}
+
+private struct PatchNoteEntry: Identifiable {
+    let id: String
+    let category: PatchNoteCategory
+    let title: String
+    let detail: String
+}
+
+struct PatchNotesView: View {
+    @State private var selectedCategory: PatchNoteCategory = .new
+
+    private let entries = [
+        PatchNoteEntry(id: "new-library", category: .new, title: "Private local media library", detail: "Imported videos are stored in the app's local library while the original Files or Photos media remains untouched."),
+        PatchNoteEntry(id: "new-inspection", category: .new, title: "Video inspection", detail: "View duration, display resolution, nominal frame rate, video codec and audio-track details."),
+        PatchNoteEntry(id: "new-preview", category: .new, title: "Video preview and thumbnails", detail: "Preview imported clips and reuse locally cached preview frames."),
+        PatchNoteEntry(id: "new-device", category: .new, title: "Device information", detail: "Inspect hardware, memory, storage and thermal information, then copy a device report."),
+        PatchNoteEntry(id: "fixed-media", category: .fixed, title: "Media switching state", detail: "Opening a different clip now creates an isolated review session so previous metadata and playback state cannot leak into it."),
+        PatchNoteEntry(id: "fixed-dock", category: .fixed, title: "Settings navigation dock", detail: "The phone dock is hidden while About and other pushed detail screens are active."),
+        PatchNoteEntry(id: "fixed-files", category: .fixed, title: "Files video selection", detail: "The app declares supported video document types and accepts common movie UTIs in the Files picker."),
+        PatchNoteEntry(id: "patched-storage", category: .patched, title: "Storage reporting", detail: "Storage information uses the app volume's system-reported capacity and handles unavailable values safely."),
+        PatchNoteEntry(id: "patched-thermal", category: .patched, title: "Thermal reporting", detail: "Thermal status is read from the public ProcessInfo API and refreshed when the system reports a thermal-state change."),
+        PatchNoteEntry(id: "improved-notes", category: .improved, title: "Categorised patch notes", detail: "Release notes are grouped into New, Fixed, Patched, Removed and Improved, with a separate older-release tab.")
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(PatchNoteCategory.allCases) { category in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                selectedCategory = category
+                            }
+                        } label: {
+                            Label(category.rawValue, systemImage: category.symbol)
+                                .font(.system(size: 12, weight: .semibold))
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(selectedCategory == category ? VANTATheme.background : VANTATheme.textSecondary)
+                                .background(
+                                    selectedCategory == category ? VANTATheme.cyan : VANTATheme.surface,
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule().stroke(
+                                        selectedCategory == category ? VANTATheme.cyan : VANTATheme.border,
+                                        lineWidth: 1
+                                    )
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selectedCategory == category ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, VANTATheme.pageInset)
+                .padding(.vertical, 12)
+            }
+
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("VANTA STUDIO")
+                            .font(.system(size: 19, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Text("Beta 0.1.0 · Initial Release")
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(VANTATheme.cyan)
+                    }
+                    .padding(.vertical, 6)
+                }
+
+                if selectedCategory == .older {
+                    Section("Previous Releases") {
+                        ContentUnavailableView(
+                            "No Older Releases",
+                            systemImage: "clock.arrow.circlepath",
+                            description: Text("Previous version notes will appear here after the first update.")
+                        )
+                    }
+                } else {
+                    let filtered = entries.filter { $0.category == selectedCategory }
+                    if filtered.isEmpty {
+                        Section {
+                            ContentUnavailableView(
+                                "Nothing in this category",
+                                systemImage: selectedCategory.symbol,
+                                description: Text("There are no \(selectedCategory.rawValue.lowercased()) entries for this release.")
+                            )
+                        }
+                    } else {
+                        Section(selectedCategory.rawValue) {
+                            ForEach(filtered) { entry in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(entry.title)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(VANTATheme.textPrimary)
+                                    Text(entry.detail)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(VANTATheme.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(.vertical, 5)
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+        }
         .background(VANTATheme.background)
         .navigationTitle("Patch Notes")
         .navigationBarTitleDisplayMode(.inline)
