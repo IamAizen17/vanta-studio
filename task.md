@@ -68,8 +68,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
 | ENG-006 | Engine abstraction/capability model | In Progress | Shared engine contracts, runtime capability snapshots, configuration validation, progress events and legal job-state transitions are implemented. 24 contract tests passed in a standalone SwiftPM harness; NOVA capability tests are now added but await iOS CI. Full app compilation and a verified adapter remain pending. |
 | ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
-| ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |
-| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |\n| ENG-010 | ANVIL HandBrake engine proof | Blocked | Separate owner-controlled engine repository; reproducible iOS arm64 build, physical-device scan/encode/cancel/verify, dependency SBOM and qualified GPL distribution review. |\n| ENG-011 | NOVA native engine prototype | In Progress | Added an independent AVAssetReader/AVAssetWriter H.264/AAC MP4 pipeline with runtime VideoToolbox encoder inventory, bounded sample pumping, cancellation, temporary output and independent verification. Await Xcode compilation, simulator tests and physical-device transcode proof. No HandBrake-derived code or ANVIL runtime dependency. |\n| ENG-012 | Dual-engine selection and parity | Backlog | Persist user preference, expose only verified capabilities, preserve engine identity per job, reject unsupported requests without silent fallback, and compare both engines on identical fixtures. |
+| ENG-008 | ANVIL VideoToolbox encoder port | Blocked | For ANVIL only: implement an iOS-specific VideoToolbox backend after the software-only libhb iOS arm64 proof; hardware H.264/HEVC must be runtime-verified and benchmarked on device. NOVA's independent VideoToolbox path is tracked under ENG-011. |
+| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
+| ENG-010 | ANVIL HandBrake engine proof | Blocked | Separate owner-controlled engine repository; reproducible iOS arm64 build, physical-device scan/encode/cancel/verify, dependency SBOM and qualified GPL distribution review. |
+| ENG-011 | NOVA native engine prototype | In Progress | Added an independent AVAssetReader/AVAssetWriter H.264/AAC MP4 pipeline with runtime VideoToolbox encoder inventory, bounded sample pumping, cancellation, temporary output and independent verification. Await Xcode compilation, simulator tests and physical-device transcode proof. No HandBrake-derived code or ANVIL runtime dependency. |
+| ENG-012 | Dual-engine selection and parity | Backlog | Persist user preference, expose only verified capabilities, preserve engine identity per job, reject unsupported requests without silent fallback, and compare both engines on identical fixtures. |
 
 ## Phase 4 — Core media features
 
@@ -359,7 +362,16 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - HandBrake research and documentation proceeded without adding or linking engine code. The Files change and current engine feasibility plan remain unverified by Xcode/macOS CI.
 - The current task-ledger revision carries the `[build-ipa]` marker. The integration-created commit has not started a workflow; a user-authenticated push is required before the IPA can be built. Inspect the actual Actions run and artifact; do not claim a build unless both are returned and verified.
 - The IPA workflow produces an unsigned device IPA, not a TestFlight-signed package.
-\n\n### 2026-12-02 — Dual-engine direction\n\n- Owner requested two selectable local engines: HandBrake-based ANVIL and independently developed native NOVA.\n- Defined a shared app contract, runtime capability gating, explicit engine selection, no silent fallback, independent NOVA implementation, first H.264/AAC scope, identical benchmark fixtures and separate licence inventories.\n- ANVIL source/build changes remain outside the VANTA app repository. NOVA may use HandBrake documentation as architectural reference but must not copy its implementation or depend on ANVIL.\n- Added ENG-010 through ENG-012. ENG-010 remains blocked pending the separate engine repository; ENG-011 is ready for architecture/prototype work.\n- No encoder implementation or physical-device test was performed in this documentation update.\n
+
+
+### 2026-12-02 — Dual-engine direction
+
+- Owner requested two selectable local engines: HandBrake-based ANVIL and independently developed native NOVA.
+- Defined a shared app contract, runtime capability gating, explicit engine selection, no silent fallback, independent NOVA implementation, first H.264/AAC scope, identical benchmark fixtures and separate licence inventories.
+- ANVIL source/build changes remain outside the VANTA app repository. NOVA may use HandBrake documentation as architectural reference but must not copy its implementation or depend on ANVIL.
+- Added ENG-010 through ENG-012. ENG-010 remains blocked pending the separate engine repository; ENG-011 is ready for architecture/prototype work.
+- No encoder implementation or physical-device test was performed in this documentation update.
+
 
 ### 2026-12-02 — NOVA native pipeline implementation
 
