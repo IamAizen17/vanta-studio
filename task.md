@@ -29,9 +29,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 |---|---|---|---|
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
-| FND-003 | Manual IPA builder | In Progress | A `[build-ipa]` commit on test-flight or workflow_dispatch generates the Xcode project, archives on macOS and uploads unsigned IPA; verify with a real workflow run. |
-| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, documentation validation, XcodeGen generation and simulator tests; verify with a real workflow run. |
-| FND-005 | Validate CI YAML and scripts | In Progress | Current workflow YAML and embedded Bash parse locally; Actions XcodeGen generation passed, but corrected scheme discovery and the full iOS job still need a new run. |
+| FND-003 | Manual IPA builder | In Progress | Manual dispatch accepts optional project/scheme and Release/Debug inputs; marked pushes on main/test-flight generate, validate and upload an unsigned IPA with metadata/checksum. Real Actions archive run still required. |
+| FND-004 | Test Run workflow | In Progress | PR/push/manual triggers, repository/credential checks, YAML plus embedded Bash validation, XcodeGen generation, shared-scheme validation and simulator XCTest; verify with a real workflow run. |
+| FND-005 | Validate CI YAML and scripts | In Progress | Workflows now self-validate embedded Bash and retain Xcode/test/archive logs. Latest Actions execution is still unverified; do not mark Done until both simulator and IPA runs succeed. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
 ## Phase 1 — Project and design
@@ -124,6 +124,18 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — Public repository CI and IPA workflow hardening
+
+- Confirmed GitHub repository visibility is `public`; default branch remains `main`.
+- Reworked `.github/workflows/manual-ipa.yml` with manual dispatch inputs for project path, shared scheme and Release/Debug configuration, plus a `[build-ipa]` push trigger on `main` and `test-flight`.
+- Added safe project-path containment checks, ambiguity rejection when multiple projects/workspaces exist, requested-scheme validation, XcodeGen generation, unsigned device archive, app executable/Info.plist validation, IPA ZIP integrity test, build metadata and SHA-256 output, and artifact/log uploads.
+- Removed Bash 4-only `mapfile` usage so the workflow remains compatible with the macOS runner's system Bash 3.2.
+- Reworked `.github/workflows/test-run.yml` to validate required files, workflow YAML, embedded Bash syntax, project target/scheme structure and accidental credential patterns, then generate the project and run XCTest on an available iPhone simulator. Test result bundles and Xcode logs are retained as artifacts.
+- Updated README and `docs/workflow.md` with public Actions usage, unsigned IPA limitations, manual-dispatch default-branch restriction and the marked-push method for building the unmerged PR branch.
+- Updated `docs/bugs-and-limitations.md`; FND-003/004/005 remain In Progress until actual Actions runs complete.
+- Verification: GitHub API read-back confirms all changed workflow/documentation files are committed on `test-flight`. The repository is public and PR #1 remains open/unmerged. Workflow run lookup for the new commits returned no runs; the GitHub connector did not expose a workflow-dispatch action. No Xcode archive, simulator test, signed IPA or physical-device result is claimed.
+- Next: trigger the marked-push workflow through a user-authenticated GitHub push or use Actions manual dispatch once the workflow exists on `main`; inspect actual logs and fix any compiler/archive failures. Continue physical-device validation after obtaining the IPA.
+ 
 ### 2026-12-02 — Media inspection and review
 
 - Added an AVFoundation media inspector that reads positive duration, transformed display dimensions, nominal frame rate, video codec and audio codec/channel/sample-rate details without loading the full video into memory. The filename extension is shown as an extension, not claimed as a parsed container format.
