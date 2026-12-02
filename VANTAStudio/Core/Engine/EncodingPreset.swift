@@ -1,0 +1,113 @@
+import Foundation
+
+enum EncodingPresetPlatform: String, CaseIterable, Identifiable, Sendable {
+    case general, whatsapp, youtube
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .whatsapp: return "WhatsApp"
+        case .youtube: return "YouTube"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .general: return "slider.horizontal.3"
+        case .whatsapp: return "message"
+        case .youtube: return "play.rectangle"
+        }
+    }
+}
+
+struct EncodingPreset: Identifiable, Equatable, Sendable {
+    let id: String
+    let platform: EncodingPresetPlatform
+    let title: String
+    let subtitle: String
+    let detail: String
+    let profile: NOVACompressionProfile
+    let resolution: NOVAOutputResolution
+    let standardFrameRateVideoBitrate: Int?
+    let highFrameRateVideoBitrate: Int?
+    let maximumAudioBitrate: Int?
+    let maximumDuration: TimeInterval?
+    let workflowNote: String?
+
+    func targetVideoBitrate(frameRate: Double?) -> Int? {
+        guard let standardFrameRateVideoBitrate else { return nil }
+        let rate = frameRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 30
+        return rate > 30.5 ? (highFrameRateVideoBitrate ?? standardFrameRateVideoBitrate) : standardFrameRateVideoBitrate
+    }
+}
+
+enum EncodingPresetCatalog {
+    private static let selectionKey = "vanta.encoding-presets.selected-id"
+
+    static let all: [EncodingPreset] = [
+        EncodingPreset(
+            id: "quality-first", platform: .general, title: "Quality First",
+            subtitle: "Preserve source detail",
+            detail: "Keeps the measured source bitrate where possible. Output size may stay similar or increase.",
+            profile: .quality, resolution: .original,
+            standardFrameRateVideoBitrate: nil, highFrameRateVideoBitrate: nil,
+            maximumAudioBitrate: nil, maximumDuration: nil, workflowNote: nil
+        ),
+        EncodingPreset(
+            id: "whatsapp-status-hd", platform: .whatsapp, title: "Status HD · Short",
+            subtitle: "1080p · approximately 29 seconds",
+            detail: "StatusDrop-inspired 1080p H.264 upload budget at about 4 Mbps video with AAC audio. At 29 seconds, estimated output is around 15–16 MB. VANTA preserves source frame rate rather than converting 60 FPS to 30 FPS.",
+            profile: .quality, resolution: .p1080,
+            standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
+            maximumAudioBitrate: 128_000, maximumDuration: 29,
+            workflowNote: "Experimental posting method: send the export to a WhatsApp chat from Gallery and choose HD. Save the received copy, send that saved copy again from Gallery with HD enabled, then forward the newly sent copy to My Status. Avoid editing or trimming inside WhatsApp. This behaviour is undocumented and not guaranteed."
+        ),
+        EncodingPreset(
+            id: "whatsapp-status-full", platform: .whatsapp, title: "Status HD · Full Length",
+            subtitle: "1080p · up to 90 seconds",
+            detail: "Uses the same approximately 4 Mbps H.264 video target for a single Status clip. A 90-second export can approach 45–48 MB. Requires a reliable connection; WhatsApp may still recompress it.",
+            profile: .quality, resolution: .p1080,
+            standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
+            maximumAudioBitrate: 128_000, maximumDuration: 90,
+            workflowNote: "For the experimental quality-preservation workflow, use Gallery → HD chat send → save received copy → Gallery resend in HD → forward the new copy to My Status. WhatsApp does not officially support HD Status uploads, so results vary."
+        ),
+        EncodingPreset(
+            id: "whatsapp-status-compatible", platform: .whatsapp, title: "Status Compatibility",
+            subtitle: "720p · smaller upload",
+            detail: "720p H.264 with a 3 Mbps video ceiling and AAC audio. Intended for a smaller, more conservative upload when connection quality or file size matters.",
+            profile: .quality, resolution: .p720,
+            standardFrameRateVideoBitrate: 3_000_000, highFrameRateVideoBitrate: 3_000_000,
+            maximumAudioBitrate: 128_000, maximumDuration: 90, workflowNote: nil
+        ),
+        EncodingPreset(
+            id: "youtube-1080-sdr", platform: .youtube, title: "YouTube · 1080p SDR",
+            subtitle: "8 Mbps · 12 Mbps above 30 FPS",
+            detail: "MP4 H.264 High, CABAC, frame reordering, 2-second keyframe interval and network-optimized output. Uses YouTube's published SDR bitrate recommendations for 1080p.",
+            profile: .quality, resolution: .p1080,
+            standardFrameRateVideoBitrate: 8_000_000, highFrameRateVideoBitrate: 12_000_000,
+            maximumAudioBitrate: 384_000, maximumDuration: nil,
+            workflowNote: "The source frame rate is preserved. This profile is SDR-oriented; it does not perform HDR-to-SDR tone mapping or guarantee every YouTube bitstream requirement."
+        ),
+        EncodingPreset(
+            id: "youtube-720-sdr", platform: .youtube, title: "YouTube · 720p SDR",
+            subtitle: "5 Mbps · 7.5 Mbps above 30 FPS",
+            detail: "MP4 H.264 High with YouTube's published SDR bitrate recommendations for 720p. Preserves the source frame rate and does not upscale.",
+            profile: .quality, resolution: .p720,
+            standardFrameRateVideoBitrate: 5_000_000, highFrameRateVideoBitrate: 7_500_000,
+            maximumAudioBitrate: 384_000, maximumDuration: nil,
+            workflowNote: "The source frame rate is preserved. This profile does not perform HDR-to-SDR tone mapping."
+        )
+    ]
+
+    static var selectedPresetID: String {
+        let stored = UserDefaults.standard.string(forKey: selectionKey)
+        return all.first(where: { $0.id == stored })?.id ?? "quality-first"
+    }
+
+    static func preset(for id: String) -> EncodingPreset {
+        all.first(where: { $0.id == id }) ?? all[0]
+    }
+
+    static func select(_ preset: EncodingPreset) {
+        UserDefaults.standard.set(preset.id, forKey: selectionKey)
+    }
+}
