@@ -85,6 +85,14 @@ struct MediaLibraryView: View {
             }
         }
         .background(VANTATheme.background.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Text("Swipe left on a video to delete it from your VANTA Library.")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(VANTATheme.textTertiary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(VANTATheme.background)
+        }
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedMedia) { media in
