@@ -485,3 +485,4 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Verification pending: current-head XcodeGen, simulator build and XCTest via GitHub Actions; no local Xcode environment or physical WhatsApp/YouTube upload test is available in this session.
 - Changed files: EncodingPreset.swift, PresetsView.swift, NOVACompressionPlanner.swift, NOVAEngine.swift, NOVACompressionView.swift, HomeView.swift, NOVACompressionPlannerTests.swift, README.md, docs/design.md, docs/engine.md, docs/bugs-and-limitations.md, task.md.
 - Next: run CI, fix any compile/test failures, then validate representative uploads on a physical iPhone.
+- Evidence qualification: StatusDrop's workaround was tested on Android; its iOS behaviour and VANTA's share-sheet approximation remain unverified.
