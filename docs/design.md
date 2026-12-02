@@ -414,3 +414,17 @@ Device Information uses the same editorial hierarchy and grouped-card system as 
 ## NOVA output codec selection
 
 The compressor offers H.264 (AVC) and HEVC (H.265) only when the active device's VideoToolbox encoder inventory reports that codec. H.264 remains the broad-compatibility default when available; HEVC is selected only when supported by the device. Both outputs use MP4 and optional AAC. Codec selection is disabled while encoding, is validated again by NOVA before the job starts, and is verified against the finished file's actual format description before export. Explain that HEVC playback compatibility varies across receiving apps and devices. Never advertise AV1, ProRes or a codec merely because its identifier exists in a shared contract. Physical-device encode and playback testing is required before describing HEVC as production-ready.
+
+## Device Information visual language
+
+Device Information uses the same branded composition as About the App and Licenses. It is a designed content page, not a default grouped iOS settings list.
+
+- Use a branded hero panel with the same deep-surface gradient, subtle cyan/blue line artwork, rounded 24 pt corners, restrained border and left-aligned hierarchy.
+- The hero contains a device symbol, an uppercase cyan eyebrow, the resolved device marketing name, a short description and the current app version/build.
+- Present Device, Hardware and Application as separate grouped cards. Each card uses a small uppercase section label with an SF Symbol, consistent 20 pt corner radius, 18 pt internal padding and a subtle border.
+- Rows use a 20 pt icon column, a secondary-colour label, a trailing primary-colour value, 11 pt vertical padding and subtle dividers. Values use tabular/rounded numerals where useful and remain selectable.
+- The copy-device-report action is a full-width cyan primary control matching the About page's action treatment. Confirm copied state in the label and expose an accessibility hint.
+- Keep the content centred with a 760 pt maximum width on iPad and 20 pt outer inset. The page scrolls naturally on compact iPhone screens.
+- Keep live device values factual. Refresh thermal state when iOS reports a change; do not infer CPU model, free RAM or unsupported hardware features.
+- Respect Dynamic Type, VoiceOver, Reduce Motion and minimum 44 pt hit targets. Do not animate diagnostic values or use decorative motion that competes with the data.
+
