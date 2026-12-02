@@ -13,7 +13,7 @@ struct AudioTrackInspection: Identifiable, Equatable, Sendable {
             details.append("\(channelCount) ch")
         }
 
-        if let sampleRate, sampleRate > 0 {
+        if let sampleRate, sampleRate.isFinite, sampleRate > 0 {
             details.append(String(format: "%.1f kHz", sampleRate / 1_000))
         }
 
@@ -27,7 +27,7 @@ struct MediaInspection: Equatable, Sendable {
     let height: Int
     let frameRate: Double?
     let videoCodec: String
-    let container: String
+    let fileExtension: String
     let audioTracks: [AudioTrackInspection]
     let thumbnailURL: URL?
 
