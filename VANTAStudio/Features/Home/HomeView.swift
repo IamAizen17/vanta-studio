@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 struct HomeView: View {
     let onSelectTab: (AppTab) -> Void
+    @ObservedObject var importModel: MediaImportViewModel
 
-    @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isPhotosPickerPresented = false
     @State private var isFileImporterPresented = false
