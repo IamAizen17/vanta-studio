@@ -1,6 +1,8 @@
 name: Manual IPA Builder
 
 on:
+  push:
+    branches: [test-flight]
   workflow_dispatch:
     inputs:
       project_path:
@@ -27,6 +29,7 @@ concurrency:
 
 jobs:
   build-ipa:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     name: Build unsigned iOS IPA
     runs-on: macos-15
     timeout-minutes: 45
