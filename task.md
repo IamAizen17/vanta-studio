@@ -462,3 +462,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Bumped marketing version to 0.1.2 and build number to 2; updated patch notes and corrected a missing comma in the patch-note entry array discovered during inspection.
 - Device identifiers were cross-checked against maintained Apple hardware-string catalogs and Apple's iPad identification guide. The catalog is a bundled reference and needs periodic maintenance.
 - Verification: source edits only at this point. No current-head XcodeGen, XCTest, simulator, IPA archive or physical-device regression run has been completed. The next marked commit should trigger Test Run and unsigned IPA workflows; inspect both results and artifacts before claiming success.
+
+
+### 2026-12-02 — Beta 0.1.2 compile fixes
+
+- Fixed the device model catalog array separator that prevented Swift compilation.
+- Made the shared AppVersion utility visible to BugReportView.
+- Corrected DeviceInformationSnapshot initializer argument order to match the stored-property declaration.
+- Triggered the Test Run workflow on this branch update and requested a fresh unsigned device IPA using the guarded [build-ipa] commit marker.
+- Verification is pending the new macOS GitHub Actions runs; no successful build, XCTest result or IPA artifact is claimed until those runs complete.
