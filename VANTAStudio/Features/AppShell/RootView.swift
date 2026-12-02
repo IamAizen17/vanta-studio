@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct RootNavigationDepthKey: PreferenceKey {
+struct RootNavigationDepthKey: PreferenceKey {
     static let defaultValue = 0
 
     static func reduce(value: inout Int, nextValue: () -> Int) {
