@@ -40,11 +40,16 @@ jobs:
             docs/bugs-and-limitations.md
             .github/workflows/manual-ipa.yml
             .github/workflows/test-run.yml
+            scripts/prepare-assets.py
+            VANTAStudio/Resources/Brand/VANTABrandMark.png.b64
+            VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
+            VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
           )
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty file: $file"; exit 1; }
             echo "Found $file"
           done
+          python3 scripts/prepare-assets.py --check
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
@@ -122,6 +127,7 @@ jobs:
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
+          python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not generate the app project."; exit 1; }
 
