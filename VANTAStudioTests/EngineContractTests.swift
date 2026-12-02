@@ -19,6 +19,18 @@ final class EngineContractTests: XCTestCase {
         )
     }
 
+    func testHEVCConfigurationPassesWhenHardwareEncoderIsReported() {
+        let capabilities = makeCapabilities(
+            hardwareVideoCodecs: [.hevc],
+            supportedVideoCodecs: [.h264, .hevc]
+        )
+
+        XCTAssertTrue(validate(
+            makeConfiguration(videoCodec: .hevc),
+            capabilities: capabilities
+        ).isEmpty)
+    }
+
     func testExecutionModeMustBeReportedByTheEngine() {
         let capabilities = makeCapabilities(
             supportedExecutionModes: [.automatic]
