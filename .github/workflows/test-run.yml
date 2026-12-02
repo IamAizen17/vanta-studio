@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -RInE -- '(sk_live_[A-Za-z0-9]+|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' --exclude-dir=.git --exclude='*.md' .; then
+          if grep -RInE --exclude-dir=.git --exclude='*.md' -- '(sk_live_[A-Za-z0-9]+|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' .; then
             echo "::error::Potential credential or private key found in repository."
             exit 1
           fi
