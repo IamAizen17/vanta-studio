@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  authenticateRequest,
   readBearerToken,
   verifySupabaseAccessToken
 } = require("../lib/supabase-auth");
@@ -85,4 +86,29 @@ test("fails closed when Supabase is unavailable", async () => {
     status: 503,
     code: "AUTH_PROVIDER_UNAVAILABLE"
   });
+});
+
+test("authenticateRequest rejects missing credentials", async () => {
+  const result = await authenticateRequest({ headers: {} });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 401);
+  assert.equal(result.code, "AUTHENTICATION_REQUIRED");
+});
+
+test("authenticateRequest returns verified user and access token", async () => {
+  const result = await authenticateRequest(
+    { headers: { authorization: "Bearer valid-token" } },
+    {
+      supabaseURL: "https://project.supabase.co",
+      supabaseAnonKey: "anon-key",
+      fetchImpl: async () => new Response(JSON.stringify({
+        id: "verified-user",
+        email: "verified@example.com"
+      }), { status: 200 })
+    }
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.user.id, "verified-user");
+  assert.equal(result.accessToken, "valid-token");
 });
