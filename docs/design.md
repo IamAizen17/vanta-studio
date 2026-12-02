@@ -428,3 +428,6 @@ Device Information uses the same branded composition as About the App and Licens
 - Keep live device values factual. Refresh thermal state when iOS reports a change; do not infer CPU model, free RAM or unsupported hardware features.
 - Respect Dynamic Type, VoiceOver, Reduce Motion and minimum 44 pt hit targets. Do not animate diagnostic values or use decorative motion that competes with the data.
 
+
+
+Platform upload presets for WhatsApp and YouTube remain H.264 because their bitrate and compatibility guidance is authored for H.264 output. Selecting either platform preset automatically returns the codec to H.264 when that encoder is available. HEVC selection is available with General presets only. If H.264 is unavailable, the platform preset is blocked with an explicit explanation rather than silently producing a different codec.
