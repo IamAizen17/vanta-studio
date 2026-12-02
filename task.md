@@ -427,3 +427,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 - Test Run #322 passed repository validation and XcodeGen, then found that the encoding operation's initializer did not accept the progress/event handler. The previous assignment therefore resolved to the stored property itself.
 - Added the event-handler parameter to the operation initializer and passed the callback from the preparation factory. The latest source is committed; a fresh macOS compile/test run is required.
+
+
+### NOVA compile failure from Test Run #326
+
+- CI completed XcodeGen and reached Swift compilation. The only reported compile error was in NOVACompressionPlannerTests: the audio-less test called the local `makePlan()` helper without its required `profile` argument.
+- Fixed the test helper to default to `.quality`, matching the UI's default profile. Removed a duplicate Combine import from NOVACompressionView.swift.
+- Trigger a fresh Test Run and unsigned IPA archive from this commit. No runtime encode or perceptual quality validation has been completed yet.
