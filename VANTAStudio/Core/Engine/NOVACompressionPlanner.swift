@@ -9,7 +9,7 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
 
     var title: String {
         switch self {
-        case .quality: return "Quality First"
+        case .quality: return "Standard"
         case .balanced: return "Balanced"
         case .compact: return "Smaller File"
         }
@@ -17,7 +17,7 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
 
     var subtitle: String {
         switch self {
-        case .quality: return "Preserves source bitrate; size reduction is secondary"
+        case .quality: return "Resolution-aware bitrate targeting with detail retention"
         case .balanced: return "Moderate reduction with detail retention"
         case .compact: return "Stronger reduction; visible quality loss is more likely"
         }
@@ -33,7 +33,7 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
 
     fileprivate var bitsPerPixelPerFrame: Double? {
         switch self {
-        case .quality: return nil
+        case .quality: return 0.14
         case .balanced: return 0.14
         case .compact: return 0.10
         }
@@ -58,6 +58,8 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
 
 enum NOVAOutputResolution: String, CaseIterable, Identifiable, Hashable, Sendable {
     case original
+    case p2160
+    case p1440
     case p1080
     case p720
     case p480
@@ -67,6 +69,8 @@ enum NOVAOutputResolution: String, CaseIterable, Identifiable, Hashable, Sendabl
     var title: String {
         switch self {
         case .original: return "Original"
+        case .p2160: return "4K"
+        case .p1440: return "1440p"
         case .p1080: return "1080p"
         case .p720: return "720p"
         case .p480: return "480p"
@@ -76,6 +80,8 @@ enum NOVAOutputResolution: String, CaseIterable, Identifiable, Hashable, Sendabl
     fileprivate var maximumDimension: Int? {
         switch self {
         case .original: return nil
+        case .p2160: return 3_840
+        case .p1440: return 2_560
         case .p1080: return 1_920
         case .p720: return 1_280
         case .p480: return 854
@@ -147,7 +153,7 @@ enum NOVACompressionPlanner {
             targetVideoBitrate = min(targetVideoBitrate, Double(maximumVideoBitrate))
         }
 
-        if let bitsPerPixel = profile.bitsPerPixelPerFrame {
+        if maximumVideoBitrate == nil, let bitsPerPixel = profile.bitsPerPixelPerFrame {
             let pixelCeiling = Double(dimensions.width) * Double(dimensions.height) * fps * bitsPerPixel
             targetVideoBitrate = min(targetVideoBitrate, pixelCeiling)
         }
