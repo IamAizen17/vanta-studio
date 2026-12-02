@@ -57,7 +57,7 @@ struct AboutView: View {
 
             Section("Resources") {
                 NavigationLink("Patch Notes") {
-                    AboutPlaceholderView(title: "Patch Notes", message: "Release notes will be published with each app version.")
+                    PatchNotesView()
                 }
                 NavigationLink("Device Information") {
                     DeviceInformationView()
@@ -66,7 +66,7 @@ struct AboutView: View {
                     AboutAppView()
                 }
                 NavigationLink("Licenses") {
-                    AboutPlaceholderView(title: "Licenses", message: "Third-party notices will be listed here when dependencies are selected.")
+                    LicensesView()
                 }
                 NavigationLink("Library") {
                     MediaLibraryView()
@@ -130,27 +130,90 @@ struct DeviceInformationView: View {
     }
 }
 
-private struct AboutPlaceholderView: View {
-    let title: String
-    let message: String
+struct PatchNotesView: View {
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("VANTA STUDIO")
+                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                    Text(AppVersion.display)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(VANTATheme.cyan)
+                }
+                .padding(.vertical, 6)
+            }
+
+            Section("What's Included") {
+                Label("Native iPhone and iPad workspace", systemImage: "rectangle.split.2x1")
+                Label("Import videos from Photos and Files", systemImage: "square.and.arrow.down")
+                Label("Private, on-device media library", systemImage: "internaldrive")
+                Label("Video metadata and audio-track inspection", systemImage: "info.circle")
+                Label("Video preview and cached thumbnails", systemImage: "play.rectangle")
+            }
+
+            Section("Not Available in This Beta") {
+                Text("Compression, export, AI enhancement, cloud rendering, accounts and subscriptions are not connected yet. These features will appear in patch notes after their underlying services are implemented and validated.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(VANTATheme.background)
+        .navigationTitle("Patch Notes")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct LicensesView: View {
+    private let appleFrameworks = [
+        "AVFoundation",
+        "AVKit",
+        "CoreMedia",
+        "CoreTransferable",
+        "CryptoKit",
+        "ImageIO",
+        "PhotosUI",
+        "SwiftUI",
+        "UIKit"
+    ]
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "doc.text")
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(VANTATheme.textTertiary)
-            Text(title)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(VANTATheme.textPrimary)
-            Text(message)
-                .font(.system(size: 13))
-                .foregroundStyle(VANTATheme.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
+        List {
+            Section("Apple Platform Frameworks") {
+                ForEach(appleFrameworks, id: \.self) { framework in
+                    Text(framework)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                }
+
+                Text("These frameworks are supplied by Apple and are governed by Apple's applicable developer and platform terms.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
+
+            Section("Third-Party Components") {
+                Text("No third-party Swift packages are currently declared in the app project. Applicable notices will be added here before any third-party dependency is distributed.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
+
+            Section("Encoding Engine") {
+                Text("HandBrake/libhb is a planned candidate and is not bundled in this beta. Its GPL-2.0 licensing and dependency obligations must be reviewed and approved before integration or distribution.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
+
+            Section("Project License") {
+                Text("A project-wide source-code license has not been selected. No open-source license is implied by this screen.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(VANTATheme.textSecondary)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(VANTATheme.background.ignoresSafeArea())
-        .navigationTitle(title)
+        .scrollContentBackground(.hidden)
+        .background(VANTATheme.background)
+        .navigationTitle("Licenses")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
