@@ -20,7 +20,7 @@ enum MediaLibraryError: LocalizedError, Sendable {
         case .insufficientStorage:
             return "There is not enough free storage to import this video. Free up space and try again."
         case .invalidLibraryItem:
-            return "This item is not a regular video file inside the VANTA library."
+            return "This item is not a regular file inside the VANTA local library."
         case .deleteFailed:
             return "VANTA could not remove this video from its local library."
         case .importFailed:

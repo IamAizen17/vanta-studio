@@ -110,7 +110,7 @@ struct MediaLibraryView: View {
         } message: {
             Text("Only the VANTA library copy will be deleted. The original video in Photos or Files remains untouched.")
         }
-        .alert("Library unavailable", isPresented: Binding(
+        .alert("Unable to update library", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {
@@ -126,5 +126,4 @@ struct MediaLibraryView: View {
         mediaToDelete = media
         isDeleteConfirmationPresented = true
     }
-
 }

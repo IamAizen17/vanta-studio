@@ -72,13 +72,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 18 simulator tests pass; physical-device import/inspection validation remains. |
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; Files copies are coordinated, streamed in 1 MiB chunks, cancellable and report byte progress. Storage is preflighted with a safety margin where the platform reports capacity. AVFoundation inspection, thumbnails and review are implemented. 21 simulator tests pass; physical-device import/inspection validation remains. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
 | VID-005 | Queue | Backlog | Local job state persists and recovers. |
 | VID-006 | History | Backlog | Accurate metadata and output comparison. |
-| VID-007 | Local library management | In Progress | User can remove only app-owned regular media files with confirmation; original source files and unrelated paths are protected; thumbnails are invalidated. |
+| VID-007 | Local library management | Done | Library deletion requires confirmation, accepts only regular files directly inside the app-owned library, rejects external paths and symbolic links, preserves the original source, invalidates the thumbnail and refreshes the visible list. Three deletion regression tests pass in Test Run #156. |
 
 ## Phase 5 — Monetisation
 
@@ -131,7 +131,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a destructive confirmation in the Library screen that clearly states the original Photos/Files source is not affected. Added swipe and context-menu entry points plus pull-to-refresh.
 - Deleting a library item also invalidates its cached thumbnail and updates the in-memory list only after the file deletion succeeds.
 - Added tests for successful deletion with original-source preservation, external-path rejection and symbolic-link rejection.
-- Current simulator CI baseline before this change: Test Run #154 passed 18 tests; unsigned Release archive #28 succeeded and the packaged Info.plist/version metadata was inspected. The new deletion slice requires its own simulator and IPA verification.
+- Test Run #156 passed after this implementation: 21 XCTest cases, zero failures (9 media inspection and 12 media library). The three new deletion tests verify successful deletion with original preservation, external-path rejection and symlink rejection.
  
 ### 2026-12-02 — Cancellable, coordinated media import
 
@@ -141,8 +141,8 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a best-effort free-space preflight with a 16 MiB safety margin when the volume reports available capacity, plus a specific insufficient-storage error. Disk-full races remain handled by staging cleanup and source preservation.
 - Added regression coverage for cancellation cleanup/source preservation and exact-content copying of a 3 MiB file.
 - Public Test Run #153 passed repository validation, XcodeGen generation, scheme discovery, simulator build and 18 XCTest cases (9 media inspection, 9 media library), zero failures. xcodebuild test reported TEST SUCCEEDED.
-- The latest previous unsigned archive #26 is valid for the previous source revision; this import change requires a new archive.
-- Physical-device testing of Files provider coordination, Photos import, large videos, storage exhaustion and cancellation remains outstanding.
+- Build iOS IPA #28 successfully archived the cancellable import/storage-preflight revision before library deletion. A fresh marked-push archive is required for the current library-management revision.
+- Physical-device testing of Files provider coordination, Photos import, large videos, storage exhaustion, cancellation, deletion and thumbnail invalidation remains outstanding.
  
 ### 2026-12-02 — Bundle version metadata correction
 
