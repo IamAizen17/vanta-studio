@@ -72,7 +72,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, transformed display dimensions, nominal FPS, video codec and audio track details; cached thumbnails and a media review screen are implemented. File type is inferred from extension. Simulator and physical-device validation remain.
+| VID-001 | Import and inspect media | In Progress | Photos/Files imports preserve source media; AVFoundation reads duration, transformed display dimensions, nominal FPS, video codec and audio track details; cached thumbnails and a media review screen are implemented. File extension is shown separately from container metadata. Simulator and physical-device validation remain. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
@@ -126,13 +126,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ### 2026-12-02 — Media inspection and review
 
-- Added an AVFoundation media inspector that reads duration, transformed display dimensions, nominal frame rate, video codec, container description and audio codec/channel/sample-rate details without loading the full video into memory.
+- Added an AVFoundation media inspector that reads positive duration, transformed display dimensions, nominal frame rate, video codec and audio codec/channel/sample-rate details without loading the full video into memory. The filename extension is shown as an extension, not claimed as a parsed container format.
 - Added bounded 480×270 JPEG preview generation using AVAssetImageGenerator's asynchronous frame API and a SHA-256-keyed cache in the app Caches directory. Thumbnail generation runs in the media-inspector actor and writes to a temporary file before finalization.
 - Added a media review screen with AVPlayer preview, metadata, recoverable inspection errors and a disabled compressor continuation until the local engine is validated.
 - Connected Home recent-media rows and the local Library to cached thumbnails and the review screen.
-- Added seven unit tests for duration formatting/overflow, display resolution/aspect ratio, missing and reported frame rates, and audio-track formatting.
+- Added nine unit tests for duration formatting/overflow, display resolution/aspect ratio, missing and reported frame rates, audio-track formatting and non-finite audio values.
 - Added explicit library-loading states to Home and Library so an asynchronous initial scan is not shown as an empty library.
 - Verification: repository read-backs completed. `swiftc -frontend -parse` passed for local snapshots of the new media model, inspector, review view, thumbnail view and metadata tests. This is syntax parsing only; it does not resolve Apple modules or type-check the iOS target. XcodeGen and xcodebuild are unavailable in this Linux environment, and no GitHub Actions run/status check was returned for the current head. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
+- Corrected cancellation handling for Photos imports, made the Files picker use the broad movie content type, and renamed the Home section to Recent Media.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
 ### 2026-12-02 — Native app foundation
