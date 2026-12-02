@@ -37,7 +37,7 @@ struct PresetsView: View {
                         Text("These profiles prepare a compatible upload. They cannot disable WhatsApp or YouTube server-side processing, and cannot guarantee that a platform will preserve the original file. The StatusDrop workaround is documented from Android testing only; iOS behaviour has not been verified.")
                             .font(.system(size: 12))
                             .foregroundStyle(VANTATheme.textSecondary)
-                        Text("NOVA preserves the source frame rate and does not automatically split long videos. Unsupported duration limits are shown before encoding.")
+                        Text("NOVA preserves the source frame rate and does not automatically split long videos. Duration limits are enforced; output-size limits are estimates, not hard guarantees.")
                             .font(.system(size: 11))
                             .foregroundStyle(VANTATheme.textTertiary)
                     }
@@ -105,6 +105,11 @@ struct PresetsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let maximumDuration = preset.maximumDuration {
                         Text("Maximum source duration: \(Int(maximumDuration)) seconds")
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+                    if let maximumBytes = preset.maximumEstimatedOutputBytes {
+                        Text("Estimated output target: \(ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .file))")
                             .font(.system(size: 10, weight: .medium, design: .rounded))
                             .foregroundStyle(VANTATheme.textTertiary)
                     }
