@@ -139,6 +139,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added VoiceOver grouping and action hints to Home and Library media rows, hid decorative chevrons/empty-state symbols from accessibility, and labelled review loading states and metadata rows.
 - UI-001/UI-005 remain In Progress pending simulator/device layout and accessibility validation.
 - Corrected both GitHub Actions scheme-discovery scripts to parse `workspace.schemes` or `project.schemes`; fixture tests cover both Xcode JSON response shapes.
+- Added a guarded `[build-ipa]` commit-message trigger for the Manual IPA Builder on `test-flight`, so an unsigned device-test IPA can be produced from the PR branch without merging. Ordinary pushes skip the archive job.
 - Added initial Beta 0.1.0 patch notes and a license disclosure page that distinguishes Apple SDK frameworks, absent third-party packages, the unbundled HandBrake candidate and the unselected project license.
 - Added VoiceOver grouping/hints for media rows, hid decorative symbols, and labelled review loading and metadata rows. Full Dynamic Type, contrast and VoiceOver validation remains.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
