@@ -3,8 +3,9 @@ import SwiftUI
 
 @MainActor
 final class NOVACompressionViewModel: ObservableObject {
-    @Published var profile: NOVACompressionProfile = .quality
-    @Published var resolution: NOVAOutputResolution = .original
+    @Published var profile: NOVACompressionProfile
+    @Published var resolution: NOVAOutputResolution
+    @Published private(set) var selectedPresetID: String
     @Published private(set) var progress = 0.0
     @Published private(set) var status = "Ready to compress"
     @Published private(set) var isRunning = false
@@ -25,6 +26,28 @@ final class NOVACompressionViewModel: ObservableObject {
     init(media: ImportedMedia, inspection: MediaInspection) {
         self.media = media
         self.inspection = inspection
+        let preset = EncodingPresetCatalog.preset(for: EncodingPresetCatalog.selectedPresetID)
+        _selectedPresetID = Published(initialValue: preset.id)
+        _profile = Published(initialValue: preset.profile)
+        _resolution = Published(initialValue: preset.resolution)
+    }
+
+    var selectedPreset: EncodingPreset {
+        EncodingPresetCatalog.preset(for: selectedPresetID)
+    }
+
+    var presetDurationWarning: String? {
+        guard let maximumDuration = selectedPreset.maximumDuration,
+              inspection.duration > maximumDuration else { return nil }
+        return "\(selectedPreset.title) supports clips up to \(Int(maximumDuration)) seconds. VANTA does not split videos automatically yet. Choose a full-length profile or trim the source first."
+    }
+
+    func selectPreset(_ preset: EncodingPreset) {
+        guard !isRunning else { return }
+        selectedPresetID = preset.id
+        profile = preset.profile
+        resolution = preset.resolution
+        EncodingPresetCatalog.select(preset)
     }
 
     var plan: NOVACompressionPlan? {
@@ -38,7 +61,9 @@ final class NOVACompressionViewModel: ObservableObject {
             resolution: resolution,
             sourceVideoBitrate: inspection.estimatedVideoBitrate,
             sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
-            audioChannelCount: inspection.audioTracks.first?.channelCount
+            audioChannelCount: inspection.audioTracks.first?.channelCount,
+            maximumVideoBitrate: selectedPreset.targetVideoBitrate(frameRate: inspection.frameRate),
+            maximumAudioBitrate: selectedPreset.maximumAudioBitrate
         )
     }
 
@@ -48,7 +73,7 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isRunning, let plan else { return }
+        guard !isRunning, presetDurationWarning == nil, let plan else { return }
         isRunning = true
         errorMessage = nil
         outputURL = nil
@@ -118,7 +143,7 @@ final class NOVACompressionViewModel: ObservableObject {
                     sourceBytes: media.fileSize,
                     outputBytes: size,
                     createdAt: Date(),
-                    profile: profile.title,
+                    profile: "\(selectedPreset.title) · \(profile.title)",
                     resolution: resolution.title,
                     photosAssetLocalIdentifier: nil,
                     photosSaveError: nil
@@ -216,6 +241,7 @@ struct NOVACompressionView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 sourceCard
+                presetCard
                 qualityCard
                 resolutionCard
                 estimateCard
@@ -257,7 +283,7 @@ struct NOVACompressionView: View {
                     .tracking(1.2)
                     .foregroundStyle(VANTATheme.cyan)
             }
-            Text("Choose a quality-first compression target.")
+            Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
             Text("NOVA re-encodes to H.264 MP4. Quality First preserves the measured source video bitrate where possible, even when that means a similar or larger file. The original is never overwritten.")
@@ -282,6 +308,57 @@ struct NOVACompressionView: View {
                     metric("Original size", value: model.media.formattedFileSize)
                     Spacer()
                     metric("Resolution", value: model.inspection.resolution)
+                }
+            }
+        }
+    }
+
+    private var presetCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionTitle("ENCODING PRESET")
+                Menu {
+                    ForEach(EncodingPresetCatalog.all) { preset in
+                        Button {
+                            model.selectPreset(preset)
+                        } label: {
+                            if model.selectedPresetID == preset.id {
+                                Label(preset.title, systemImage: "checkmark")
+                            } else {
+                                Text(preset.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: model.selectedPreset.platform.symbol)
+                            .foregroundStyle(VANTATheme.cyan)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(model.selectedPreset.title)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                            Text(model.selectedPreset.subtitle)
+                                .font(.system(size: 11))
+                                .foregroundStyle(VANTATheme.textTertiary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.cyan)
+                    }
+                    .contentShape(Rectangle())
+                    .frame(minHeight: 44)
+                }
+                .disabled(model.isRunning)
+                Text(model.selectedPreset.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let workflowNote = model.selectedPreset.workflowNote {
+                    Text(workflowNote)
+                        .font(.system(size: 10))
+                        .foregroundStyle(VANTATheme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -365,9 +442,15 @@ struct NOVACompressionView: View {
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                Text("Estimated size only. Quality First avoids an aggressive bitrate cap. Re-encoding is not lossless, and visual results still depend on the source codec, encoder and scene complexity.")
+                Text("Estimated size only. Platform bitrate values are upload recommendations, not guarantees. Re-encoding is lossy and destination apps may process the video again.")
                     .font(.system(size: 10))
                     .foregroundStyle(VANTATheme.textTertiary)
+                if let warning = model.presetDurationWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(VANTATheme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -455,7 +538,7 @@ struct NOVACompressionView: View {
                     .frame(height: 54)
                     .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .disabled(model.plan == nil)
+                .disabled(model.plan == nil || model.presetDurationWarning != nil)
                 if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 12))
