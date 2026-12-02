@@ -126,6 +126,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — GitHub Actions trigger audit
+
+- Queried the repository Actions run collection for branch `test-flight`. The newest returned Test Run is #236 on an earlier commit and is cancelled; the latest returned IPA workflow is #88 on an earlier non-marker commit and is skipped.
+- No workflow run is associated with the current Files/HandBrake source revision. The GitHub contents-API commits are visible on the branch, but no corresponding push workflow was created for them.
+- The latest task-ledger commit remains marked `[build-ipa]` for an unsigned archive request. A user-authenticated push to `test-flight` is required to create a fresh Actions event; do not treat the older runs as validation of this source revision.
+
+
 
 ### 2026-12-02 — Verification matrix update
 
