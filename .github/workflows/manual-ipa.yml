@@ -32,6 +32,14 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec project.yml
       - name: Show Xcode version
         run: |
           xcodebuild -version
@@ -51,7 +59,7 @@ jobs:
             PROJECTS=()
             WORKSPACES=()
             while IFS= read -r path; do PROJECTS+=("$path"); done < <(find . -maxdepth 5 -name '*.xcodeproj' -print | sort)
-            while IFS= read -r path; do WORKSPACES+=("$path"); done < <(find . -maxdepth 5 -name '*.xcworkspace' -print | sort)
+            while IFS= read -r path; do WORKSPACES+=("$path"); done < <(find . -maxdepth 6 -type d -name '*.xcworkspace' -not -path '*.xcodeproj/*' -print | sort)
             if (( ${#WORKSPACES[@]} > 0 )); then
               PROJECT_PATH="${WORKSPACES[0]}"
             elif (( ${#PROJECTS[@]} > 0 )); then
