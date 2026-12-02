@@ -60,11 +60,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| BE-001 | Supabase schema and migrations | Backlog | Schema, RLS and environment documented/tested. |
+| BE-001 | Supabase schema and migrations | In Progress | Initial migration creates profiles, subscriptions, UTC usage counters, usage events, admin audit records, signup/email triggers, RLS and a restricted admin analytics RPC. Backfill included for existing Auth users. Must be applied and verified against the actual Supabase project before Done. |
 | BE-002 | Supabase Auth | Backlog | Session, sign-in/up, recovery and sign-out work. |
-| BE-003 | Resend integration | Backlog | Server-side send; no API key in client. |
-| BE-004 | Admin role model | Backlog | Server-side role check; non-admin cannot read admin data. |
-| BE-005 | Aggregate analytics | Backlog | Signup, active-user and usage metrics with privacy limits. |
+| BE-003 | Resend integration | Ready | Supabase Auth custom SMTP is the selected path for confirmation and recovery email. Provider setup, verified sender domain, templates and production delivery tests require owner credentials and dashboard access. |
+| BE-004 | Admin role model | In Progress | Database role defaults to user, clients cannot update role, and the admin analytics RPC verifies the actor in SQL before returning aggregate data. Initial admin promotion is a manual SQL-owner action. Audit-write workflows remain. |
+| BE-005 | Aggregate analytics | In Progress | Protected SQL RPC returns exact total/new users, users with recorded usage events, active subscriptions, plan counts and 30-day event counts. Usage-event ingestion and dashboard integration remain. |
 | BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 22 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
 
 ## Phase 3 — Encoding engine
@@ -548,3 +548,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a separate `backend/` Vercel project foundation using Node.js 20 and no runtime dependencies. Added a public liveness endpoint and a protected `/api/v1/me` endpoint that validates bearer tokens with Supabase Auth. Client metadata is not treated as authorization data; private credentials remain Vercel environment variables.
 - Added Node built-in tests for bearer parsing, missing configuration, successful Supabase user validation, invalid sessions and upstream failure.
 - Verification pending: current-head GitHub Actions iOS build/XCTest, backend Node tests and a physical-device Files provider import test. Supabase and Vercel environment configuration have not been supplied, so deployed authentication is not yet active.
+
+
+### 2026-12-03 — Backend foundation expansion
+
+- Added Supabase migration/configuration for profiles, subscriptions, daily usage, usage events and admin audit logs. Added RLS, signup provisioning, existing-user backfill, email synchronization and server-only admin analytics RPC.
+- Added protected account/profile and usage endpoints plus an admin overview endpoint. Admin authorization is enforced inside PostgreSQL and service-role credentials remain server-side.
+- Added Supabase REST helpers and tests for caller-token forwarding, service-role isolation, RPC requests and auth validation.
+- Added Vercel environment and deployment documentation, Supabase CLI migration instructions, initial admin bootstrap procedure, Apple/Google provider setup guidance and Resend SMTP setup guidance.
+- Extended GitHub Actions to run Node 22 syntax checks and backend tests alongside the existing iOS checks.
+- Not marked complete: no Supabase project credentials or Vercel deployment access were provided; migration application, OAuth provider setup, SMTP delivery, iOS auth integration, billing webhooks, R2 signing and cloud/AI workers still require external configuration and implementation.
