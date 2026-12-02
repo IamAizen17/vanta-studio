@@ -76,5 +76,6 @@ struct BugReportView: View {
         .background(VANTATheme.background)
         .navigationTitle("Report a Bug")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: RootNavigationDepthKey.self, value: 1)
     }
 }

@@ -217,6 +217,7 @@ struct StorageManagementView: View {
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Storage Management")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: RootNavigationDepthKey.self, value: 1)
         .task { await model.refresh() }
         .confirmationDialog(
             deleteTarget?.title ?? "Delete item?",
