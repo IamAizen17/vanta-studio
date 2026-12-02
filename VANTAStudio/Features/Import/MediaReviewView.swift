@@ -21,7 +21,9 @@ final class MediaReviewViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            inspection = try await MediaInspector.shared.inspect(media)
+            let result = try await MediaInspector.shared.inspect(media)
+            try Task.checkCancellation()
+            inspection = result
             errorMessage = nil
         } catch is CancellationError {
             return
@@ -167,7 +169,7 @@ struct MediaReviewView: View {
                 metadataRow("Resolution", value: inspection.resolution)
                 metadataRow("Nominal FPS", value: inspection.formattedFrameRate)
                 metadataRow("Video codec", value: inspection.videoCodec)
-                metadataRow("File type", value: inspection.container)
+                metadataRow("File extension", value: inspection.fileExtension)
                 metadataRow(
                     "Audio",
                     value: inspection.audioTracks.isEmpty
