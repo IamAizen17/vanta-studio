@@ -379,3 +379,8 @@ YouTube profiles:
 - AVAssetWriter is asked to optimize MP4 for network use. The current adapter does not expose every YouTube bitstream requirement (including explicit B-frame count, closed-GOP control, no-edit-list control or HDR tone mapping); profiles are upload-oriented, not a formal conformance guarantee.
 
 The preset is applied through NOVA's existing bitrate planner and AVAssetWriter configuration. A preset's duration limit is validated before the encode action is enabled. Custom user-authored preset persistence/import/export remains a separate task.
+
+- Status HD · Short: 1080p H.264, approximately 4 Mbps video, AAC up to 128 kbps, source duration limited to 29 seconds and a 15.8 MB estimated output target.
+- Status HD · Full Length: 1080p H.264 at approximately 4 Mbps, up to 89 seconds and a 60 MB estimated output target.
+- Status Compatibility: 720p H.264 at approximately 1.9 Mbps, up to 59 seconds and a 15.8 MB estimated output target.
+- These are VANTA bitrate-targeted approximations of StatusDrop's x264 CRF 23/24 profiles, not identical encodes. Duration is enforced; file size is estimated and is not a hard post-encode cap.
