@@ -414,3 +414,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Connected the media review screen to the NOVA compressor. The original source is never overwritten; exports are written to the app's Documents/NOVA Exports directory.
 - Added planner unit tests for portrait sizing, no-upscale behaviour, audio-less media and invalid input.
 - Verification remains pending: no Xcode/iOS SDK in the current environment. The next macOS Test Run must compile and run the new XCTest cases; physical-device encode tests are still required before NOVA can be called production-ready.
+
+
+## NOVA compression workflow checkpoint
+
+- Added a quality-first compression planner with High quality, Balanced and Smaller file profiles. The estimate is derived from source file size, duration, frame rate and selected output dimensions; it is an estimate, not a guaranteed output size or perceptual-quality measurement. High quality is the default.
+- Added an iPhone/iPad SwiftUI compression screen connected to NOVA, with original/1080p/720p/480p output sizing, progress, cancellation, actual output size comparison and ShareLink.
+- Connected the media review screen to the NOVA compressor. The original source is never overwritten; exports are written to the app's Documents/NOVA Exports directory.
+- Added planner unit tests for portrait sizing, no-upscale behaviour, audio-less media and invalid input. NOVA rejects multi-video and multi-audio inputs rather than silently discarding tracks. Added H.264 CABAC and a two-second maximum keyframe interval.
+- Verification remains pending: no Xcode/iOS SDK in the current environment. The next macOS Test Run must compile and run the new XCTest cases; physical-device encode tests are still required before NOVA can be called production-ready.

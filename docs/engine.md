@@ -317,3 +317,16 @@ NOVA v0.1 intentionally supports H.264 MP4 and optional AAC audio with automatic
 Two runtime inventory tests were added in `VANTAStudioTests/NOVAEngineTests.swift`. They have not yet been executed by Xcode. The existing standalone Linux SwiftPM contract harness does not compile this AVFoundation/VideoToolbox implementation.
 
 ANVIL implementation remains blocked until the owner supplies a separate engine repository. The connected GitHub integration currently has no repository-creation action. Keep all HandBrake source, derived patches, build scripts and dependency source out of this app repository.
+
+
+## 17. NOVA compression workflow checkpoint
+
+NOVA now has a first end-to-end app workflow on the working branch. The media review screen opens a dedicated SwiftUI compressor. Users can select High quality, Balanced or Smaller file, retain the original resolution or downscale to 1080p/720p/480p, inspect an estimated output size, start/cancel encoding and share the completed MP4.
+
+The planner derives a conservative target bitrate from the imported file's average bitrate (file bytes and duration), the selected profile, output pixel count and nominal frame rate. The high-quality profile is the default and targets 92% of the estimated source video bitrate, subject to a resolution/frame-rate ceiling. Audio is re-encoded to AAC at a capped bitrate. This is bitrate targeting, not a perceptual quality guarantee or a CRF-equivalent rate-control mode. Actual output size and visual quality depend on the source, motion, codec, encoder implementation and device.
+
+NOVA currently supports a single H.264 video track, at most one AAC audio track, MP4 output, automatic system encoder selection and source frame-rate preservation. It does not preserve subtitles, multiple audio/video tracks, HDR metadata or all source metadata. It does not yet provide HEVC, passthrough, frame-rate conversion, explicit software/hardware selection or custom encoder tuning. Multi-track video/audio inputs are rejected rather than silently dropping extra tracks.
+
+The app writes output into its Documents/NOVA Exports directory and never overwrites the source. If the actual output is not smaller, the UI reports that fact rather than claiming a successful size reduction.
+
+**Verification gate:** planner XCTest cases are added, but the new source has not yet been compiled or tested by Xcode. A successful macOS Test Run is required, followed by real-device tests using high/low bitrate, portrait/landscape, variable-frame-rate, audio/no-audio, multi-track, HDR, long-duration and cancellation samples. Compare actual file size and inspect visual/audio quality at matched playback conditions before enabling this as a stable feature.
