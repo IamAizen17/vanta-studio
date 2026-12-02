@@ -17,6 +17,15 @@ enum EncodingPresetPlatform: String, CaseIterable, Identifiable, Hashable, Senda
         case .youtube: return "play.rectangle"
         }
     }
+
+    var compatibleVideoCodecs: [EngineVideoCodec] {
+        switch self {
+        case .general:
+            return EngineVideoCodec.allCases
+        case .whatsapp, .youtube:
+            return [.h264]
+        }
+    }
 }
 
 struct EncodingPreset: Identifiable, Equatable, Sendable {
