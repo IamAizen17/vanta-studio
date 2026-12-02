@@ -46,7 +46,7 @@ enum NOVAEngineError: LocalizedError, Sendable {
         case .writerCreationFailed:
             return "NOVA could not prepare the MP4 output."
         case .unsupportedVideoEncoder:
-            return "This device does not currently expose an H.264 video encoder."
+            return "This device does not currently expose the selected video encoder."
         case .unsupportedAudioConfiguration:
             return "The selected audio configuration is not supported by NOVA."
         case .mediaReadFailed:
@@ -56,7 +56,7 @@ enum NOVAEngineError: LocalizedError, Sendable {
         case .outputVerificationFailed:
             return "The exported file did not pass media verification."
         case .invalidOutputDimensions:
-            return "NOVA requires even output dimensions of at least 32 pixels for H.264 encoding."
+            return "NOVA requires even output dimensions of at least 32 pixels for 4:2:0 video encoding."
         }
     }
 }
@@ -78,15 +78,21 @@ enum NOVAEncoderInventory {
                     continue
                 }
 
-                let codec = codecNumber.uint32Value
-                guard codec == kCMVideoCodecType_H264 else {
+                let codecNumberValue = codecNumber.uint32Value
+                let videoCodec: EngineVideoCodec
+                switch codecNumberValue {
+                case kCMVideoCodecType_H264:
+                    videoCodec = .h264
+                case kCMVideoCodecType_HEVC:
+                    videoCodec = .hevc
+                default:
                     continue
                 }
 
                 if hardwareNumber.boolValue {
-                    hardwareCodecs.insert(.h264)
+                    hardwareCodecs.insert(videoCodec)
                 } else {
-                    softwareCodecs.insert(.h264)
+                    softwareCodecs.insert(videoCodec)
                 }
             }
         }
@@ -94,7 +100,7 @@ enum NOVAEncoderInventory {
         let supported = hardwareCodecs.union(softwareCodecs)
         return EngineCapabilities(
             engineIdentifier: "nova",
-            engineVersion: "0.1.0",
+            engineVersion: "0.2.0",
             supportedContainers: supported.isEmpty ? [] : [.mp4],
             supportedVideoCodecs: supported,
             softwareVideoCodecs: softwareCodecs,
@@ -184,7 +190,7 @@ actor NOVAEngine: EncodingEngine {
         guard issues.isEmpty else {
             throw EncodingConfigurationError(issues: issues)
         }
-        guard currentCapabilities.supportedVideoCodecs.contains(.h264) else {
+        guard currentCapabilities.supportedVideoCodecs.contains(request.configuration.videoCodec) else {
             throw NOVAEngineError.unsupportedVideoEncoder
         }
         guard request.configuration.audioMode == .none ||
@@ -350,15 +356,24 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         )
         videoReaderOutput.alwaysCopiesSampleData = false
 
-        let compressionProperties: [String: Any] = [
-            AVVideoAverageBitRateKey: request.configuration.averageVideoBitrate,
-            AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-            AVVideoAllowFrameReorderingKey: true,
-            AVVideoMaxKeyFrameIntervalDurationKey: 2,
-            AVVideoH264EntropyModeKey: AVVideoH264EntropyModeCABAC
+        var compressionProperties: [String: Any] = [
+            AVVideoAverageBitRateKey: request.configuration.averageVideoBitrate
         ]
+        let outputCodec: AVVideoCodecType
+        switch request.configuration.videoCodec {
+        case .h264:
+            outputCodec = .h264
+            compressionProperties[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
+            compressionProperties[AVVideoAllowFrameReorderingKey] = true
+            compressionProperties[AVVideoMaxKeyFrameIntervalDurationKey] = 2
+            compressionProperties[AVVideoH264EntropyModeKey] = AVVideoH264EntropyModeCABAC
+        case .hevc:
+            outputCodec = .hevc
+            compressionProperties[AVVideoAllowFrameReorderingKey] = true
+            compressionProperties[AVVideoMaxKeyFrameIntervalDurationKey] = 2
+        }
         let videoSettings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoCodecKey: outputCodec,
             AVVideoWidthKey: encodedWidth,
             AVVideoHeightKey: encodedHeight,
             AVVideoCompressionPropertiesKey: compressionProperties
@@ -596,8 +611,15 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 .preferredTransform,
                 .formatDescriptions
             )
+            let expectedCodecSubtype: FourCharCode
+            switch request.configuration.videoCodec {
+            case .h264:
+                expectedCodecSubtype = kCMVideoCodecType_H264
+            case .hevc:
+                expectedCodecSubtype = kCMVideoCodecType_HEVC
+            }
             guard descriptions.contains(where: {
-                CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_H264
+                CMFormatDescriptionGetMediaSubType($0) == expectedCodecSubtype
             }) else {
                 throw NOVAEngineError.outputVerificationFailed
             }
