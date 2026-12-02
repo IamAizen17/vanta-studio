@@ -187,12 +187,20 @@ private struct DeviceInformationSnapshot {
             storage = nil
         }
 
-        let totalBytes = storage?.volumeTotalCapacity.map(Int64.init)
+        let totalBytes: Int64?
+        if let capacity = storage?.volumeTotalCapacity {
+            totalBytes = Int64(capacity)
+        } else {
+            totalBytes = nil
+        }
+
         let availableBytes: Int64?
         if let importantCapacity = storage?.volumeAvailableCapacityForImportantUsage {
             availableBytes = importantCapacity
+        } else if let capacity = storage?.volumeAvailableCapacity {
+            availableBytes = Int64(capacity)
         } else {
-            availableBytes = storage?.volumeAvailableCapacity.map(Int64.init)
+            availableBytes = nil
         }
 
         func formattedBytes(_ value: Int64?) -> String {
