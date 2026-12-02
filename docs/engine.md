@@ -71,7 +71,54 @@ For newer iOS versions, evaluate `BGContinuedProcessingTask` for user-initiated 
 
 Evidence: [HandBrake VideoToolbox documentation](https://handbrake.fr/docs/en/latest/technical/video-videotoolbox.html), [HandBrake 1.11.2 libhb API reference](https://fossies.org/dox/HandBrake-1.11.2-source/handbrake_8h.html), [Apple VideoToolbox](https://developer.apple.com/documentation/VideoToolbox), [Apple VTCompressionSession](https://developer.apple.com/documentation/VideoToolbox/VTCompressionSession), [Apple long-running iOS tasks](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados).
 
-## 2.3 Intended technology
+## 2.3 HandBrake 1.11.2 iOS port findings
+
+This section records direct source inspection of the pinned 1.11.2 tag. These are source-level findings, not a successful iOS build.
+
+### Confirmed build-system gaps
+
+- `make/include/main.defs` selects the `macosx` platform module for Darwin/Xcode builds. `libhb/module.defs` adds every `libhb/platform/macosx/*.c`, `*.m` and `shaders/*.metal` source to libhb whenever `HOST.system=darwin`. There is no `platform/ios` source directory or iOS-specific platform selection in this tag.
+- `make/include/gcc.defs` generates `-mmacosx-version-min` for Darwin. The configure option help describes `--sysroot` as macOS-only, and the deployment-target option is associated with Xcode builds. There is no first-class iPhoneOS SDK/deployment-target setting. A valid iOS build therefore needs a controlled build-system patch or an external build driver that injects the iOS target triple, iPhoneOS SDK sysroot and deployment target into every C, C++ and dependency compile/link invocation.
+- The Darwin module graph is broader than the first product target. `make/include/main.defs` adds dav1d, SVT-AV1, zimg, FFmpeg and DVD/Blu-ray libraries, while the Darwin branch adds additional libraries including x264, subtitle/font libraries and audio/video dependencies. `libhb/module.defs` declares a large transitive dependency list. The initial iOS build must explicitly prune unsupported/unneeded modules and compile-time feature references, rather than build the desktop dependency set and hope the linker discards it.
+- The Darwin FFmpeg configuration enables VideoToolbox hardware decode paths, but its configured encoder list is explicitly curated after `--disable-encoders`. The HandBrake VideoToolbox encoder is a separate libhb work object in `libhb/platform/macosx/encvt.c`, not an assumption that FFmpeg's VideoToolbox decoder flags provide an encoder.
+- The Darwin default disables HandBrake's FFmpeg AAC selection. The existing Apple AAC work object is in `libhb/platform/macosx/encca_aac.c` and imports AudioToolbox and CoreAudio headers. The first iOS proof must deliberately choose an iOS-SDK-compatible AAC path. The candidate is FFmpeg's native AAC encoder, enabled explicitly in HandBrake configuration, subject to successful arm64 link and output validation.
+- `libhb/ports.c` includes CoreServices and `IOKit/pwr_mgt/IOPMLib.h` under the broad `__APPLE__` macro and calls IOPM power-assertion functions. That is a macOS power-management implementation, not an iOS app background-execution policy. Isolate it behind an OS-specific platform interface. iOS must not link against macOS IOPM or pretend a desktop sleep assertion guarantees background encoding.
+- `libhb/work.c` selects the VideoToolbox encoder for Apple builds and includes `platform/macosx/vt_common.h` under `__APPLE__`. The current work-object registration and source selection are coupled to the macOS platform directory and need a clean Apple-platform abstraction or an iOS-specific implementation.
+- `libhb/platform/macosx/vt_common.c` contains macOS-specific availability checks for encoder quality and multipass behaviour. An iOS port must use iOS API availability and query the actual encoder/property dictionaries at the requested dimensions. It must not copy macOS version assumptions to iOS.
+
+### First build configuration
+
+The first build should be a **static, software-only libhb** with no GUI, CLI, Metal shaders, optical-disc support, background power assertion, x265, AV1, VP9, subtitle/font stack or unused filters. Keep only the demux/decode, scale/format, H.264 software encoder, AAC audio encoder, MP4 muxer and required synchronization/timing code. Keep FDK AAC disabled. Keep one active encode.
+
+The macOS build runner must use Xcode's iPhoneOS SDK and Apple Clang with a target equivalent to `arm64-apple-ios16.0`. All contrib libraries must receive the same target triple, sysroot, deployment target and static-link policy. Host-built tools may run on the macOS runner, but no host architecture library may leak into the iOS archive. Record Xcode, SDK, Clang, Python, CMake/Autotools and source revisions in the build manifest.
+
+Do not publish a build command as reproducible until it has run from a clean checkout twice and the resulting archive's architecture, platform load commands, linked symbols and dependency closure have been inspected. The current upstream configure defaults are not a valid iOS build recipe.
+
+### Build and runtime proof sequence
+
+1. Patch the build graph for an explicit `iphoneos-arm64` target and a deliberately small module/feature matrix.
+2. Build every retained dependency as an arm64 iOS static library from pinned source and verified checksums. Generate a machine-readable dependency/licence inventory.
+3. Build libhb static with no desktop platform modules or Metal assets. Confirm exported symbols and unresolved references.
+4. Link a minimal iOS host app against the static archive and required Apple frameworks. Launch on a physical device.
+5. Scan a known MP4, submit one H.264/AAC job, write to a unique temporary destination, then inspect the completed file independently with AVFoundation. Check video/audio tracks, codec, dimensions, duration, timestamps and decodability.
+6. Cancel during scan, encode and finalization. Confirm worker threads stop, callbacks are drained, C handles are closed, temporary outputs are removed and source bytes remain unchanged.
+7. Measure wall time, peak resident memory, CPU, output size, energy and thermal state on the owner's iPhone 11 before attempting hardware encoder work.
+
+### App-side engine contract implemented
+
+VANTA now has a platform-independent contract layer in `VANTAStudio/Core/Engine/EngineContracts.swift`. It defines MP4 output, H.264/HEVC identifiers, AAC/passthrough/no-audio modes, software/hardware/automatic execution selection, immutable requests, engine capability snapshots, typed validation issues, progress events and legal job-state transitions.
+
+Capability validation requires every advertised video codec to map to at least one real software or hardware implementation. It rejects unsupported codecs, unavailable execution modes, invalid bitrates, audio settings that do not match the selected audio mode, missing source audio, odd/too-small YUV420 output dimensions, output sizes/FPS above reported engine limits and malformed capability snapshots. The contract intentionally contains no default capability snapshot and no fake engine implementation. No compression UI may advertise a capability until a concrete adapter reports it.
+
+The contract and its 24 focused tests passed in a standalone Swift Package harness using Swift 6.2.1 in Swift 5 language mode on Linux. This is a domain-logic check only. The tests have not yet run in Xcode or on iOS, and the protocol is not connected to a working encoder.
+
+### Current blocker and ownership boundary
+
+The connected GitHub account does not currently expose the separate owner-controlled engine repository described in the distribution direction. Keep the HandBrake port/build driver and any GPL-derived source changes in that owner-controlled engine repository. Do not copy upstream HandBrake source into the VANTA app repository. VANTA may keep the neutral app-side contract, but do not link or bundle libhb until the separate source repository is available, the iOS arm64 proof passes, and the exact GPL linkage/corresponding-source model receives qualified review.
+
+Evidence inspected: [HandBrake 1.11.2 main module selection](https://github.com/HandBrake/HandBrake/blob/1.11.2/make/include/main.defs), [libhb platform source selection](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/module.defs), [Darwin compiler flags](https://github.com/HandBrake/HandBrake/blob/1.11.2/make/include/gcc.defs), [configure options](https://github.com/HandBrake/HandBrake/blob/1.11.2/make/configure.py), [Apple platform power calls](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/ports.c), [libhb work-object routing](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/work.c), [VideoToolbox encoder](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/platform/macosx/encvt.c), [VideoToolbox availability](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/platform/macosx/vt_common.c), [Apple AAC encoder](https://github.com/HandBrake/HandBrake/blob/1.11.2/libhb/platform/macosx/encca_aac.c), [FFmpeg module configuration](https://github.com/HandBrake/HandBrake/blob/1.11.2/contrib/ffmpeg/module.defs).
+
+## 2.4 Intended technology
 
 ### HandBrake
 
