@@ -176,15 +176,20 @@ private struct DeviceInformationSnapshot {
 
         let fileManager = FileManager.default
         let storageURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
-        let storage = try? storageURL?.resourceValues(forKeys: [
-            .volumeTotalCapacityKey,
-            .volumeAvailableCapacityForImportantUsageKey,
-            .volumeAvailableCapacityKey
-        ])
+        let storage: URLResourceValues?
+        if let storageURL {
+            storage = try? storageURL.resourceValues(forKeys: [
+                .volumeTotalCapacityKey,
+                .volumeAvailableCapacityForImportantUsageKey,
+                .volumeAvailableCapacityKey
+            ])
+        } else {
+            storage = nil
+        }
 
-        let totalBytes = storage??.volumeTotalCapacity.map(Int64.init)
-        let availableBytes = storage??.volumeAvailableCapacityForImportantUsage
-            ?? storage??.volumeAvailableCapacity
+        let totalBytes = storage?.volumeTotalCapacity.map(Int64.init)
+        let availableBytes = storage?.volumeAvailableCapacityForImportantUsage
+            ?? storage?.volumeAvailableCapacity
 
         func formattedBytes(_ value: Int64?) -> String {
             guard let value, value >= 0 else { return "Unavailable" }
@@ -355,21 +360,38 @@ struct PatchNotesView: View {
 
                 if selectedCategory == .older {
                     Section("Previous Releases") {
-                        ContentUnavailableView(
-                            "No Older Releases",
-                            systemImage: "clock.arrow.circlepath",
-                            description: Text("Previous version notes will appear here after the first update.")
-                        )
+                        VStack(spacing: 8) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.system(size: 24))
+                                .foregroundStyle(VANTATheme.textTertiary)
+                            Text("No Older Releases")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                            Text("Previous version notes will appear here after the first update.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(VANTATheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
                     }
                 } else {
                     let filtered = entries.filter { $0.category == selectedCategory }
                     if filtered.isEmpty {
                         Section {
-                            ContentUnavailableView(
-                                "Nothing in this category",
-                                systemImage: selectedCategory.symbol,
-                                description: Text("There are no \(selectedCategory.rawValue.lowercased()) entries for this release.")
-                            )
+                            VStack(spacing: 8) {
+                                Image(systemName: selectedCategory.symbol)
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                                Text("Nothing in this category")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(VANTATheme.textPrimary)
+                                Text("There are no \(selectedCategory.rawValue.lowercased()) entries for this release.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(VANTATheme.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
                         }
                     } else {
                         Section(selectedCategory.rawValue) {
