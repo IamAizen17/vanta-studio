@@ -13,6 +13,7 @@ enum NOVAEngineError: LocalizedError, Sendable {
     case outputAlreadyExists
     case outputDirectoryUnavailable
     case noVideoTrack
+    case unsupportedVideoConfiguration
     case readerCreationFailed
     case writerCreationFailed
     case unsupportedVideoEncoder
@@ -38,6 +39,8 @@ enum NOVAEngineError: LocalizedError, Sendable {
             return "The selected output folder is unavailable."
         case .noVideoTrack:
             return "The selected file does not contain a readable video track."
+        case .unsupportedVideoConfiguration:
+            return "NOVA currently supports one video track per source file."
         case .readerCreationFailed:
             return "NOVA could not prepare the source video for reading."
         case .writerCreationFailed:
@@ -290,8 +293,11 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
         guard let videoTrack = videoTracks.first else {
             throw NOVAEngineError.noVideoTrack
         }
+        guard videoTracks.count == 1 else {
+            throw NOVAEngineError.unsupportedVideoConfiguration
+        }
 
-        let (naturalSize, preferredTransform) = try await videoTrack.load(
+        let preferredTransform = try await videoTrack.load(.preferredTransform) = try await videoTrack.load(
             .naturalSize,
             .preferredTransform
         )
@@ -353,7 +359,9 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
 
         let compressionProperties: [String: Any] = [
             AVVideoAverageBitRateKey: request.configuration.averageVideoBitrate,
-            AVVideoAllowFrameReorderingKey: true
+            AVVideoAllowFrameReorderingKey: true,
+            AVVideoMaxKeyFrameIntervalDurationKey: 2,
+            AVVideoH264EntropyModeKey: AVVideoH264EntropyModeCABAC
         ]
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
@@ -376,7 +384,8 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
 
         if request.configuration.audioMode == .aac {
             let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-            guard let audioTrack = audioTracks.first,
+            guard audioTracks.count == 1,
+                  let audioTrack = audioTracks.first,
                   let audioBitrate = request.configuration.averageAudioBitrate else {
                 throw NOVAEngineError.unsupportedAudioConfiguration
             }

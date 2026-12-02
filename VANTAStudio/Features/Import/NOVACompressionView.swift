@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 @MainActor
@@ -184,10 +185,10 @@ struct NOVACompressionView: View {
                     .tracking(1.2)
                     .foregroundStyle(VANTATheme.cyan)
             }
-            Text("Compress without throwing away the detail.")
+            Text("Choose a quality-first compression target.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to H.264 MP4, preserves the source frame rate and keeps the original file untouched.")
+            Text("NOVA re-encodes to H.264 MP4, targets a smaller bitrate, preserves the source frame rate and never overwrites the original.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
@@ -274,7 +275,6 @@ struct NOVACompressionView: View {
                         Text(model.plan.map { ByteCountFormatter.string(fromByteCount: $0.estimatedOutputBytes, countStyle: .file) } ?? "Unavailable")
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .foregroundStyle(VANTATheme.textPrimary)
-                            .contentTransition(.numericText())
                     }
                     Spacer()
                     if let savings = model.estimatedSavings {
