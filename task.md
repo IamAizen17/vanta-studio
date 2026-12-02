@@ -30,7 +30,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
 | FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
 | FND-003 | Manual IPA builder | Done | A marked push on test-flight generated and uploaded a verified unsigned IPA artifact. Manual dispatch is configured but its Run button remains unavailable until the workflow exists on the default branch. |
-| FND-004 | Test Run workflow | Done | Public Actions Test Run #153 completed repository checks, XcodeGen generation, scheme discovery, simulator build and all 18 XCTest cases with zero failures. |
+| FND-004 | Test Run workflow | Done | Public Actions Test Run #157 completed repository checks, XcodeGen, scheme discovery, simulator build and all 21 XCTest cases with zero failures. |
 | FND-005 | Validate CI YAML and scripts | Done | Public Actions validation passed workflow YAML, embedded Bash, project structure, Info.plist configuration and credential-pattern checks on the current head. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
@@ -44,7 +44,8 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
-| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |\n| UI-006 | App icon and brand identity | In Progress | Custom 1024 × 1024 VANTA icon and matching Home header mark are generated into Xcode asset catalogs; Test Run must compile the asset catalog before this is Done. No IPA rebuild solely for routine UI checks. |
+| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |
+| UI-006 | App icon and brand identity | In Progress | Custom 1024 × 1024 VANTA icon and matching Home header mark are generated into Xcode asset catalogs; Test Run must compile the asset catalog before this is Done. No IPA rebuild solely for routine UI checks. |
 
 ## Phase 2 — Backend
 
