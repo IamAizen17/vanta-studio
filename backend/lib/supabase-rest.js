@@ -28,11 +28,12 @@ function queryString(query) {
   return params.toString();
 }
 
-async function request(endpoint, headers, method = "GET", fetchImpl = fetch) {
+async function request(endpoint, headers, method = "GET", fetchImpl = fetch, body) {
   try {
     const response = await fetchImpl(endpoint, {
       method,
-      headers,
+      headers: body === undefined ? headers : { ...headers, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(8000)
     });
 
@@ -66,6 +67,24 @@ async function supabaseUserRequest(accessToken, table, query, method = "GET", fe
   }, method, fetchImpl);
 }
 
+async function supabaseAdminRPC(functionName, payload, fetchImpl = fetch) {
+  const config = getConfig();
+  if (!config.ok || !config.serviceRoleKey) {
+    return { ok: false, status: 503, code: "SUPABASE_ADMIN_NOT_CONFIGURED" };
+  }
+
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(functionName)) {
+    return { ok: false, status: 400, code: "INVALID_RPC_NAME" };
+  }
+
+  const endpoint = new URL(`/rest/v1/rpc/${functionName}`, config.base);
+  return request(endpoint, {
+    apikey: config.serviceRoleKey,
+    Authorization: `Bearer ${config.serviceRoleKey}`,
+    Accept: "application/json"
+  }, "POST", fetchImpl, payload);
+}
+
 async function supabaseAdminRequest(table, query, method = "GET", fetchImpl = fetch) {
   const config = getConfig();
   if (!config.ok || !config.serviceRoleKey) {
@@ -82,4 +101,4 @@ async function supabaseAdminRequest(table, query, method = "GET", fetchImpl = fe
   }, method, fetchImpl);
 }
 
-module.exports = { supabaseAdminRequest, supabaseUserRequest };
+module.exports = { supabaseAdminRPC, supabaseAdminRequest, supabaseUserRequest };
