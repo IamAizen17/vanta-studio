@@ -112,6 +112,7 @@ struct HomeView: View {
                     .font(.system(size: 23, weight: .bold, design: .rounded))
                     .tracking(0.5)
                     .foregroundStyle(VANTATheme.textPrimary)
+                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.12 : 0.02), radius: brandGlow ? 12 : 2)
 
                 Text("Precision video processing")
                     .font(.system(size: 10, weight: .medium))

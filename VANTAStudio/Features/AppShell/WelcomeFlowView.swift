@@ -38,9 +38,9 @@ struct WelcomeFlowView: View {
             id: 2,
             eyebrow: "YOUR PRIVACY",
             title: "Your media stays yours",
-            detail: "This beta processes media locally on your device. VANTA does not currently require an account or upload your videos to a VANTA server.",
+            detail: "This beta processes media on your device. Imported copies and exports stay in VANTA's app storage; iOS device backup settings may also apply. VANTA does not currently upload videos to its own servers.",
             symbol: "lock.shield",
-            points: ["Imported copies stay in VANTA's local app storage", "Photos access is requested by iOS when needed", "Bug reports are shared by you, not sent automatically"]
+            points: ["Photos access is controlled by iOS permissions", "No VANTA account or cloud rendering is active in this beta", "Bug reports leave the device only when you share them"]
         )
     ]
 

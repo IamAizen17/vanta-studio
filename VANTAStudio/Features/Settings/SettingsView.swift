@@ -464,6 +464,12 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "5", title: "0.1.2 (5)", entries: [
+            PatchNoteEntry(id: "b5-new-onboarding", category: .new, title: "First-launch introduction", detail: "A guided welcome, product overview and data-handling explanation now appear the first time VANTA is opened."),
+            PatchNoteEntry(id: "b5-new-clear-history", category: .new, title: "Clear History", detail: "Settings can clear local compression history records without deleting exported videos or Photos copies."),
+            PatchNoteEntry(id: "b5-improved-brand", category: .improved, title: "Animated VANTA branding", detail: "The Home wordmark now has a restrained animated glow."),
+            PatchNoteEntry(id: "b5-improved-motion", category: .improved, title: "Smoother page transitions", detail: "Tab changes and onboarding steps use eased transitions with reduced-motion support.")
+        ]),
         PatchNoteRelease(id: "4", title: "0.1.2 (4)", entries: [
             PatchNoteEntry(id: "b4-fixed-preset-dock", category: .fixed, title: "Preset navigation dock", detail: "The Presets screen now reports its navigation depth so the bottom dock stays hidden while the page is open."),
             PatchNoteEntry(id: "b4-fixed-balanced", category: .fixed, title: "Balanced compression bitrate", detail: "Balanced now uses a lower pixel-rate ceiling than Standard, restoring distinct output targets."),
@@ -716,7 +722,7 @@ enum AppVersion {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
     }
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "5"
     }
     static var display: String {
         "Beta \(marketingVersion) (\(buildNumber))"
