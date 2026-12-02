@@ -159,6 +159,18 @@ final class MediaImportViewModel: ObservableObject {
         }
     }
 
+
+    func delete(_ media: ImportedMedia) async {
+        do {
+            try await library.deleteImportedMedia(media)
+            await MediaInspector.shared.removeThumbnail(for: media)
+            recentMedia.removeAll { $0.id == media.id }
+            statusMessage = "\(media.filename) was removed from your VANTA library."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func insert(_ media: ImportedMedia) {
         recentMedia.removeAll { $0.id == media.id }
         recentMedia.insert(media, at: 0)

@@ -78,6 +78,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
 | VID-005 | Queue | Backlog | Local job state persists and recovers. |
 | VID-006 | History | Backlog | Accurate metadata and output comparison. |
+| VID-007 | Local library management | In Progress | User can remove only app-owned regular media files with confirmation; original source files and unrelated paths are protected; thumbnails are invalidated. |
 
 ## Phase 5 — Monetisation
 
@@ -124,6 +125,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ## Work log
 
+### 2026-12-02 — Safe local library deletion
+
+- Added an actor-isolated delete operation that accepts only regular files whose standardized parent directory is exactly the app's imported-media root. It rejects external URLs, nested paths, symbolic links and hidden import staging files.
+- Added a destructive confirmation in the Library screen that clearly states the original Photos/Files source is not affected. Added swipe and context-menu entry points plus pull-to-refresh.
+- Deleting a library item also invalidates its cached thumbnail and updates the in-memory list only after the file deletion succeeds.
+- Added tests for successful deletion with original-source preservation, external-path rejection and symbolic-link rejection.
+- Current simulator CI baseline before this change: Test Run #154 passed 18 tests; unsigned Release archive #28 succeeded and the packaged Info.plist/version metadata was inspected. The new deletion slice requires its own simulator and IPA verification.
+ 
 ### 2026-12-02 — Cancellable, coordinated media import
 
 - Replaced the Files import's single blocking FileManager.copyItem operation with an NSFileCoordinator read and bounded 1 MiB FileHandle streaming copy. The source remains untouched; a hidden staging file is finalized into the library only after the complete byte count is verified.

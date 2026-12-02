@@ -3,6 +3,8 @@ import SwiftUI
 struct MediaLibraryView: View {
     @StateObject private var model = MediaImportViewModel()
     @State private var selectedMedia: ImportedMedia?
+    @State private var mediaToDelete: ImportedMedia?
+    @State private var isDeleteConfirmationPresented = false
 
     var body: some View {
         Group {
@@ -59,10 +61,27 @@ struct MediaLibraryView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityHint("Opens video preview and metadata.")
                         .listRowBackground(VANTATheme.surface)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                requestDelete(media)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                requestDelete(media)
+                            } label: {
+                                Label("Delete from Library", systemImage: "trash")
+                            }
+                        }
                     }
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
+                .refreshable {
+                    await model.refresh()
+                }
             }
         }
         .background(VANTATheme.background.ignoresSafeArea())
@@ -72,6 +91,24 @@ struct MediaLibraryView: View {
             MediaReviewView(media: media)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .confirmationDialog(
+            "Remove from VANTA Library?",
+            isPresented: $isDeleteConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Video", role: .destructive) {
+                guard let media = mediaToDelete else { return }
+                mediaToDelete = nil
+                Task {
+                    await model.delete(media)
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                mediaToDelete = nil
+            }
+        } message: {
+            Text("Only the VANTA library copy will be deleted. The original video in Photos or Files remains untouched.")
         }
         .alert("Library unavailable", isPresented: Binding(
             get: { model.errorMessage != nil },
@@ -84,4 +121,10 @@ struct MediaLibraryView: View {
             Text(model.errorMessage ?? "Please try again.")
         }
     }
+
+    private func requestDelete(_ media: ImportedMedia) {
+        mediaToDelete = media
+        isDeleteConfirmationPresented = true
+    }
+
 }

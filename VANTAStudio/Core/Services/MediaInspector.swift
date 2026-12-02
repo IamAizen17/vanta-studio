@@ -198,6 +198,26 @@ actor MediaInspector {
         return destinationURL
     }
 
+
+    func removeThumbnail(for media: ImportedMedia) {
+        guard let cachesURL = fileManager.urls(
+            for: .cachesDirectory,
+            in: .userDomainMask
+        ).first else {
+            return
+        }
+
+        let cacheKey = SHA256.hash(
+            data: Data("thumbnail-v1|\(media.url.standardizedFileURL.absoluteString)".utf8)
+        )
+        let filename = cacheKey.map { String(format: "%02x", $0) }.joined()
+        let thumbnailURL = cachesURL
+            .appendingPathComponent("VANTAStudio/Thumbnails", isDirectory: true)
+            .appendingPathComponent(filename)
+            .appendingPathExtension("jpg")
+        try? fileManager.removeItem(at: thumbnailURL)
+    }
+
     private static func pixelDimension(_ value: CGFloat) -> Int {
         let dimension = abs(value)
         guard dimension.isFinite, dimension < CGFloat(Int.max) else { return 0 }

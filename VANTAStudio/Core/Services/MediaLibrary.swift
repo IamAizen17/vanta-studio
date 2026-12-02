@@ -5,6 +5,8 @@ enum MediaLibraryError: LocalizedError, Sendable {
     case sourceUnavailable
     case emptySource
     case insufficientStorage
+    case invalidLibraryItem
+    case deleteFailed
     case importFailed
 
     var errorDescription: String? {
@@ -17,6 +19,10 @@ enum MediaLibraryError: LocalizedError, Sendable {
             return "The selected file is empty and cannot be imported."
         case .insufficientStorage:
             return "There is not enough free storage to import this video. Free up space and try again."
+        case .invalidLibraryItem:
+            return "This item is not a regular video file inside the VANTA library."
+        case .deleteFailed:
+            return "VANTA could not remove this video from its local library."
         case .importFailed:
             return "The video could not be safely imported into the VANTA library."
         }
@@ -224,6 +230,37 @@ actor MediaLibrary {
         }
 
         return candidateURL
+    }
+
+
+    func deleteImportedMedia(_ media: ImportedMedia) throws {
+        guard let rootURL else {
+            throw MediaLibraryError.storageUnavailable
+        }
+
+        let libraryURL = rootURL.standardizedFileURL
+        let targetURL = media.url.standardizedFileURL
+        guard targetURL.isFileURL,
+              targetURL.deletingLastPathComponent() == libraryURL,
+              !targetURL.lastPathComponent.hasPrefix(".vanta-import-") else {
+            throw MediaLibraryError.invalidLibraryItem
+        }
+
+        if (try? fileManager.destinationOfSymbolicLink(atPath: targetURL.path)) != nil {
+            throw MediaLibraryError.invalidLibraryItem
+        }
+
+        do {
+            let attributes = try fileManager.attributesOfItem(atPath: targetURL.path)
+            guard (attributes[.type] as? FileAttributeType) == .typeRegular else {
+                throw MediaLibraryError.invalidLibraryItem
+            }
+            try fileManager.removeItem(at: targetURL)
+        } catch let error as MediaLibraryError {
+            throw error
+        } catch {
+            throw MediaLibraryError.deleteFailed
+        }
     }
 
     func listImportedMedia() throws -> [ImportedMedia] {

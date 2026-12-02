@@ -191,6 +191,90 @@ final class MediaLibraryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
     }
 
+    func testDeleteRemovesLibraryCopyAndPreservesOriginal() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("source.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data("original-video".utf8).write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let imported = try await library.importFile(from: sourceURL)
+        try await library.deleteImportedMedia(imported)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: imported.url.path))
+        XCTAssertTrue(try await library.listImportedMedia().isEmpty)
+    }
+
+    func testDeleteRejectsFilesOutsideLibrary() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let externalURL = testRoot.appendingPathComponent("external.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data("do-not-delete".utf8).write(to: externalURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let externalMedia = ImportedMedia(
+            id: externalURL.absoluteString,
+            url: externalURL,
+            filename: externalURL.lastPathComponent,
+            fileSize: 13,
+            importedAt: Date()
+        )
+
+        do {
+            try await library.deleteImportedMedia(externalMedia)
+            XCTFail("The library must not delete files outside its root.")
+        } catch let error as MediaLibraryError {
+            guard case .invalidLibraryItem = error else {
+                return XCTFail("Unexpected deletion error: \(error)")
+            }
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: externalURL.path))
+    }
+
+    func testDeleteRejectsSymbolicLinksInsideLibrary() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let externalURL = testRoot.appendingPathComponent("external.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+        let linkURL = libraryRoot.appendingPathComponent("linked.mov")
+
+        try FileManager.default.createDirectory(at: libraryRoot, withIntermediateDirectories: true)
+        try Data("do-not-delete".utf8).write(to: externalURL)
+        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: externalURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let linkedMedia = ImportedMedia(
+            id: linkURL.absoluteString,
+            url: linkURL,
+            filename: linkURL.lastPathComponent,
+            fileSize: 13,
+            importedAt: Date()
+        )
+
+        do {
+            try await library.deleteImportedMedia(linkedMedia)
+            XCTFail("The library must not delete symbolic links.")
+        } catch let error as MediaLibraryError {
+            guard case .invalidLibraryItem = error else {
+                return XCTFail("Unexpected deletion error: \(error)")
+            }
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: externalURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: linkURL.path))
+    }
+
     func testLibraryListsImportedMedia() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
