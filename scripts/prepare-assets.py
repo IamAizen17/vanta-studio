@@ -22,10 +22,10 @@ OUTPUTS = {
 
 def validate_manifests() -> None:
     expected = {
-        APP_ICON / "Contents.json": ("AppIcon.png", "universal", "ios", "1024x1024"),
-        BRAND_MARK / "Contents.json": ("VANTABrandMark.png", "universal", None, None),
+        APP_ICON / "Contents.json": ("AppIcon.png", "universal", "ios", "1024x1024", None),
+        BRAND_MARK / "Contents.json": ("VANTABrandMark.png", "universal", None, None, "1x"),
     }
-    for path, (filename, idiom, platform, size) in expected.items():
+    for path, (filename, idiom, platform, size, scale) in expected.items():
         data = json.loads(path.read_text(encoding="utf-8"))
         images = data.get("images", [])
         if len(images) != 1:
@@ -37,6 +37,8 @@ def validate_manifests() -> None:
             raise SystemExit(f"Invalid platform in {path}")
         if size and image.get("size") != size:
             raise SystemExit(f"Invalid app icon size in {path}")
+        if scale and image.get("scale") != scale:
+            raise SystemExit(f"Invalid image scale in {path}")
         if data.get("info", {}).get("version") != 1:
             raise SystemExit(f"Invalid asset catalog manifest version in {path}")
 
