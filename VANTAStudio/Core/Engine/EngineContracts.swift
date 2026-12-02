@@ -15,6 +15,12 @@ enum AudioEncodingMode: String, Codable, CaseIterable, Hashable, Sendable {
     case passthrough
 }
 
+enum EncoderExecutionMode: String, Codable, CaseIterable, Hashable, Sendable {
+    case automatic
+    case software
+    case hardware
+}
+
 struct VideoDimensions: Codable, Equatable, Sendable {
     let width: Int
     let height: Int
@@ -42,7 +48,9 @@ struct EncodingConfiguration: Codable, Equatable, Sendable {
     let container: OutputContainer
     let videoCodec: EngineVideoCodec
     let audioMode: AudioEncodingMode
+    let encoderMode: EncoderExecutionMode
     let averageVideoBitrate: Int
+    let averageAudioBitrate: Int?
     let outputDimensions: VideoDimensions?
     let outputFrameRate: VideoFrameRate?
 }
@@ -57,6 +65,7 @@ struct EngineCapabilities: Equatable, Sendable {
     let maximumWidth: Int?
     let maximumHeight: Int?
     let maximumVideoBitrate: Int?
+    let maximumAudioBitrate: Int?
     let maximumFrameRate: VideoFrameRate?
     let maximumConcurrentJobs: Int
 
@@ -70,6 +79,7 @@ struct EngineCapabilities: Equatable, Sendable {
         (maximumWidth.map { $0 >= 32 } ?? true) &&
         (maximumHeight.map { $0 >= 32 } ?? true) &&
         (maximumVideoBitrate.map { $0 > 0 } ?? true) &&
+        (maximumAudioBitrate.map { $0 > 0 } ?? true) &&
         (maximumFrameRate.map { $0.isValid } ?? true) &&
         hardwareVideoCodecs.isSubset(of: supportedVideoCodecs)
     }
@@ -81,6 +91,9 @@ enum EncodingValidationIssue: Equatable {
     case unsupportedVideoCodec
     case unsupportedAudioMode
     case invalidVideoBitrate
+    case missingAudioBitrate
+    case unexpectedAudioBitrate
+    case hardwareEncoderUnavailable
     case invalidOutputDimensions
     case outputDimensionsExceedCapabilities
     case invalidFrameRate
@@ -117,13 +130,18 @@ enum EncodingConfigurationValidator {
             issues.append(.invalidVideoBitrate)
         }
 
-        if let dimensions = configuration.outputDimensions {
-            if !dimensions.isValidForYUV420 {
-                issues.append(.invalidOutputDimensions)
-            } else if (capabilities.maximumWidth.map { dimensions.width > $0 } ?? false) ||
-                        (capabilities.maximumHeight.map { dimensions.height > $0 } ?? false) {
-                issues.append(.outputDimensionsExceedCapabilities)
-            }
+        if configuration.encoderMode == .hardware &&
+            !capabilities.hardwareVideoCodecs.contains(configuration.videoCodec) {
+            issues.append(.hardwareEncoderUnavailable)
+        }
+
+        let effectiveDimensions = configuration.outputDimensions ??
+            VideoDimensions(width: source.width, height: source.height)
+        if let dimensions = configuration.outputDimensions, !dimensions.isValidForYUV420 {
+            issues.append(.invalidOutputDimensions)
+        } else if (capabilities.maximumWidth.map { effectiveDimensions.width > $0 } ?? false) ||
+                    (capabilities.maximumHeight.map { effectiveDimensions.height > $0 } ?? false) {
+            issues.append(.outputDimensionsExceedCapabilities)
         }
 
         if let frameRate = configuration.outputFrameRate {
@@ -132,6 +150,25 @@ enum EncodingConfigurationValidator {
             } else if let maximum = capabilities.maximumFrameRate,
                       frameRate.framesPerSecond > maximum.framesPerSecond {
                 issues.append(.frameRateExceedsCapabilities)
+            }
+        } else if let sourceFrameRate = source.frameRate,
+                  sourceFrameRate.isFinite,
+                  sourceFrameRate > 0,
+                  let maximum = capabilities.maximumFrameRate,
+                  sourceFrameRate > maximum.framesPerSecond {
+            issues.append(.frameRateExceedsCapabilities)
+        }
+
+        switch configuration.audioMode {
+        case .none, .passthrough:
+            if configuration.averageAudioBitrate != nil {
+                issues.append(.unexpectedAudioBitrate)
+            }
+        case .aac:
+            guard let bitrate = configuration.averageAudioBitrate, bitrate > 0,
+                  capabilities.maximumAudioBitrate.map({ bitrate <= $0 }) ?? true else {
+                issues.append(.missingAudioBitrate)
+                break
             }
         }
 
@@ -207,7 +244,7 @@ struct EncodingOutput: Sendable {
     let elapsedTime: TimeInterval
 }
 
-protocol EncodingEngine {
+protocol EncodingEngine: Sendable {
     func capabilities() async throws -> EngineCapabilities
     func encode(
         _ request: EncodingRequest,
