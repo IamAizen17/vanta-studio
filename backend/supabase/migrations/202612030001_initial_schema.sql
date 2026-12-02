@@ -168,7 +168,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.email is distinct from old.email then
     update public.profiles
@@ -178,7 +178,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists on_auth_user_email_updated on auth.users;
 create trigger on_auth_user_email_updated
@@ -259,7 +259,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 declare
   result jsonb;
 begin
@@ -319,7 +319,7 @@ begin
 
   return result;
 end;
-$;
+$$;
 
 revoke all on function public.admin_overview(uuid) from public, anon, authenticated;
 grant execute on function public.admin_overview(uuid) to service_role;
