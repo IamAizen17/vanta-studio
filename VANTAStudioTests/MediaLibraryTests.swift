@@ -49,6 +49,51 @@ final class MediaLibraryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
     }
 
+    func testEmptyStagedMovePreservesSourceFile() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("empty.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data().write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+
+        do {
+            _ = try await library.importFile(from: sourceURL, moveSource: true)
+            XCTFail("An empty staged source must not be moved.")
+        } catch let error as MediaLibraryError {
+            guard case .emptySource = error else {
+                return XCTFail("Unexpected media import error: \(error)")
+            }
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+        XCTAssertTrue(try await library.listImportedMedia().isEmpty)
+    }
+
+    func testDisplayFilenameCannotEscapeLibraryDirectory() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("source.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data("video".utf8).write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+        let imported = try await library.importFile(
+            from: sourceURL,
+            displayFilename: "../../outside.mov"
+        )
+
+        XCTAssertEqual(imported.filename, "outside.mov")
+        XCTAssertEqual(imported.url.deletingLastPathComponent(), libraryRoot)
+    }
+
     func testRepeatedImportsUseDistinctDestinations() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
