@@ -3,6 +3,7 @@ import Foundation
 enum MediaLibraryError: LocalizedError {
     case storageUnavailable
     case sourceUnavailable
+    case emptySource
     case importFailed
 
     var errorDescription: String? {
@@ -11,6 +12,8 @@ enum MediaLibraryError: LocalizedError {
             return "VANTA could not access its local media library."
         case .sourceUnavailable:
             return "The selected video is no longer available. Choose it again."
+        case .emptySource:
+            return "The selected file is empty and cannot be imported."
         case .importFailed:
             return "The video could not be copied into the VANTA library."
         }
@@ -42,20 +45,36 @@ actor MediaLibrary {
             throw MediaLibraryError.storageUnavailable
         }
 
+        var stagingURL: URL?
+        defer {
+            if let stagingURL {
+                try? fileManager.removeItem(at: stagingURL)
+            }
+        }
+
         do {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
-            let sourceAttributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
-            let size = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
 
             let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
             let safeFilename = sourceFilename.isEmpty ? "Imported Video.mov" : URL(fileURLWithPath: sourceFilename).lastPathComponent
             let destinationURL = uniqueDestination(for: safeFilename, in: rootURL)
+            let temporaryURL = rootURL.appendingPathComponent(".vanta-import-\(UUID().uuidString).tmp", isDirectory: false)
+            stagingURL = temporaryURL
 
             if moveSource {
-                try fileManager.moveItem(at: sourceURL, to: destinationURL)
+                try fileManager.moveItem(at: sourceURL, to: temporaryURL)
             } else {
-                try fileManager.copyItem(at: sourceURL, to: destinationURL)
+                try fileManager.copyItem(at: sourceURL, to: temporaryURL)
             }
+
+            let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
+            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+            guard size > 0 else {
+                throw MediaLibraryError.emptySource
+            }
+
+            try fileManager.moveItem(at: temporaryURL, to: destinationURL)
+            stagingURL = nil
 
             return ImportedMedia(
                 id: destinationURL.absoluteString,
@@ -101,10 +120,16 @@ actor MediaLibrary {
             let urls = try fileManager.contentsOfDirectory(
                 at: rootURL,
                 includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
-                options: [.skipsHiddenFiles]
+                options: []
             )
 
-            return urls.compactMap { url in
+            for temporaryURL in urls where temporaryURL.lastPathComponent.hasPrefix(".vanta-import-") {
+                try? fileManager.removeItem(at: temporaryURL)
+            }
+
+            return urls.filter {
+                !$0.lastPathComponent.hasPrefix(".vanta-import-") && !$0.hasDirectoryPath
+            }.compactMap { url in
                 guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else {
                     return nil
                 }
