@@ -73,7 +73,7 @@ enum DeviceModelCatalog {
         .init(identifier: "iPhone18,5", name: "iPhone 17e"),
         .init(identifier: "iPhone19,2", name: "iPhone 18 Pro"),
         .init(identifier: "iPhone19,3", name: "iPhone 18 Pro Max"),
-        .init(identifier: "iPhone19,7", name: "iPhone 18 Pro Max")
+        .init(identifier: "iPhone19,7", name: "iPhone 18 Pro Max"),
         .init(identifier: "iPad6,11", name: "iPad (5th generation)"),
         .init(identifier: "iPad6,12", name: "iPad (5th generation)"),
         .init(identifier: "iPad6,3", name: "iPad Pro 9.7-inch"),
