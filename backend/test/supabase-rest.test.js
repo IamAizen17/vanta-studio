@@ -9,21 +9,32 @@ const {
 } = require("../lib/supabase-rest");
 
 test("user REST requests use the caller's access token and anon key", async () => {
-  const result = await supabaseUserRequest(
-    "user-access-token",
-    "profiles",
-    { select: "id,role", id: "eq.user-1" },
-    "GET",
-    async (url, options) => {
-      assert.equal(new URL(url).pathname, "/rest/v1/profiles");
-      assert.equal(new URL(url).searchParams.get("id"), "eq.user-1");
-      assert.equal(options.headers.apikey, "anon-key");
-      assert.equal(options.headers.Authorization, "Bearer user-access-token");
-      return new Response(JSON.stringify([{ id: "user-1", role: "user" }]), { status: 200 });
-    }
-  );
+  const previousURL = process.env.SUPABASE_URL;
+  const previousAnonKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = "https://project.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-key";
+  try {
+    const result = await supabaseUserRequest(
+      "user-access-token",
+      "profiles",
+      { select: "id,role", id: "eq.user-1" },
+      "GET",
+      async (url, options) => {
+        assert.equal(new URL(url).pathname, "/rest/v1/profiles");
+        assert.equal(new URL(url).searchParams.get("id"), "eq.user-1");
+        assert.equal(options.headers.apikey, "anon-key");
+        assert.equal(options.headers.Authorization, "Bearer user-access-token");
+        return new Response(JSON.stringify([{ id: "user-1", role: "user" }]), { status: 200 });
+      }
+    );
 
-  assert.deepEqual(result.data, [{ id: "user-1", role: "user" }]);
+    assert.deepEqual(result.data, [{ id: "user-1", role: "user" }]);
+  } finally {
+    if (previousURL === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousURL;
+    if (previousAnonKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousAnonKey;
+  }
 });
 
 test("admin REST access fails closed without service role key", async () => {
