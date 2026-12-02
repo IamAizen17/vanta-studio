@@ -31,6 +31,7 @@ struct EncodingPreset: Identifiable, Equatable, Sendable {
     let highFrameRateVideoBitrate: Int?
     let maximumAudioBitrate: Int?
     let maximumDuration: TimeInterval?
+    let maximumEstimatedOutputBytes: Int64?
     let workflowNote: String?
 
     func targetVideoBitrate(frameRate: Double?) -> Int? {
@@ -50,33 +51,33 @@ enum EncodingPresetCatalog {
             detail: "Keeps the measured source bitrate where possible. Output size may stay similar or increase.",
             profile: .quality, resolution: .original,
             standardFrameRateVideoBitrate: nil, highFrameRateVideoBitrate: nil,
-            maximumAudioBitrate: nil, maximumDuration: nil, workflowNote: nil
+            maximumAudioBitrate: nil, maximumDuration: nil, maximumEstimatedOutputBytes: nil, workflowNote: nil
         ),
         EncodingPreset(
             id: "whatsapp-status-hd", platform: .whatsapp, title: "Status HD · Short",
             subtitle: "1080p · approximately 29 seconds",
-            detail: "StatusDrop-inspired 1080p H.264 upload budget at about 4 Mbps video with AAC audio. At 29 seconds, estimated output is around 15–16 MB. VANTA preserves source frame rate rather than converting 60 FPS to 30 FPS.",
+            detail: "VANTA's bitrate-targeted approximation of StatusDrop's 1080p, 29-second and 15.8 MB envelope. StatusDrop itself uses x264 CRF 23, not a fixed bitrate. VANTA preserves source frame rate rather than converting 60 FPS to 30 FPS.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
-            maximumAudioBitrate: 128_000, maximumDuration: 29,
+            maximumAudioBitrate: 128_000, maximumDuration: 29, maximumEstimatedOutputBytes: 15_800_000,
             workflowNote: "Android-tested experimental workaround only; iOS behaviour is unverified. StatusDrop's tested flow delivers the prepared clip into a WhatsApp chat, the user saves it, sends the saved copy again from Gallery with HD enabled, then forwards the newly sent copy to My Status. VANTA has no delivery bot; initiating this with VANTA's share sheet is an unverified approximation. Avoid editing or trimming inside WhatsApp. This behaviour is undocumented and not guaranteed."
         ),
         EncodingPreset(
             id: "whatsapp-status-full", platform: .whatsapp, title: "Status HD · Full Length",
             subtitle: "1080p · up to 90 seconds",
-            detail: "Uses the same approximately 4 Mbps H.264 video target for a single Status clip. A 90-second export can approach 45–48 MB. Requires a reliable connection; WhatsApp may still recompress it.",
+            detail: "VANTA's bitrate-targeted approximation of StatusDrop's single-clip HD mode: 1080p H.264, up to 89 seconds and a 60 MB output ceiling. Requires a reliable connection; WhatsApp may still recompress it.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
-            maximumAudioBitrate: 128_000, maximumDuration: 90,
+            maximumAudioBitrate: 128_000, maximumDuration: 89, maximumEstimatedOutputBytes: 60_000_000,
             workflowNote: "Android-tested experimental workflow only; iOS behaviour is unverified. StatusDrop's original delivery step is not part of VANTA. The VANTA share-sheet equivalent has not been tested. WhatsApp does not officially support HD Status uploads, so results vary."
         ),
         EncodingPreset(
             id: "whatsapp-status-compatible", platform: .whatsapp, title: "Status Compatibility",
             subtitle: "720p · smaller upload",
-            detail: "720p H.264 with a 3 Mbps video ceiling and AAC audio. Intended for a smaller, more conservative upload when connection quality or file size matters.",
+            detail: "VANTA's bitrate-targeted 720p H.264 profile, up to 59 seconds and a 15.8 MB estimated output ceiling. The bitrate target is an approximation of StatusDrop's x264 CRF 24 profile.",
             profile: .quality, resolution: .p720,
-            standardFrameRateVideoBitrate: 3_000_000, highFrameRateVideoBitrate: 3_000_000,
-            maximumAudioBitrate: 128_000, maximumDuration: 90, workflowNote: nil
+            standardFrameRateVideoBitrate: 1_900_000, highFrameRateVideoBitrate: 1_900_000,
+            maximumAudioBitrate: 128_000, maximumDuration: 59, maximumEstimatedOutputBytes: 15_800_000, workflowNote: nil
         ),
         EncodingPreset(
             id: "youtube-1080-sdr", platform: .youtube, title: "YouTube · 1080p SDR",
@@ -84,7 +85,7 @@ enum EncodingPresetCatalog {
             detail: "MP4 H.264 High, CABAC, frame reordering, 2-second keyframe interval and network-optimized output. Uses YouTube's published SDR bitrate recommendations for 1080p.",
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 8_000_000, highFrameRateVideoBitrate: 12_000_000,
-            maximumAudioBitrate: 384_000, maximumDuration: nil,
+            maximumAudioBitrate: 384_000, maximumDuration: nil, maximumEstimatedOutputBytes: nil,
             workflowNote: "The source frame rate is preserved. This profile is SDR-oriented; it does not perform HDR-to-SDR tone mapping or guarantee every YouTube bitstream requirement."
         ),
         EncodingPreset(
