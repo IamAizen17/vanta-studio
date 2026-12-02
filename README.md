@@ -4,7 +4,7 @@
 
 VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The first implementation includes adaptive navigation, the design-token layer and local video import/library. The encoding engine, AI inference, account services and cloud rendering are not implemented yet.
+> **Project status:** Native SwiftUI app foundation is now in the repository. The first implementation includes adaptive navigation, the design-token layer, local video import/library, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. The encoding engine, AI inference, account services and cloud rendering are not implemented yet.
 
 ## Product goals
 
@@ -94,7 +94,7 @@ HandBrake is GPL-2.0 licensed. Pin and audit the exact source and full dependenc
 ### Local processing
 
 1. User imports through Photos or Files.
-2. Media inspector reads metadata without loading the full file into memory.
+2. Media inspector reads duration, display dimensions, nominal frame rate, video/audio codecs and audio-track details without loading the full file into memory; preview thumbnails are cached separately.
 3. UI presents settings validated against actual engine capabilities.
 4. Local engine adapter processes the job.
 5. Output is finalized and verified.
