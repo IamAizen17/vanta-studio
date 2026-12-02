@@ -23,6 +23,32 @@ final class MediaLibraryTests: XCTestCase {
         XCTAssertEqual(imported.fileSize, Int64(contents.count))
     }
 
+    func testEmptyFileIsRejectedAndNotListed() async throws {
+        let testRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
+        let sourceURL = testRoot.appendingPathComponent("empty.mov")
+        let libraryRoot = testRoot.appendingPathComponent("library", isDirectory: true)
+
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        try Data().write(to: sourceURL)
+        defer { try? FileManager.default.removeItem(at: testRoot) }
+
+        let library = MediaLibrary(rootURL: libraryRoot)
+
+        do {
+            _ = try await library.importFile(from: sourceURL)
+            XCTFail("An empty file must not be imported.")
+        } catch let error as MediaLibraryError {
+            guard case .emptySource = error else {
+                return XCTFail("Unexpected media import error: \(error)")
+            }
+        }
+
+        let listed = try await library.listImportedMedia()
+        XCTAssertTrue(listed.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+    }
+
     func testRepeatedImportsUseDistinctDestinations() async throws {
         let testRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("VANTA-MediaLibraryTests-\(UUID().uuidString)", isDirectory: true)
