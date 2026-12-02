@@ -129,6 +129,15 @@ final class EngineContractTests: XCTestCase {
         XCTAssertEqual(validate(makeConfiguration(), capabilities: capabilities), [.invalidEngineCapabilities])
     }
 
+    func testCapabilityCodecMustHaveSoftwareOrHardwareImplementation() {
+        let capabilities = makeCapabilities(supportedVideoCodecs: [.h264, .hevc])
+
+        XCTAssertEqual(
+            validate(makeConfiguration(), capabilities: capabilities),
+            [.invalidEngineCapabilities]
+        )
+    }
+
     func testEncodingJobStateAllowsExpectedLifecycle() {
         XCTAssertTrue(EncodingJobState.queued.canTransition(to: .preparing))
         XCTAssertTrue(EncodingJobState.preparing.canTransition(to: .scanning))
@@ -153,6 +162,17 @@ final class EngineContractTests: XCTestCase {
         XCTAssertFalse(makeProgress(fraction: .infinity).hasValidFraction)
         XCTAssertFalse(makeProgress(fraction: 1.1).hasValidFraction)
         XCTAssertFalse(makeProgress(fraction: nil).hasValidFraction)
+    }
+
+    func testProgressRejectsInvalidAuxiliaryMetrics() {
+        let progress = EncodingProgress(
+            fractionCompleted: 0.5,
+            framesPerSecond: .infinity,
+            estimatedTimeRemaining: -1,
+            encodedBytes: -1
+        )
+
+        XCTAssertFalse(progress.hasValidMetrics)
     }
 
     private func validate(
