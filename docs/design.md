@@ -119,7 +119,7 @@ Leading: back button on pushed screens; otherwise page identity. Centre: title o
 
 ### Bottom navigation
 
-Order: Home, Queue, AI Studio, Settings. Use icon plus short label. Selected item uses cyan and subtle selected surface; unselected items use secondary text. Glass styling is optional and OS-adaptive. Never place destructive actions here.
+Order: Home, Queue, AI Studio, Settings. Use icon plus short label. Selected item uses cyan and subtle selected surface; unselected items use secondary text. Glass styling is optional and OS-adaptive. Never place destructive actions here. On iPhone, the custom dock is visible only on top-level destinations and must be hidden while a pushed detail screen is active; it must never remain interactive behind a detail page.
 
 ### Buttons
 
