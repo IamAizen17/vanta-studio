@@ -57,7 +57,11 @@ GitHub exposes the Run workflow button when the workflow with `workflow_dispatch
 
 ## 7. iOS build workflow
 
-When the Xcode project is added: confirm bundle ID/deployment target/platforms; commit shared schemes; ensure deterministic Swift Package resolution; use macOS runner and supported Xcode; build simulator target; run unit tests; validate codecs/thermal/performance on physical devices; configure signing only when distribution requires it.
+The app project is defined by `project.yml` and generated with XcodeGen. Install XcodeGen with `brew install xcodegen`, then run `xcodegen generate --spec project.yml`. The generated `VANTAStudio.xcodeproj` is ignored by Git; keep `project.yml` as the source of truth. The shared `VANTAStudio` scheme includes the app and unit-test target. CI generates the project before discovering schemes.
+
+For local simulator tests, run `xcodebuild test -project VANTAStudio.xcodeproj -scheme VANTAStudio -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO` using a simulator available in the installed Xcode version.
+
+Confirm bundle ID/deployment target/platforms; ensure deterministic Swift Package resolution if packages are added; use a supported Xcode; build simulator target; run unit tests; validate codecs/thermal/performance on physical devices; configure signing only when distribution requires it.
 
 TestFlight requires Apple signing and App Store Connect configuration; an unsigned IPA is insufficient.
 
