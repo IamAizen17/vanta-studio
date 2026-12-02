@@ -63,7 +63,7 @@ GitHub only exposes the Run workflow button for a workflow file present on the d
 
 ## 7. iOS build workflow
 
-The app project is defined by `project.yml` and generated with XcodeGen. Install XcodeGen with `brew install xcodegen`, then run `xcodegen generate --spec project.yml`. The generated `VANTAStudio.xcodeproj` is ignored by Git; keep `project.yml` as the source of truth. The shared `VANTAStudio` scheme includes the app and unit-test target. CI generates the project before discovering schemes.
+The app project is defined by `project.yml` and generated with XcodeGen. Install XcodeGen with `brew install xcodegen`, then run `python3 scripts/prepare-assets.py\nxcodegen generate --spec project.yml`. The generated `VANTAStudio.xcodeproj` is ignored by Git; keep `project.yml` as the source of truth. The shared `VANTAStudio` scheme includes the app and unit-test target. CI generates the project before discovering schemes.
 
 For local simulator tests, run `xcodebuild test -project VANTAStudio.xcodeproj -scheme VANTAStudio -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO` using a simulator available in the installed Xcode version.
 
