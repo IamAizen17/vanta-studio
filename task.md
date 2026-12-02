@@ -81,7 +81,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to media ID; stale thumbnails are rejected. Photos, in-app Files picker and external Files Open In events route through the shared import model. External URLs are restricted to supported local video types and copied through security-scoped coordinated 1 MiB streaming with cancellation, staging cleanup and source preservation. Await CI and physical-device verification. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
-| VID-004 | Preset library | Backlog | Built-in/custom presets and versioned JSON import/export. |
+| VID-004 | Preset library | In Progress | Built-in General, WhatsApp Status and YouTube profiles are selectable and persisted for NOVA. Custom preset editing, JSON import/export and physical platform-upload validation remain. |
 | VID-005 | Queue | Backlog | Local job state persists and recovers. |
 | VID-006 | History | Backlog | Accurate metadata and output comparison. |
 | VID-007 | Local library management | Done | Library deletion requires confirmation, accepts only regular files directly inside the app-owned library, rejects external paths and symbolic links, preserves the original source, invalidates the thumbnail and refreshes the visible list. Three deletion regression tests pass in Test Run #156. |
@@ -471,3 +471,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Corrected DeviceInformationSnapshot initializer argument order to match the stored-property declaration.
 - Triggered the Test Run workflow on this branch update and requested a fresh unsigned device IPA using the guarded [build-ipa] commit marker.
 - Verification is pending the new macOS GitHub Actions runs; no successful build, XCTest result or IPA artifact is claimed until those runs complete.
+
+
+### 2026-12-02 — Platform preset library and upload profiles
+
+- Investigated StatusDrop's public implementation notes and current WhatsApp/YouTube upload guidance.
+- Added built-in Quality First, WhatsApp Status HD Short, WhatsApp Status HD Full Length, WhatsApp Status Compatibility, YouTube 1080p SDR and YouTube 720p SDR profiles.
+- Added a Presets screen with category filtering, active-profile selection and persisted default selection. The Home Quick Tools Presets entry now opens it.
+- Integrated the selected preset into NOVA's bitrate planner and compressor UI. Preset duration limits prevent unsupported WhatsApp clips from starting; long-video splitting is not claimed.
+- Added H.264 High profile and network-optimized MP4 output for the upload-oriented workflow.
+- Added planner regression tests for WhatsApp bitrate/dimensions, YouTube high-frame-rate bitrate and duration limits.
+- Updated design, engine, README and limitations documentation.
+- Verification pending: current-head XcodeGen, simulator build and XCTest via GitHub Actions; no local Xcode environment or physical WhatsApp/YouTube upload test is available in this session.
+- Changed files: EncodingPreset.swift, PresetsView.swift, NOVACompressionPlanner.swift, NOVAEngine.swift, NOVACompressionView.swift, HomeView.swift, NOVACompressionPlannerTests.swift, README.md, docs/design.md, docs/engine.md, docs/bugs-and-limitations.md, task.md.
+- Next: run CI, fix any compile/test failures, then validate representative uploads on a physical iPhone.
