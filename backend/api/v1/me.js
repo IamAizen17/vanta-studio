@@ -1,38 +1,35 @@
 "use strict";
 
 const { requireMethod, sendJson } = require("../../lib/http");
-const {
-  readBearerToken,
-  verifySupabaseAccessToken
-} = require("../../lib/supabase-auth");
+const { authenticateRequest } = require("../../lib/supabase-auth");
+const { supabaseUserRequest } = require("../../lib/supabase-rest");
 
 module.exports = async function me(request, response) {
-  if (!requireMethod(request, response, "GET")) {
-    return;
-  }
+  if (!requireMethod(request, response, "GET")) return;
 
-  const accessToken = readBearerToken(request);
-  if (!accessToken) {
-    sendJson(response, 401, {
-      error: {
-        code: "AUTHENTICATION_REQUIRED",
-        message: "A valid bearer access token is required."
-      }
+  const auth = await authenticateRequest(request);
+  if (!auth.ok) {
+    sendJson(response, auth.status, {
+      error: { code: auth.code, message: auth.message }
     });
     return;
   }
 
-  const result = await verifySupabaseAccessToken(accessToken);
-  if (!result.ok) {
-    const message = result.status === 401
-      ? "The session is invalid or has expired."
-      : "Authentication is temporarily unavailable.";
+  const profile = await supabaseUserRequest(auth.accessToken, "profiles", {
+    select: "id,email,display_name,avatar_url,role,created_at",
+    id: `eq.${auth.user.id}`,
+    limit: "1"
+  });
 
-    sendJson(response, result.status, {
-      error: { code: result.code, message }
+  if (!profile.ok) {
+    sendJson(response, 503, {
+      error: { code: "PROFILE_UNAVAILABLE", message: "Your account profile is temporarily unavailable." }
     });
     return;
   }
 
-  sendJson(response, 200, { user: result.user });
+  sendJson(response, 200, {
+    user: auth.user,
+    profile: profile.data[0] || null
+  });
 };
