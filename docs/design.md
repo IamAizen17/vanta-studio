@@ -384,3 +384,13 @@ The preset is applied through NOVA's existing bitrate planner and AVAssetWriter 
 - Status HD · Full Length: 1080p H.264 at approximately 4 Mbps, up to 89 seconds and a 60 MB estimated output target.
 - Status Compatibility: 720p H.264 at approximately 1.9 Mbps, up to 59 seconds and a 15.8 MB estimated output target.
 - These are VANTA bitrate-targeted approximations of StatusDrop's x264 CRF 23/24 profiles, not identical encodes. Duration is enforced; file size is estimated and is not a hard post-encode cap.
+
+## 6.17 Compression profile and release-note refinements
+
+- Standard compression restores the previous resolution-aware pixel-rate bitrate ceiling. For the same source and frame rate, 720p therefore receives a lower target bitrate than 1080p.
+- YouTube platform profiles use explicit bitrate targets and bypass the generic pixel-rate ceiling. The source bitrate is never increased.
+- YouTube 1440p SDR and 2160p SDR presets use Google's published bitrate ranges.
+- Patch notes are grouped by exact app build; selecting an older build displays only that build's notes.
+- Photos imports retain the original Photos asset filename. NOVA exports use [original file name]_vantaoptimized.mp4, adding a numeric suffix only when a name already exists.
+- The Library footer explains the swipe-left delete gesture. Device Information shows the resolved model name and installed RAM, without the model identifier reference or available-memory value.
+
