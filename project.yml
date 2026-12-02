@@ -23,6 +23,8 @@ targets:
       path: build/VANTAStudio-Info.plist
       properties:
         CFBundleDisplayName: "VANTA STUDIO"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UIUserInterfaceStyle: Dark
         LSApplicationCategoryType: public.app-category.video
         UILaunchScreen: {}
