@@ -105,7 +105,6 @@ final class NOVACompressionPlannerTests: XCTestCase {
             resolution: .original
         )
     }
-}
 
     func testWhatsAppPresetApplies1080pAndBitrateCeilings() {
         let preset = EncodingPresetCatalog.preset(for: "whatsapp-status-hd")
@@ -153,3 +152,4 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertEqual(EncodingPresetCatalog.preset(for: "whatsapp-status-full").maximumDuration, 90)
         XCTAssertNil(EncodingPresetCatalog.preset(for: "youtube-1080-sdr").maximumDuration)
     }
+}
