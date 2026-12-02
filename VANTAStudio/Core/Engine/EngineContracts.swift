@@ -62,6 +62,7 @@ struct EngineCapabilities: Equatable, Sendable {
     let supportedVideoCodecs: Set<EngineVideoCodec>
     let softwareVideoCodecs: Set<EngineVideoCodec>
     let hardwareVideoCodecs: Set<EngineVideoCodec>
+    let supportedExecutionModes: Set<EncoderExecutionMode>
     let supportedAudioModes: Set<AudioEncodingMode>
     let maximumWidth: Int?
     let maximumHeight: Int?
@@ -91,6 +92,7 @@ enum EncodingValidationIssue: Equatable, Sendable {
     case unsupportedContainer
     case unsupportedVideoCodec
     case unsupportedAudioMode
+    case unsupportedExecutionMode
     case invalidVideoBitrate
     case missingAudioBitrate
     case invalidAudioBitrate
@@ -128,6 +130,10 @@ enum EncodingConfigurationValidator {
 
         if !capabilities.supportedAudioModes.contains(configuration.audioMode) {
             issues.append(.unsupportedAudioMode)
+        }
+
+        if !capabilities.supportedExecutionModes.contains(configuration.encoderMode) {
+            issues.append(.unsupportedExecutionMode)
         }
 
         if configuration.averageVideoBitrate <= 0 ||
