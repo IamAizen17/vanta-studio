@@ -21,7 +21,7 @@ struct RootView: View {
                     .navigationTitle("VANTA STUDIO")
                     .onChange(of: sidebarSelection) { tab in
                         if let tab {
-                            selectedTab = tab
+                            selectTab(tab)
                         }
                     }
                 } detail: {
@@ -43,11 +43,16 @@ struct RootView: View {
         .tint(VANTATheme.cyan)
     }
 
+    private func selectTab(_ tab: AppTab) {
+        selectedTab = tab
+        sidebarSelection = tab
+    }
+
     @ViewBuilder
     private func destination(for tab: AppTab) -> some View {
         switch tab {
         case .home:
-            HomeView(onSelectTab: { selectedTab = $0 })
+            HomeView(onSelectTab: selectTab)
         case .queue:
             QueueView()
         case .aiStudio:
