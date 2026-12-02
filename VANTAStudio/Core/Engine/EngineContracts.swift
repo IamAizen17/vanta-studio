@@ -82,8 +82,7 @@ struct EngineCapabilities: Equatable, Sendable {
         (maximumVideoBitrate.map { $0 > 0 } ?? true) &&
         (maximumAudioBitrate.map { $0 > 0 } ?? true) &&
         (maximumFrameRate.map { $0.isValid } ?? true) &&
-        softwareVideoCodecs.isSubset(of: supportedVideoCodecs) &&
-        hardwareVideoCodecs.isSubset(of: supportedVideoCodecs)
+        softwareVideoCodecs.union(hardwareVideoCodecs) == supportedVideoCodecs
     }
 }
 
@@ -249,6 +248,13 @@ struct EncodingProgress: Equatable, Sendable {
     var hasValidFraction: Bool {
         guard let fractionCompleted = fractionCompleted else { return false }
         return fractionCompleted.isFinite && (0...1).contains(fractionCompleted)
+    }
+
+    var hasValidMetrics: Bool {
+        (fractionCompleted == nil || hasValidFraction) &&
+        (framesPerSecond.map { $0.isFinite && $0 >= 0 } ?? true) &&
+        (estimatedTimeRemaining.map { $0.isFinite && $0 >= 0 } ?? true) &&
+        (encodedBytes.map { $0 >= 0 } ?? true)
     }
 }
 
