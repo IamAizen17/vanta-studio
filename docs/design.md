@@ -360,7 +360,7 @@ Settings includes Storage Management and Report a Bug. Bug reports are assembled
 
 Device Information maps known iPhone and iPad hardware identifiers to marketing names. Unknown identifiers remain visible and are not guessed. Installed RAM is distinct from the current process memory budget. The "Available to VANTA" value uses Apple's `os_proc_available_memory()` API and is advisory, not a system-wide free-RAM measurement.
 
-The Compressor quick tool is enabled because NOVA is connected. AI Studio, independent Advanced Encoder controls, and Presets remain unavailable until their implementation and engine capabilities exist. NOVA currently exposes only H.264/MP4, optional AAC, automatic encoder selection, source frame-rate preservation, and the implemented quality/resolution profiles.
+The Compressor quick tool is enabled because NOVA is connected. AI Studio, independent Advanced Encoder controls, and Presets remain unavailable until their implementation and engine capabilities exist. NOVA exposes H.264 and HEVC MP4 output only when VideoToolbox reports a compatible system encoder for the device. The compressor lists only runtime-reported codecs, retains optional AAC, automatic encoder selection and source frame-rate preservation, and verifies the output codec before finalising the file.
 
 ## 6.16 Platform encoding presets
 
@@ -405,3 +405,12 @@ The current beta stores imported media, export history and NOVA outputs in app-m
 Home branding uses a restrained cyan glow animation. Tab selection uses short eased transitions; preserve native NavigationStack back gestures and avoid custom transitions that break navigation or accessibility.
 
 Settings includes Clear History. This action clears NOVA history metadata only and must preserve local export files and Photos copies.
+
+
+## Device Information visual language
+
+Device Information uses the same editorial hierarchy and grouped-card system as About the App and Licenses. The page begins with a small cyan uppercase eyebrow, a rounded display title and a short secondary description. Device, Hardware & Storage, and Application each appear in their own graphite surface card with a subtle border, a leading SF Symbol and compact key/value rows. Values are right-aligned, selectable where useful and use the same primary/secondary text hierarchy as the About and Licenses screens. The copy-device-report action is a full-width surface row using the same radius, border and spacing tokens. The page uses a centred content column with the same horizontal inset and maximum width as the other About detail pages. It must not fall back to the default grouped List appearance.
+
+## NOVA output codec selection
+
+The compressor offers H.264 (AVC) and HEVC (H.265) only when the active device's VideoToolbox encoder inventory reports that codec. H.264 remains the broad-compatibility default when available; HEVC is selected only when supported by the device. Both outputs use MP4 and optional AAC. Codec selection is disabled while encoding, is validated again by NOVA before the job starts, and is verified against the finished file's actual format description before export. Explain that HEVC playback compatibility varies across receiving apps and devices. Never advertise AV1, ProRes or a codec merely because its identifier exists in a shared contract. Physical-device encode and playback testing is required before describing HEVC as production-ready.
