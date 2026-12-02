@@ -65,6 +65,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | BE-003 | Resend integration | Backlog | Server-side send; no API key in client. |
 | BE-004 | Admin role model | Backlog | Server-side role check; non-admin cannot read admin data. |
 | BE-005 | Aggregate analytics | Backlog | Signup, active-user and usage metrics with privacy limits. |
+| BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 20 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
 
 ## Phase 3 — Encoding engine
 
@@ -87,7 +88,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to media ID; stale thumbnails are rejected. Photos, in-app Files picker and external Files Open In events route through the shared import model. External URLs are restricted to supported local video types and copied through security-scoped coordinated 1 MiB streaming with cancellation, staging cleanup and source preservation. Await CI and physical-device verification. |
+| VID-001 | Import and inspect media | In Progress | Media review sheets are keyed to media ID; stale thumbnails are rejected. Photos, in-app Files picker and external Files Open In events route through the shared import model. The Files picker now advertises declared movie UTTypes and acquires its security-scoped URL synchronously in the picker callback before async work begins. External URLs are restricted to supported local video types and copied through security-scoped coordinated 1 MiB streaming with cancellation, staging cleanup and source preservation. Await current-head CI and physical-device verification. |
 | VID-002 | Compressor workflow | Backlog | Settings validate, output verifies and saves. |
 | VID-003 | Advanced Encoder | Backlog | Controls map to supported capabilities. |
 | VID-004 | Preset library | In Progress | Built-in General, WhatsApp Status and YouTube profiles are selectable and persisted for NOVA. Custom preset editing, JSON import/export and physical platform-upload validation remain. |
@@ -538,3 +539,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Incremented `CURRENT_PROJECT_VERSION` to 6. Google OAuth is confirmed as an additional provider for the later Supabase Auth milestone alongside Sign in with Apple and email; no auth integration is included in this build.
 - Verification pending: current-head XcodeGen generation, simulator build and XCTest through GitHub Actions. Physical-device H.264/HEVC encoding, playback compatibility, audio sync, cancellation, memory and thermal checks remain required.
 - Next: complete build 6 CI and physical-device codec acceptance. After the UI/codec milestone is accepted, plan Supabase Auth with Apple OAuth, Google OAuth and email, Supabase PostgreSQL/RLS, Resend, entitlement boundaries and account lifecycle before implementing auth.
+
+
+### 2026-12-03 — Files import hardening and backend foundation
+
+- Expanded the Files importer's advertised UTTypes using the app's declared video extensions, including dynamically generated movie-conforming types for AVI, MKV and MPEG variants.
+- Acquired the Files provider's security-scoped resource synchronously in the SwiftUI picker completion callback and kept it active for the complete asynchronous import. The media library now accepts an explicit indication that the caller already owns the scope, avoiding reliance on acquiring it only after an actor hop.
+- Added a separate `backend/` Vercel project foundation using Node.js 20 and no runtime dependencies. Added a public liveness endpoint and a protected `/api/v1/me` endpoint that validates bearer tokens with Supabase Auth. Client metadata is not treated as authorization data; private credentials remain Vercel environment variables.
+- Added Node built-in tests for bearer parsing, missing configuration, successful Supabase user validation, invalid sessions and upstream failure.
+- Verification pending: current-head GitHub Actions iOS build/XCTest, backend Node tests and a physical-device Files provider import test. Supabase and Vercel environment configuration have not been supplied, so deployed authentication is not yet active.
