@@ -14,13 +14,13 @@ This was the initial baseline and is no longer the current repository state. A S
 
 | Area | Current evidence | Limitation |
 |---|---|---|
-| App project | `project.yml` defines an iOS app and unit-test target. | XcodeGen generation and Xcode compilation have not yet been executed in this environment. |
+| App project | `project.yml` defines an iOS app and unit-test target. GitHub Actions successfully ran XcodeGen project generation. | The workflow's first scheme-discovery implementation failed to read the `project.schemes` JSON key; both workflows now support project and workspace output, but the correction has not yet run in Actions. Xcode compilation remains pending. |
 | App shell | SwiftUI iPhone tab navigation and iPad sidebar navigation are implemented. | Simulator/device layout validation is pending. |
 | Design system | Centralised semantic colours and shared card/section components exist. | Full component and accessibility audit is pending. |
 | Video import | Photos picker and Files importer copy selected videos into app-local Application Support storage. AVFoundation metadata inspection, cached thumbnail generation and a review screen are implemented in source. | Xcode compilation, simulator tests and physical-device validation are pending. FPS is the track's nominal frame rate, not a measured per-frame rate; variable-frame-rate timing is not analysed. The displayed file type is inferred from the filename extension, not parsed as a container signature. |
 | Media processing | No encoding engine is connected. | Compression and export are not available. |
 | AI/cloud/backend | No inference, auth, entitlement, backend or cloud worker integration exists. | These features remain planned only. |
-| Tests | Media library tests cover source preservation, empty-file rejection, collision-safe imports, staged moves and listing. Nine media inspection tests cover formatting and invalid values. | Tests have not yet run on an Xcode simulator. |
+| Tests | Media library tests cover source preservation, empty-file rejection, collision-safe imports, staged moves, listing, empty staged-source preservation and path-safe filenames. Nine media inspection tests cover formatting and invalid values. | Tests have not yet run on an Xcode simulator. |
 
 ## 3. Unverified technical risks
 
@@ -36,7 +36,7 @@ This was the initial baseline and is no longer the current repository state. A S
 | RISK-008 | Cloud quota reset timezone and refund rules unapproved. | Open | Product decision; enforce atomically server-side. |
 | RISK-009 | AI model catalogue, licences and device matrix undefined. | Open | Select initial models and test Core ML/Metal compatibility. |
 | RISK-010 | Liquid Glass fallback on iOS 16–18 untested. | Open | Availability-gate newer APIs and test minimum OS. |
-| RISK-011 | XcodeGen project generation and first simulator build have not yet been verified. | Open | Run Test Run on macOS and fix project/spec/compiler errors. |
+| RISK-011 | XcodeGen generation succeeded in Actions, but scheme discovery failed because the workflow parsed only workspace JSON. Both workflows now accept project and workspace scheme JSON. | Open | Obtain a new successful Test Run; resolve any remaining project/compiler/test failures. |
 | RISK-012 | Current bundle identifier `com.vantastudio.app` is provisional and may not be owned/available. | Open | Confirm final identifier before signing, App Store Connect or release. |
 | RISK-013 | Photos picker transfer and Files security-scoped copy have not yet been exercised on a physical device. | Open | Test large videos, cancellation, low storage and relaunch on device. |
 | RISK-014 | AVFoundation metadata inspection and ImageIO thumbnail generation have not yet been compiled or exercised on iOS. | Open | Run macOS CI; test rotated, variable-frame-rate, audio-less and multi-audio sample videos on device. |
