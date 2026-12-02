@@ -94,7 +94,8 @@ actor MediaInspector {
                         id: index,
                         codec: codec,
                         channelCount: channelCount,
-                        sampleRate: sampleRate
+                        sampleRate: sampleRate,
+                        estimatedBitrate: Self.validBitrate(track.estimatedDataRate)
                     )
                 )
             }
@@ -116,6 +117,7 @@ actor MediaInspector {
                 height: height,
                 frameRate: frameRate,
                 videoCodec: videoCodec,
+                estimatedVideoBitrate: Self.validBitrate(videoTrack.estimatedDataRate),
                 fileExtension: Self.fileExtension(for: media.url),
                 audioTracks: inspectedAudioTracks,
                 thumbnailURL: thumbnailURL
@@ -216,6 +218,11 @@ actor MediaInspector {
             .appendingPathComponent(filename)
             .appendingPathExtension("jpg")
         try? fileManager.removeItem(at: thumbnailURL)
+    }
+
+    private static func validBitrate(_ value: Float) -> Int? {
+        guard value.isFinite, value > 0, value < Float(Int.max) else { return nil }
+        return Int(value.rounded())
     }
 
     private static func pixelDimension(_ value: CGFloat) -> Int {

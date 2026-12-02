@@ -9,33 +9,49 @@ enum NOVACompressionProfile: String, CaseIterable, Identifiable, Hashable, Senda
 
     var title: String {
         switch self {
-        case .quality: return "High quality"
+        case .quality: return "Quality First"
         case .balanced: return "Balanced"
-        case .compact: return "Smaller file"
+        case .compact: return "Smaller File"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .quality: return "Prioritises visual detail"
-        case .balanced: return "Balances detail and file size"
-        case .compact: return "Uses a stronger bitrate reduction"
+        case .quality: return "Preserves source bitrate; size reduction is secondary"
+        case .balanced: return "Moderate reduction with detail retention"
+        case .compact: return "Stronger reduction; visible quality loss is more likely"
         }
     }
 
     fileprivate var sourceBitrateRatio: Double {
         switch self {
-        case .quality: return 0.92
-        case .balanced: return 0.78
-        case .compact: return 0.62
+        case .quality: return 1.0
+        case .balanced: return 0.86
+        case .compact: return 0.70
         }
     }
 
-    fileprivate var bitsPerPixelPerFrame: Double {
+    fileprivate var bitsPerPixelPerFrame: Double? {
         switch self {
-        case .quality: return 0.085
-        case .balanced: return 0.065
-        case .compact: return 0.045
+        case .quality: return nil
+        case .balanced: return 0.14
+        case .compact: return 0.10
+        }
+    }
+
+    fileprivate var audioBitrateRatio: Double {
+        switch self {
+        case .quality: return 1.0
+        case .balanced: return 0.88
+        case .compact: return 0.75
+        }
+    }
+
+    fileprivate var maximumAudioBitrate: Int? {
+        switch self {
+        case .quality: return nil
+        case .balanced: return 192_000
+        case .compact: return 160_000
         }
     }
 }
@@ -82,38 +98,59 @@ enum NOVACompressionPlanner {
         frameRate: Double?,
         audioTrackCount: Int,
         profile: NOVACompressionProfile,
-        resolution: NOVAOutputResolution
+        resolution: NOVAOutputResolution,
+        sourceVideoBitrate: Int? = nil,
+        sourceAudioBitrate: Int? = nil,
+        audioChannelCount: Int? = nil
     ) -> NOVACompressionPlan? {
         guard sourceFileSize > 0,
               duration.isFinite, duration > 0,
               sourceDimensions.isValidForYUV420,
-              audioTrackCount >= 0 else {
+              audioTrackCount >= 0,
+              sourceVideoBitrate.map({ $0 > 0 }) ?? true,
+              sourceAudioBitrate.map({ $0 > 0 && $0 <= Int.max / 2 }) ?? true,
+              sourceVideoBitrate.map({ $0 <= Int.max / 2 }) ?? true else {
             return nil
         }
 
-        let dimensions = outputDimensions(
-            source: sourceDimensions,
-            resolution: resolution
-        )
+        let dimensions = outputDimensions(source: sourceDimensions, resolution: resolution)
         let fps = frameRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 30
         let sourceAverageBitrate = Double(sourceFileSize) * 8 / duration
         guard sourceAverageBitrate.isFinite, sourceAverageBitrate > 0 else {
             return nil
         }
 
-        let audioBitrate: Int? = audioTrackCount > 0
-            ? Int(min(128_000, max(32_000, sourceAverageBitrate * 0.12)))
-            : nil
-        let sourceAudioBudget = audioBitrate.map(Double.init) ?? 0
-        let sourceVideoBitrate = max(sourceAverageBitrate - sourceAudioBudget, 64_000)
-        let pixelBudget = Double(dimensions.width * dimensions.height) *
-            fps * profile.bitsPerPixelPerFrame
-        let videoBitrate = Int(min(
-            sourceVideoBitrate * profile.sourceBitrateRatio,
-            pixelBudget
-        ).rounded())
-        guard videoBitrate > 0 else { return nil }
+        let audioBitrate: Int?
+        if audioTrackCount > 0 {
+            if let sourceAudioBitrate {
+                let target = max(48_000, Int((Double(sourceAudioBitrate) * profile.audioBitrateRatio).rounded()))
+                audioBitrate = profile.maximumAudioBitrate.map { min($0, target) } ?? target
+            } else {
+                let fallback = audioChannelCount == 1 ? 96_000 : 192_000
+                audioBitrate = profile.maximumAudioBitrate.map { min($0, fallback) } ?? fallback
+            }
+        } else {
+            audioBitrate = nil
+        }
 
+        let fallbackAudioBudget = Double(sourceAudioBitrate ?? (audioTrackCount > 0 ? 128_000 : 0))
+        let estimatedSourceVideoBitrate = max(sourceAverageBitrate - fallbackAudioBudget, 64_000)
+        let fallbackVideoBitrate = Int(min(estimatedSourceVideoBitrate, Double(Int.max / 2)))
+        let originalVideoBitrate = Double(sourceVideoBitrate ?? fallbackVideoBitrate)
+        var targetVideoBitrate = originalVideoBitrate * profile.sourceBitrateRatio
+
+        if let bitsPerPixel = profile.bitsPerPixelPerFrame {
+            let pixelCeiling = Double(dimensions.width) * Double(dimensions.height) * fps * bitsPerPixel
+            targetVideoBitrate = min(targetVideoBitrate, pixelCeiling)
+        }
+
+        guard targetVideoBitrate.isFinite,
+              targetVideoBitrate >= 64_000,
+              targetVideoBitrate < Double(Int.max) else {
+            return nil
+        }
+
+        let videoBitrate = Int(targetVideoBitrate.rounded())
         let totalBitrate = Double(videoBitrate + (audioBitrate ?? 0))
         let estimatedBytes = totalBitrate * duration / 8 * 1.04
         guard estimatedBytes.isFinite, estimatedBytes > 0,
@@ -133,10 +170,7 @@ enum NOVACompressionPlanner {
         source: VideoDimensions,
         resolution: NOVAOutputResolution
     ) -> VideoDimensions {
-        guard let maximumDimension = resolution.maximumDimension else {
-            return source
-        }
-
+        guard let maximumDimension = resolution.maximumDimension else { return source }
         let longestSide = max(source.width, source.height)
         guard longestSide > maximumDimension else { return source }
 

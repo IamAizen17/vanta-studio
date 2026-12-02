@@ -330,3 +330,10 @@ NOVA currently supports a single H.264 video track, at most one AAC audio track,
 The app writes output into its Documents/NOVA Exports directory and never overwrites the source. If the actual output is not smaller, the UI reports that fact rather than claiming a successful size reduction.
 
 **Verification gate:** planner XCTest cases are added, but the new source has not yet been compiled or tested by Xcode. A successful macOS Test Run is required, followed by real-device tests using high/low bitrate, portrait/landscape, variable-frame-rate, audio/no-audio, multi-track, HDR, long-duration and cancellation samples. Compare actual file size and inspect visual/audio quality at matched playback conditions before enabling this as a stable feature.
+
+
+## NOVA quality-first bitrate policy
+
+Quality First uses the source video's reported estimated data rate as the target average video bitrate when available. If the track does not report a valid rate, NOVA estimates a fallback from source file size and duration, subtracting the source audio estimate where available. Quality First does not apply the low bits-per-pixel ceiling used by the smaller-file profiles, and it does not cap a measured source audio bitrate at an arbitrary AAC ceiling. This intentionally allows an output that is similar in size or larger when the source is already efficient.
+
+Balanced and Smaller File may reduce bitrate and apply resolution/frame-rate-based ceilings. All profiles re-encode to H.264/AAC, so none is mathematically lossless. Source bitrate matching is a conservative target, not a perceptual quality guarantee: codec efficiency, encoder implementation, rate-control behaviour, source noise, motion, HDR/bit depth and metadata can change the result. A future quality study must compare representative source/output pairs using objective metrics and human visual inspection on real devices.

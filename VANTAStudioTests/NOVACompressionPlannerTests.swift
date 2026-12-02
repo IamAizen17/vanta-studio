@@ -58,6 +58,23 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertNil(plan)
     }
 
+    func testQualityFirstPreservesHighSourceAudioBitrate() {
+        let plan = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 150_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 1,
+            profile: .quality,
+            resolution: .original,
+            sourceVideoBitrate: 18_000_000,
+            sourceAudioBitrate: 320_000,
+            audioChannelCount: 2
+        )
+
+        XCTAssertEqual(plan?.audioBitrate, 320_000)
+    }
+
     private func makePlan(
         profile: NOVACompressionProfile = .quality,
         audioTrackCount: Int = 1

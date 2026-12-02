@@ -339,3 +339,10 @@ A screen is complete when hierarchy and placement are implemented, every control
 - Final logo/app icon.
 - Support contact and legal URLs.
 - Whether Cloud Render is launch scope or later release.
+
+
+## 6.12 Queue history and storage management
+
+Queue includes a persistent Compression History section for completed NOVA exports. Each record shows the source name, completion time, original/output sizes, profile, resolution and Photos save state. A local export can be shared while its VANTA file exists. Removing a VANTA copy must not erase the historical record.
+
+Settings includes Storage Management with separate sections for imported library files, local NOVA exports and VANTA-created Photos assets. Destructive actions require confirmation and state exactly which copy will be removed. Deleting an imported library copy never deletes the original in Photos or Files. Deleting a local export does not delete its Photos copy. Deleting a Photos asset affects only the Photos asset identifier recorded for that VANTA export and requires Photos read/write authorization. Report local storage totals separately from Photos storage, which is managed by iOS.

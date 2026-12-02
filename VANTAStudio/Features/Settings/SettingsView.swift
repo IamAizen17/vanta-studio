@@ -16,6 +16,11 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink {
+                    StorageManagementView()
+                } label: {
+                    Label("Storage Management", systemImage: "externaldrive")
+                }
                 LabeledContent("Version", value: AppVersion.display)
                 LabeledContent("Platform", value: "iOS")
                 LabeledContent("Local library", value: "On device")
@@ -317,6 +322,9 @@ struct PatchNotesView: View {
     private let entries = [
         PatchNoteEntry(id: "new-library", category: .new, title: "Private local media library", detail: "Imported videos are stored in the app's local library while the original Files or Photos media remains untouched."),
         PatchNoteEntry(id: "new-inspection", category: .new, title: "Video inspection", detail: "View duration, display resolution, nominal frame rate, video codec and audio-track details."),
+        PatchNoteEntry(id: "new-history", category: .new, title: "Compression history", detail: "Completed NOVA exports are saved locally with original/output sizes and Photos save status."),
+        PatchNoteEntry(id: "new-storage", category: .new, title: "Storage management", detail: "Review and delete imported VANTA copies, local exports and VANTA-created Photos videos separately."),
+        PatchNoteEntry(id: "improved-nova-quality", category: .improved, title: "Quality-first bitrate targeting", detail: "NOVA now uses source track bitrate estimates for Quality First instead of the previous aggressive pixel-rate cap. Re-encoding remains lossy.")
         PatchNoteEntry(id: "new-preview", category: .new, title: "Video preview and thumbnails", detail: "Preview imported clips and reuse locally cached preview frames."),
         PatchNoteEntry(id: "new-device", category: .new, title: "Device information", detail: "Inspect hardware, memory, storage and thermal information, then copy a device report."),
         PatchNoteEntry(id: "fixed-media", category: .fixed, title: "Media switching state", detail: "Opening a different clip now creates an isolated review session so previous metadata and playback state cannot leak into it."),

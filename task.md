@@ -434,3 +434,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - CI completed XcodeGen and reached Swift compilation. The only reported compile error was in NOVACompressionPlannerTests: the audio-less test called the local `makePlan()` helper without its required `profile` argument.
 - Fixed the test helper to default to `.quality`, matching the UI's default profile. Removed a duplicate Combine import from NOVACompressionView.swift.
 - Trigger a fresh Test Run and unsigned IPA archive from this commit. No runtime encode or perceptual quality validation has been completed yet.
+
+
+### 2026-12-02 — NOVA quality, export history and storage management
+
+- Changed Quality First planning to use the source video track's estimated data rate when reported. Removed the aggressive bits-per-pixel ceiling from this profile and stopped arbitrarily capping a measured source audio bitrate. Balanced and Smaller File remain bitrate-reduction profiles. The planner fallback estimates source video bitrate from file size/duration and audio data rate.
+- Extended media inspection with source video and audio estimated data rates. Existing model construction remains source-compatible through defaulted optional fields.
+- Added persistent local NOVA export history in Application Support. Each completed export records source/output names and sizes, profile, resolution, timestamp, local output path and Photos asset identifier/save error. Deleting the local export keeps the historical record.
+- Added automatic Photos save after successful compression using add-only authorization, a retry action on failure, and explicit Photos save status. Added a separate Photos deletion service using read/write authorization and stored local asset identifiers.
+- Queue now shows persistent compression history, actual input/output sizes, profile and Photos status, with sharing for existing local exports.
+- Added Settings > Storage Management for imported VANTA library files, local exports and Photos assets. Deletion uses confirmation and separates local copies from Photos assets. Imported media deletion reuses the existing path-safe MediaLibrary.deleteImportedMedia operation and clears its cached thumbnail.
+- Added Photos permission usage descriptions and history-store tests for persistence, safe deletion and retaining history after local export deletion.
+- Verification: source and repository read-back only at this checkpoint. No current-head XcodeGen, XCTest, simulator, IPA archive or physical-device tests have run yet. The Photos permission flows, PhotoKit deletion, AVFoundation bitrate reporting and quality outcomes require macOS CI and device verification.
+- Risks: source bitrate matching is not lossless and is not a perceptual quality guarantee. History is local-only. Photos deletion may require full Photos access if the user has limited access and the asset is not accessible.
+- Next: run Test Run and unsigned IPA workflows from this commit; fix any compiler/API errors, then test quality and storage lifecycle on the owner's iPhone.

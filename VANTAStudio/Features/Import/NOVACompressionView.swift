@@ -11,11 +11,16 @@ final class NOVACompressionViewModel: ObservableObject {
     @Published private(set) var outputURL: URL?
     @Published private(set) var outputSize: Int64?
     @Published private(set) var errorMessage: String?
+    @Published private(set) var photosSaveStatus = "Waiting to save to Photos"
+    @Published private(set) var didSaveToPhotos = false
+    @Published private(set) var isSavingToPhotos = false
 
     let media: ImportedMedia
     let inspection: MediaInspection
     private let engine = NOVAEngine()
+    private let historyStore = NOVAExportHistoryStore.shared
     private var activeJobID: UUID?
+    private var completedJobID: UUID?
 
     init(media: ImportedMedia, inspection: MediaInspection) {
         self.media = media
@@ -30,7 +35,10 @@ final class NOVACompressionViewModel: ObservableObject {
             frameRate: inspection.frameRate,
             audioTrackCount: inspection.audioTracks.count,
             profile: profile,
-            resolution: resolution
+            resolution: resolution,
+            sourceVideoBitrate: inspection.estimatedVideoBitrate,
+            sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
+            audioChannelCount: inspection.audioTracks.first?.channelCount
         )
     }
 
@@ -45,6 +53,9 @@ final class NOVACompressionViewModel: ObservableObject {
         errorMessage = nil
         outputURL = nil
         outputSize = nil
+        completedJobID = nil
+        photosSaveStatus = "Waiting to save to Photos"
+        didSaveToPhotos = false
         progress = 0
         status = "Preparing NOVA"
 
@@ -97,6 +108,27 @@ final class NOVACompressionViewModel: ObservableObject {
                 status = "Compression complete"
                 isRunning = false
                 activeJobID = nil
+                completedJobID = jobID
+
+                let record = NOVAExportRecord(
+                    id: jobID.uuidString,
+                    sourceFilename: media.filename,
+                    outputFilename: result.outputURL.lastPathComponent,
+                    outputFilePath: result.outputURL.path,
+                    sourceBytes: media.fileSize,
+                    outputBytes: size,
+                    createdAt: Date(),
+                    profile: profile.title,
+                    resolution: resolution.title,
+                    photosAssetLocalIdentifier: nil,
+                    photosSaveError: nil
+                )
+                do {
+                    try await historyStore.add(record)
+                } catch {
+                    photosSaveStatus = "Export complete, but history could not be saved: \\(error.localizedDescription)"
+                }
+                await saveCompletedExportToPhotos(result.outputURL)
             } catch is CancellationError {
                 status = "Compression cancelled"
                 isRunning = false
@@ -107,6 +139,35 @@ final class NOVACompressionViewModel: ObservableObject {
                 isRunning = false
                 activeJobID = nil
             }
+        }
+    }
+
+    func saveCompletedExportToPhotos(_ url: URL) async {
+        guard !isSavingToPhotos, let completedJobID else { return }
+        isSavingToPhotos = true
+        photosSaveStatus = "Saving to Photos…"
+        defer { isSavingToPhotos = false }
+
+        do {
+            let identifier = try await PhotosExportService.saveVideo(at: url)
+            didSaveToPhotos = true
+            photosSaveStatus = "Saved to Photos"
+            do {
+                try await historyStore.updatePhotosStatus(
+                    id: completedJobID.uuidString,
+                    assetIdentifier: identifier,
+                    errorMessage: nil
+                )
+            } catch {
+                photosSaveStatus = "Saved to Photos. History status could not be updated."
+            }
+        } catch {
+            try? await historyStore.updatePhotosStatus(
+                id: completedJobID.uuidString,
+                assetIdentifier: nil,
+                errorMessage: error.localizedDescription
+            )
+            photosSaveStatus = "Not saved to Photos: \(error.localizedDescription)"
         }
     }
 
@@ -188,7 +249,7 @@ struct NOVACompressionView: View {
             Text("Choose a quality-first compression target.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to H.264 MP4, targets a smaller bitrate, preserves the source frame rate and never overwrites the original.")
+            Text("NOVA re-encodes to H.264 MP4. Quality First preserves the measured source video bitrate where possible, even when that means a similar or larger file. The original is never overwritten.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
@@ -293,7 +354,7 @@ struct NOVACompressionView: View {
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                Text("Estimate only. Actual size depends on motion, scene complexity and encoder behaviour. High quality is the default.")
+                Text("Estimated size only. Quality First avoids an aggressive bitrate cap. Re-encoding is not lossless, and visual results still depend on the source codec, encoder and scene complexity.")
                     .font(.system(size: 10))
                     .foregroundStyle(VANTATheme.textTertiary)
             }
@@ -338,7 +399,7 @@ struct NOVACompressionView: View {
                         .foregroundStyle(VANTATheme.textSecondary)
                     Text(outputSize < model.media.fileSize
                          ? "Reduced by \(ByteCountFormatter.string(fromByteCount: model.media.fileSize - outputSize, countStyle: .file))."
-                         : "This source was already highly compressed. The output is not smaller.")
+                         : "Output is \\(ByteCountFormatter.string(fromByteCount: outputSize - model.media.fileSize, countStyle: .file)) larger than the source.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(outputSize < model.media.fileSize ? VANTATheme.teal : VANTATheme.amber)
                     ShareLink(item: outputURL) {
@@ -348,6 +409,23 @@ struct NOVACompressionView: View {
                             .frame(height: 48)
                             .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 14))
                             .foregroundStyle(VANTATheme.background)
+                    }
+                    HStack(spacing: 8) {
+                        Image(systemName: model.didSaveToPhotos ? "checkmark.circle.fill" : "photo")
+                            .foregroundStyle(model.didSaveToPhotos ? VANTATheme.teal : VANTATheme.textSecondary)
+                        Text(model.photosSaveStatus)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !model.didSaveToPhotos && !model.isSavingToPhotos {
+                        Button {
+                            Task { await model.saveCompletedExportToPhotos(outputURL) }
+                        } label: {
+                            Label("Save to Photos", systemImage: "photo.badge.plus")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .tint(VANTATheme.cyan)
                     }
                 }
             }

@@ -26,6 +26,8 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UIUserInterfaceStyle: Dark
+        NSPhotoLibraryUsageDescription: "VANTA needs Photos access to delete compressed videos that you choose to remove from your Gallery."
+        NSPhotoLibraryAddUsageDescription: "VANTA saves completed compressed videos to your Photos library."
         LSApplicationCategoryType: public.app-category.video
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
