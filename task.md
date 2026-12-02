@@ -44,7 +44,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | UI-002 | Adaptive iPhone/iPad shell | In Progress | iPhone bottom tabs and iPad navigation sidebar are implemented; validate layouts on simulators/devices. |
 | UI-003 | Onboarding/auth screens | Backlog | Sign-in, sign-up, recovery, verification and validation. |
 | UI-004 | Home dashboard | In Progress | Home hero, import entry points, quick tools and local recent-media list exist; entitlement-aware cloud card awaits auth. |
-| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |
+| UI-005 | Settings and About | In Progress | About menu includes populated beta patch notes, device information, About the App, a licence disclosure screen and the functional local Library; version/build are dynamic. Add full third-party license texts when dependencies are selected; simulator/device layout validation remains. |\n| UI-006 | App icon and brand identity | In Progress | Custom 1024 × 1024 VANTA icon and matching Home header mark are generated into Xcode asset catalogs; Test Run must compile the asset catalog before this is Done. No IPA rebuild solely for routine UI checks. |
 
 ## Phase 2 — Backend
 
