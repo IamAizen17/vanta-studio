@@ -1,2 +1,202 @@
-# vanta-studio
-Premium iOS video compression and AI enhancement studio
+# VANTA STUDIO
+
+**Premium iOS video compression and AI enhancement studio.**
+
+VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
+
+> **Project status:** Early foundation. Product documentation and CI scaffolding are being established. The iOS application target and processing engine have not yet been implemented.
+
+## Product goals
+
+- Compress and transcode video locally.
+- Expose advanced encoder controls only when supported by the selected engine/device.
+- Keep local processing usable offline once required app components are available.
+- Provide a persistent queue, presets and export history.
+- Add downloadable on-device AI models for upscaling, frame interpolation, restoration and denoising.
+- Offer optional Premium cloud rendering with one daily render entitlement.
+- Provide a secure admin-only dashboard for aggregate product analytics and operational diagnostics.
+- Deliver a polished adaptive SwiftUI experience on iPhone and iPad.
+
+## Platform
+
+- Native Swift and SwiftUI.
+- Planned minimum deployment target: iOS 16.
+- iPhone and iPad with purpose-built responsive layouts.
+- iOS 26+ may use native Liquid Glass APIs where appropriate; earlier versions use compatible SwiftUI materials and custom treatments.
+- GitHub Actions macOS runners for automated builds and tests.
+
+## Visual identity
+
+Deep graphite/AMOLED foundation with electric cyan, cobalt blue, teal, amber and restrained violet accents. Glass is reserved for floating controls, navigation and contextual surfaces. iPad uses a workstation layout with navigation sidebar, central preview/content and optional inspector.
+
+Full specification: [docs/design.md](docs/design.md).
+
+## Planned features
+
+| Feature | Capability |
+|---|---|
+| Home | Import, quick tools, recent projects and Pro Cloud Render entry |
+| Compressor | Preview, codec, container, resolution, quality and estimated output |
+| Advanced Encoder | Video/audio/subtitle/filter/metadata controls |
+| Queue | Local/cloud status, cancellation, retry and recovery |
+| Presets | Built-in and custom encoding configurations |
+| AI Studio | Upscaling, interpolation, restoration and denoising |
+| Model Library | Download, verify, update and remove AI models |
+| Cloud Render | Remote encoding for eligible Pro users |
+| History | Processing records and file-size comparisons |
+| Settings | Account, appearance, storage, privacy and preferences |
+| About | Patch notes, device information, app info, licences and library |
+| Admin | Verified-admin analytics, management and diagnostics |
+
+Features are planned until implemented and verified. AI and Cloud Render must not be represented as operational before their engines and services are deployed.
+
+## Free and Premium
+
+**Free**
+- Core local compression and standard encoding.
+- Standard presets.
+- Advertisements.
+- Basic customisation.
+- Standard/free AI models when available.
+
+**Premium**
+- Ad-free experience.
+- Early access to beta features.
+- Additional customisation.
+- Premium AI models and presets.
+- One cloud render per day.
+
+Exact prices, billing periods and purchase flow are not defined. Whop is the intended payment-management service under consideration, but Apple App Store payment requirements must be reviewed before shipping digital subscriptions in the iOS app. Entitlements must be verified server-side.
+
+## Technology choices
+
+| Area | Planned technology |
+|---|---|
+| App | Swift, SwiftUI |
+| Video engine | HandBrake/libhb as intended foundation, pending iOS proof of concept |
+| Apple media APIs | AVFoundation, VideoToolbox, CoreMedia, CoreVideo where appropriate |
+| AI | Core ML, Metal and Core Video, subject to compatibility |
+| Authentication | Supabase Auth |
+| Database | Supabase PostgreSQL |
+| Email | Resend through trusted backend |
+| Payments | Whop under App Store policy review |
+| Source control | GitHub |
+| CI | GitHub Actions on macOS |
+| Cloud storage | Undecided; Cloudflare R2 is a candidate |
+| Cloud workers | Undecided; persistent Render/VPS workers under evaluation |
+
+### Engine and licensing gate
+
+HandBrake is GPL-2.0 licensed. Pin and audit the exact source and full dependency graph, prove iOS build feasibility, and decide a compatible distribution/licensing model before bundling it. A wrapper or private repository does not automatically remove copyleft obligations. See [docs/engine.md](docs/engine.md).
+
+## Architecture overview
+
+### Local processing
+
+1. User imports through Photos or Files.
+2. Media inspector reads metadata without loading the full file into memory.
+3. UI presents settings validated against actual engine capabilities.
+4. Local engine adapter processes the job.
+5. Output is finalized and verified.
+6. Result is saved/exported and job metadata recorded.
+
+### Cloud processing
+
+1. Authenticated Pro user requests a render.
+2. Backend atomically reserves daily quota and creates an idempotent job.
+3. Client uploads to private object storage using a short-lived signed URL.
+4. Persistent worker retrieves source and encodes.
+5. Job status is updated and output stored.
+6. Client receives a short-lived download URL.
+
+Long encoding jobs must not run inside Supabase Edge Functions. Backend functions authorize, issue URLs and coordinate jobs; persistent workers execute encoding.
+
+## Backend and data
+
+Supabase is intended for accounts, profiles, entitlements, presets, job metadata, quotas, notifications and aggregate analytics. Row Level Security isolates user records. Admin role checks and privileged actions are enforced server-side.
+
+Resend credentials, Supabase service-role keys, Whop secrets, storage credentials and worker secrets must never be embedded in the iOS app.
+
+Original videos and local exports remain on device for local processing. Cloud rendering uploads selected media and must disclose this before upload.
+
+## Repository map
+
+```text
+vanta-studio/
+├── .github/workflows/
+│   ├── manual-ipa.yml
+│   └── test-run.yml
+├── docs/
+│   ├── design.md
+│   ├── engine.md
+│   ├── workflow.md
+│   └── bugs-and-limitations.md
+├── task.md
+└── README.md
+```
+
+The app, backend, workers, engine build scripts and tests will be added in later tasks. Do not assume these directories already exist.
+
+## Development workflow
+
+The long-lived working PR is **test flight**, from `test-flight` into `main`. Keep using it until the owner requests a replacement. Do not merge without explicit approval.
+
+Read [docs/workflow.md](docs/workflow.md) before contributing and [task.md](task.md) to identify current work. Update task tracking after every meaningful implementation.
+
+## GitHub Actions
+
+### Test Run
+
+`.github/workflows/test-run.yml` runs on pushes to main/test-flight, pull requests targeting main and manual dispatch. It validates documentation and workflow YAML. Once an Xcode project and shared scheme exist, it runs iOS Simulator tests on macOS and uploads results. Until then, it reports the iOS stage as skipped rather than claiming the app passed.
+
+### Manual IPA Builder
+
+`.github/workflows/manual-ipa.yml` is manually triggered from Actions. It discovers or accepts an Xcode project/workspace and scheme, creates an iOS device archive and packages an unsigned IPA by default.
+
+An unsigned IPA is not TestFlight-ready and cannot be distributed as a signed installable app without appropriate Apple signing/provisioning. The workflow does not contain signing credentials.
+
+To run:
+1. Open the repository Actions tab.
+2. Select **Manual IPA Builder**.
+3. Click **Run workflow**.
+4. Select branch and optional project/scheme inputs.
+5. Download the IPA artifact from the completed run.
+
+GitHub requires a workflow using `workflow_dispatch` to exist on the default branch for the Run workflow button to appear there. See [GitHub manual workflow instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
+
+## Current status and limitations
+
+- App target is not yet present.
+- HandBrake/libhb iOS build is unproven.
+- GPL distribution model requires a decision and legal review.
+- Cloud storage and worker infrastructure are undecided.
+- Whop/App Store purchase compatibility requires policy review.
+- AI model catalogue and supported device matrix are not selected.
+- iOS background execution is finite; job recovery is required.
+
+See [docs/bugs-and-limitations.md](docs/bugs-and-limitations.md) and [task.md](task.md).
+
+## Getting started
+
+At this stage, clone the repository and review the product/engineering documentation. There is no Xcode project to open yet.
+
+```bash
+git clone https://github.com/IamAizen17/vanta-studio.git
+cd vanta-studio
+```
+
+Build and test commands will be added when the Xcode project exists.
+
+## Security principles
+
+- Never commit credentials, certificates, provisioning profiles or private keys.
+- Use server-side authorization for admin features, Premium entitlements and cloud quotas.
+- Use RLS for user-owned records.
+- Use short-lived signed URLs for cloud media.
+- Validate media, presets and model files.
+- Avoid logging raw media or secrets.
+- Protect destructive actions and audit privileged admin operations.
+
+## License
+
+No project-wide license has been selected. Do not infer that the project is open source or that HandBrake-derived binaries may be redistributed without satisfying applicable licence obligations. Third-party notices will be added when dependencies are selected.
