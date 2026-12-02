@@ -289,3 +289,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Bugs/risks:
 - Commit/PR:
 - Next task:
+
+### 2026-12-02 — Owner-requested baseline IPA
+
+- Owner requested a fresh IPA from the current `test-flight` revision before continuing the external Files-app import integration and HandBrake engine work.
+- Trigger the existing manual IPA workflow using its documented `[build-ipa]` push marker. This build is an unsigned device IPA; it is not App Store/TestFlight signed.
+- Do not start implementation changes for external file opening or HandBrake until the baseline IPA workflow result and artifact are checked.
+- If the workflow fails, inspect the actual job logs, fix only the build blocker, and rerun before proceeding.
