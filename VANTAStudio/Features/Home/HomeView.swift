@@ -45,7 +45,7 @@ struct HomeView: View {
         }
         .fileImporter(
             isPresented: $isFileImporterPresented,
-            allowedContentTypes: [.movie],
+            allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie, .video],
             allowsMultipleSelection: false
         ) { result in
             importModel.importFile(result)
