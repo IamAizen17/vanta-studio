@@ -186,7 +186,7 @@ struct EncodingConfigurationError: LocalizedError, Sendable {
 
     var errorDescription: String? {
         "The selected encoding settings are not supported by the active engine: " +
-        issues.map(String.init(describing:)).joined(separator: ", ")
+        issues.map { String(describing: $0) }.joined(separator: ", ")
     }
 }
 
@@ -340,10 +340,20 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 throw NOVAEngineError.unsupportedAudioConfiguration
             }
 
+            let audioDescriptions = try await audioTrack.load(.formatDescriptions)
+            let sourceAudioFormat = audioDescriptions.first?.audioStreamBasicDescription
+            let sampleRate = sourceAudioFormat?.mSampleRate ?? 48_000
+            let channelCount = sourceAudioFormat.map { Int($0.mChannelsPerFrame) } ?? 2
+            guard sampleRate.isFinite, sampleRate > 0, channelCount > 0 else {
+                throw NOVAEngineError.unsupportedAudioConfiguration
+            }
+
             let audioOutput = AVAssetReaderTrackOutput(
                 track: audioTrack,
                 outputSettings: [
                     AVFormatIDKey: kAudioFormatLinearPCM,
+                    AVSampleRateKey: sampleRate,
+                    AVNumberOfChannelsKey: channelCount,
                     AVLinearPCMBitDepthKey: 16,
                     AVLinearPCMIsBigEndianKey: false,
                     AVLinearPCMIsFloatKey: false,
@@ -356,6 +366,8 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 mediaType: .audio,
                 outputSettings: [
                     AVFormatIDKey: kAudioFormatMPEG4AAC,
+                    AVSampleRateKey: sampleRate,
+                    AVNumberOfChannelsKey: channelCount,
                     AVEncoderBitRateKey: audioBitrate
                 ]
             )
