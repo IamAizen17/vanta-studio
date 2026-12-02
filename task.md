@@ -127,10 +127,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 ### 2026-12-02 — Media inspection and review
 
 - Added an AVFoundation media inspector that reads duration, transformed display dimensions, nominal frame rate, video codec, container description and audio codec/channel/sample-rate details without loading the full video into memory.
-- Added bounded 1280×720 JPEG preview generation using AVAssetImageGenerator and a SHA-256-keyed cache in the app Caches directory. Thumbnail generation runs away from the main actor and uses temporary files before finalization.
+- Added bounded 1280×720 JPEG preview generation using AVAssetImageGenerator's asynchronous frame API and a SHA-256-keyed cache in the app Caches directory. Thumbnail generation runs in the media-inspector actor and writes to a temporary file before finalization.
 - Added a media review screen with AVPlayer preview, metadata, recoverable inspection errors and a disabled compressor continuation until the local engine is validated.
 - Connected Home recent-media rows and the local Library to cached thumbnails and the review screen.
-- Added unit coverage for duration, resolution/aspect ratio and frame-rate formatting.
+- Added seven unit tests for duration formatting/overflow, display resolution/aspect ratio, missing and reported frame rates, and audio-track formatting.
+- Added explicit library-loading states to Home and Library so an asynchronous initial scan is not shown as an empty library.
 - Verification: repository reads/writes completed. XcodeGen/Xcode compilation and simulator tests are not yet available from this environment; the next GitHub Actions run must validate AVFoundation API availability and Swift compilation. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
