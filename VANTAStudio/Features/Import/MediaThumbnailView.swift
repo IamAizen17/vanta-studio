@@ -6,10 +6,11 @@ struct MediaThumbnailView: View {
     var size: CGFloat = 48
 
     @State private var thumbnail: UIImage?
+    @State private var loadedMediaID: String?
 
     var body: some View {
         ZStack {
-            if let thumbnail {
+            if loadedMediaID == media.id, let thumbnail {
                 Image(uiImage: thumbnail)
                     .resizable()
                     .scaledToFill()
@@ -27,15 +28,23 @@ struct MediaThumbnailView: View {
         .accessibilityHidden(true)
         .task(id: media.id) {
             thumbnail = nil
+            loadedMediaID = nil
+            let requestedID = media.id
 
             do {
                 let thumbnailURL = try await MediaInspector.shared.thumbnail(for: media)
-                guard !Task.isCancelled else { return }
-                thumbnail = UIImage(contentsOfFile: thumbnailURL.path)
+                try Task.checkCancellation()
+                let image = UIImage(contentsOfFile: thumbnailURL.path)
+                try Task.checkCancellation()
+                guard requestedID == media.id else { return }
+                thumbnail = image
+                loadedMediaID = image == nil ? nil : requestedID
             } catch is CancellationError {
                 return
             } catch {
+                guard requestedID == media.id else { return }
                 thumbnail = nil
+                loadedMediaID = nil
             }
         }
     }
