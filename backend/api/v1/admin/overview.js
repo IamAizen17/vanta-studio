@@ -2,7 +2,7 @@
 
 const { requireMethod, sendJson } = require("../../../lib/http");
 const { authenticateRequest } = require("../../../lib/supabase-auth");
-const { supabaseAdminRequest } = require("../../../lib/supabase-rest");
+const { supabaseAdminRPC } = require("../../../lib/supabase-rest");
 
 module.exports = async function adminOverview(request, response) {
   if (!requireMethod(request, response, "GET")) return;
@@ -15,56 +15,26 @@ module.exports = async function adminOverview(request, response) {
     return;
   }
 
-  const profile = await supabaseAdminRequest("profiles", {
-    select: "role",
-    id: `eq.${auth.user.id}`,
-    limit: "1"
+  const result = await supabaseAdminRPC("admin_overview", {
+    actor_id: auth.user.id
   });
 
-  if (!profile.ok) {
+  if (!result.ok) {
+    if (result.status === 403) {
+      sendJson(response, 403, {
+        error: { code: "FORBIDDEN", message: "Administrator access is required." }
+      });
+      return;
+    }
+
     sendJson(response, 503, {
-      error: { code: "ADMIN_CHECK_UNAVAILABLE", message: "Administrator access could not be verified." }
+      error: {
+        code: "ADMIN_ANALYTICS_UNAVAILABLE",
+        message: "Administrator analytics are temporarily unavailable."
+      }
     });
     return;
   }
 
-  if (profile.data[0]?.role !== "admin") {
-    sendJson(response, 403, {
-      error: { code: "FORBIDDEN", message: "Administrator access is required." }
-    });
-    return;
-  }
-
-  const [profiles, subscriptions, events] = await Promise.all([
-    supabaseAdminRequest("profiles", { select: "id", limit: "1" }, "HEAD"),
-    supabaseAdminRequest("subscriptions", { select: "id,plan,status", limit: "1000" }),
-    supabaseAdminRequest("usage_events", { select: "id,event_type,created_at", created_at: `gte.${new Date(Date.now() - 30 * 86400000).toISOString()}`, limit: "1000" })
-  ]);
-
-  if (!profiles.ok || !subscriptions.ok || !events.ok) {
-    sendJson(response, 503, {
-      error: { code: "ANALYTICS_UNAVAILABLE", message: "Administrator analytics are temporarily unavailable." }
-    });
-    return;
-  }
-
-  const totalUsers = Number(profiles.count || 0);
-  const activeSubscriptions = subscriptions.data.filter(row => row.status === "active" || row.status === "trialing").length;
-  const planCounts = subscriptions.data.reduce((counts, row) => {
-    counts[row.plan] = (counts[row.plan] || 0) + 1;
-    return counts;
-  }, {});
-  const eventCounts = events.data.reduce((counts, row) => {
-    counts[row.event_type] = (counts[row.event_type] || 0) + 1;
-    return counts;
-  }, {});
-
-  sendJson(response, 200, {
-    generated_at: new Date().toISOString(),
-    period_days: 30,
-    users: { total: totalUsers },
-    subscriptions: { active: activeSubscriptions, by_plan: planCounts },
-    usage_events: { total: events.data.length, by_type: eventCounts },
-    limitations: ["Usage event query is capped at 1000 rows."]
-  });
+  sendJson(response, 200, result.data);
 };
