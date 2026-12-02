@@ -212,6 +212,78 @@ create policy "Admins read audit logs"
 on public.admin_audit_logs for select to authenticated
 using ((select public.is_admin()));
 
+revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+
+create or replace function public.admin_overview(actor_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+declare
+  result jsonb;
+begin
+  if not exists (
+    select 1
+    from public.profiles p
+    where p.id = actor_id
+      and p.role = 'admin'::public.app_role
+  ) then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  select jsonb_build_object(
+    'generated_at', now(),
+    'period_days', 30,
+    'users', jsonb_build_object(
+      'total', (select count(*) from public.profiles),
+      'new_last_30_days', (
+        select count(*) from public.profiles
+        where created_at >= now() - interval '30 days'
+      ),
+      'active_last_30_days', (
+        select count(distinct user_id) from public.usage_events
+        where created_at >= now() - interval '30 days'
+      )
+    ),
+    'subscriptions', jsonb_build_object(
+      'active', (
+        select count(*) from public.subscriptions
+        where status in ('active', 'trialing')
+      ),
+      'by_plan', coalesce((
+        select jsonb_object_agg(plan, total)
+        from (
+          select plan::text as plan, count(*) as total
+          from public.subscriptions
+          group by plan
+        ) grouped_plans
+      ), '{}'::jsonb)
+    ),
+    'usage_events', jsonb_build_object(
+      'total', (
+        select count(*) from public.usage_events
+        where created_at >= now() - interval '30 days'
+      ),
+      'by_type', coalesce((
+        select jsonb_object_agg(event_type, total)
+        from (
+          select event_type, count(*) as total
+          from public.usage_events
+          where created_at >= now() - interval '30 days'
+          group by event_type
+        ) grouped_events
+      ), '{}'::jsonb)
+    )
+  ) into result;
+
+  return result;
+end;
+$;
+
+revoke all on function public.admin_overview(uuid) from public, anon, authenticated;
+grant execute on function public.admin_overview(uuid) to service_role;
 
 commit;
