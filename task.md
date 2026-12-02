@@ -66,7 +66,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-003 | Build libhb for iOS arm64 | Blocked | Requires an owner-controlled engine repository and a patched build driver: upstream 1.11.2 has no iOS target, its Darwin flags assume macOS, and its Darwin module graph includes macOS-only platform sources. Build static arm64 dependencies/libhb with an iPhoneOS SDK, then link and transcode on a physical device. |
 | ENG-004 | Swift bridge proof of concept | Blocked | Wait for reproducible iOS arm64 libhb archive and qualified GPL linkage review; then prove scan, encode, cancellation, teardown and AVFoundation output verification in a minimal host app. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
-| ENG-006 | Engine abstraction/capability model | In Progress | Added neutral Swift engine contracts, runtime capability snapshots, software/hardware selection, MP4/H.264/AAC configuration validation, progress events and legal job-state transitions. 24 focused tests pass in a standalone SwiftPM harness; Xcode/iOS test execution and a real adapter remain pending. |
+| ENG-006 | Engine abstraction/capability model | In Progress | Added neutral Swift engine contracts, runtime capability snapshots, software/hardware selection, MP4/H.264/AAC configuration validation, progress events and legal job-state transitions. 24 focused tests pass in a standalone SwiftPM harness using a minimal MediaInspection fixture; the full app target has not been compiled, and Xcode/iOS test execution plus a real adapter remain pending. |
 | ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
 | ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |
 | ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
@@ -127,6 +127,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — Engine test scope clarification
+
+- Clarified that the standalone SwiftPM check used copied engine contract/test sources plus a minimal `MediaInspection` fixture. It did not compile the full VANTA app target or link Apple frameworks.
+- The repository's Xcode test target automatically includes the new engine source and tests through the existing directory-based XcodeGen source entries, but this has not yet been verified by XcodeGen or xcodebuild.
+
 
 ### 2026-12-02 — HandBrake iOS source audit and app-side contracts
 
