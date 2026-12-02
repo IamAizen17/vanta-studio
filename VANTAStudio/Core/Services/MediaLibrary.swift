@@ -18,14 +18,13 @@ enum MediaLibraryError: LocalizedError {
 }
 
 actor MediaLibrary {
-    private let rootURL: URL
+    private let rootURL: URL?
     private let fileManager: FileManager
 
     init(rootURL: URL? = nil, fileManager: FileManager = .default) {
         self.fileManager = fileManager
         let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? fileManager.temporaryDirectory
-        self.rootURL = rootURL ?? applicationSupport.appendingPathComponent("VANTAStudio/ImportedMedia", isDirectory: true)
+        self.rootURL = rootURL ?? applicationSupport?.appendingPathComponent("VANTAStudio/ImportedMedia", isDirectory: true)
     }
 
     func importFile(from sourceURL: URL, displayFilename: String? = nil, moveSource: Bool = false) throws -> ImportedMedia {
@@ -39,22 +38,24 @@ actor MediaLibrary {
         guard fileManager.fileExists(atPath: sourceURL.path) else {
             throw MediaLibraryError.sourceUnavailable
         }
+        guard let rootURL else {
+            throw MediaLibraryError.storageUnavailable
+        }
 
         do {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
+            let sourceAttributes = try fileManager.attributesOfItem(atPath: sourceURL.path)
+            let size = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
 
             let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
             let safeFilename = sourceFilename.isEmpty ? "Imported Video.mov" : URL(fileURLWithPath: sourceFilename).lastPathComponent
-            let destinationURL = uniqueDestination(for: safeFilename)
+            let destinationURL = uniqueDestination(for: safeFilename, in: rootURL)
 
             if moveSource {
                 try fileManager.moveItem(at: sourceURL, to: destinationURL)
             } else {
                 try fileManager.copyItem(at: sourceURL, to: destinationURL)
             }
-
-            let attributes = try fileManager.attributesOfItem(atPath: destinationURL.path)
-            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
 
             return ImportedMedia(
                 id: destinationURL.absoluteString,
@@ -70,8 +71,8 @@ actor MediaLibrary {
         }
     }
 
-    private func uniqueDestination(for filename: String) -> URL {
-        let originalURL = rootURL.appendingPathComponent(filename, isDirectory: false)
+    private func uniqueDestination(for filename: String, in directory: URL) -> URL {
+        let originalURL = directory.appendingPathComponent(filename, isDirectory: false)
         var candidateURL = originalURL
         var suffix = 2
 
@@ -81,7 +82,7 @@ actor MediaLibrary {
             let candidateName = fileExtension.isEmpty
                 ? "\(baseName) \(suffix)"
                 : "\(baseName) \(suffix).\(fileExtension)"
-            candidateURL = rootURL.appendingPathComponent(candidateName, isDirectory: false)
+            candidateURL = directory.appendingPathComponent(candidateName, isDirectory: false)
             suffix += 1
         }
 
@@ -89,6 +90,9 @@ actor MediaLibrary {
     }
 
     func listImportedMedia() throws -> [ImportedMedia] {
+        guard let rootURL else {
+            throw MediaLibraryError.storageUnavailable
+        }
         guard fileManager.fileExists(atPath: rootURL.path) else {
             return []
         }
