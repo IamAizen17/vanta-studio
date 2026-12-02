@@ -33,6 +33,23 @@ final class MediaInspectionTests: XCTestCase {
         XCTAssertEqual(inspection.formattedFrameRate, "29.97 FPS")
     }
 
+    func testAudioTrackFormattingIncludesCodecChannelsAndSampleRate() {
+        let track = AudioTrackInspection(
+            id: 0,
+            codec: "AAC",
+            channelCount: 2,
+            sampleRate: 48_000
+        )
+
+        XCTAssertEqual(track.formattedDescription, "AAC · 2 ch · 48.0 kHz")
+    }
+
+    func testInvalidDurationIsNotFormattedAsAValidTime() {
+        let inspection = makeInspection(duration: .infinity)
+
+        XCTAssertEqual(inspection.formattedDuration, "Unknown")
+    }
+
     private func makeInspection(
         duration: TimeInterval = 0,
         width: Int = 1_920,
