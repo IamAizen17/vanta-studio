@@ -104,10 +104,23 @@ private struct AboutPlaceholderView: View {
     let message: String
 
     var body: some View {
-        ContentUnavailableView(title, systemImage: "doc.text", description: Text(message))
-            .background(VANTATheme.background)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+        VStack(spacing: 12) {
+            Image(systemName: "doc.text")
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(VANTATheme.textTertiary)
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+            Text(message)
+                .font(.system(size: 13))
+                .foregroundStyle(VANTATheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(VANTATheme.background.ignoresSafeArea())
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
