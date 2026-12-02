@@ -65,7 +65,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | BE-003 | Resend integration | Backlog | Server-side send; no API key in client. |
 | BE-004 | Admin role model | Backlog | Server-side role check; non-admin cannot read admin data. |
 | BE-005 | Aggregate analytics | Backlog | Signup, active-user and usage metrics with privacy limits. |
-| BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 20 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
+| BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 22 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
 
 ## Phase 3 — Encoding engine
 
