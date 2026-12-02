@@ -36,10 +36,18 @@ final class NOVACompressionViewModel: ObservableObject {
         EncodingPresetCatalog.preset(for: selectedPresetID)
     }
 
-    var presetDurationWarning: String? {
-        guard let maximumDuration = selectedPreset.maximumDuration,
-              inspection.duration > maximumDuration else { return nil }
-        return "\(selectedPreset.title) supports clips up to \(Int(maximumDuration)) seconds. VANTA does not split videos automatically yet. Choose a full-length profile or trim the source first."
+    var presetConstraintWarning: String? {
+        if let maximumDuration = selectedPreset.maximumDuration,
+           inspection.duration > maximumDuration {
+            return "\(selectedPreset.title) supports clips up to \(Int(maximumDuration)) seconds. VANTA does not split videos automatically yet. Choose a longer-duration profile or trim the source first."
+        }
+        if let maximumBytes = selectedPreset.maximumEstimatedOutputBytes,
+           let plan,
+           plan.estimatedOutputBytes > maximumBytes {
+            let limit = ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .file)
+            return "The estimated output exceeds this preset's \(limit) target. Choose a smaller compression profile or lower the output resolution."
+        }
+        return nil
     }
 
     func selectPreset(_ preset: EncodingPreset) {
@@ -73,7 +81,7 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isRunning, presetDurationWarning == nil, let plan else { return }
+        guard !isRunning, presetConstraintWarning == nil, let plan else { return }
         isRunning = true
         errorMessage = nil
         outputURL = nil
@@ -445,7 +453,7 @@ struct NOVACompressionView: View {
                 Text("Estimated size only. Platform bitrate values are upload recommendations, not guarantees. Re-encoding is lossy and destination apps may process the video again.")
                     .font(.system(size: 10))
                     .foregroundStyle(VANTATheme.textTertiary)
-                if let warning = model.presetDurationWarning {
+                if let warning = model.presetConstraintWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(VANTATheme.amber)
@@ -538,7 +546,7 @@ struct NOVACompressionView: View {
                     .frame(height: 54)
                     .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .disabled(model.plan == nil || model.presetDurationWarning != nil)
+                .disabled(model.plan == nil || model.presetConstraintWarning != nil)
                 if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 12))
