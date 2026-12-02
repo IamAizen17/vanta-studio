@@ -42,7 +42,14 @@ final class NOVACompressionViewModel: ObservableObject {
         EncodingPresetCatalog.preset(for: selectedPresetID)
     }
 
+    var availableVideoCodecsForSelectedPreset: [EngineVideoCodec] {
+        selectedPreset.platform.compatibleVideoCodecs.filter { availableVideoCodecs.contains($0) }
+    }
+
     var presetConstraintWarning: String? {
+        guard availableVideoCodecsForSelectedPreset.contains(videoCodec) else {
+            return "This preset requires H.264, but this device does not report a compatible H.264 encoder. Choose a General preset or use a device with H.264 support."
+        }
         if let maximumDuration = selectedPreset.maximumDuration,
            inspection.duration > maximumDuration {
             return "\(selectedPreset.title) supports clips up to \(Int(maximumDuration)) seconds. VANTA does not split videos automatically yet. Choose a longer-duration profile or trim the source first."
@@ -61,6 +68,9 @@ final class NOVACompressionViewModel: ObservableObject {
         selectedPresetID = preset.id
         profile = preset.profile
         resolution = preset.resolution
+        if preset.platform != .general, availableVideoCodecs.contains(.h264) {
+            videoCodec = .h264
+        }
         EncodingPresetCatalog.select(preset)
     }
 
@@ -88,7 +98,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
     func start() {
         guard !isRunning,
-              availableVideoCodecs.contains(videoCodec),
+              availableVideoCodecsForSelectedPreset.contains(videoCodec),
               presetConstraintWarning == nil,
               let plan else { return }
         isRunning = true
@@ -444,20 +454,20 @@ struct NOVACompressionView: View {
         VANTACard {
             VStack(alignment: .leading, spacing: 10) {
                 sectionTitle("VIDEO CODEC")
-                if model.availableVideoCodecs.isEmpty {
-                    Label("No supported video encoder is available on this device.", systemImage: "exclamationmark.triangle")
+                if model.availableVideoCodecsForSelectedPreset.isEmpty {
+                    Label("This preset requires H.264, but a compatible H.264 encoder is not available on this device.", systemImage: "exclamationmark.triangle")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(VANTATheme.amber)
                 } else {
                     Picker("Video codec", selection: $model.videoCodec) {
-                        ForEach(model.availableVideoCodecs, id: \.self) { codec in
+                        ForEach(model.availableVideoCodecsForSelectedPreset, id: \.self) { codec in
                             Text(codec.displayName).tag(codec)
                         }
                     }
                     .pickerStyle(.menu)
-                    .disabled(model.isRunning || model.availableVideoCodecs.count < 2)
+                    .disabled(model.isRunning || model.availableVideoCodecsForSelectedPreset.count < 2)
                     Text(model.videoCodec == .hevc
-                         ? "HEVC can reduce file size at comparable visual quality, but playback support varies across apps and devices."
+                         ? "HEVC is a newer codec with different compression characteristics. Playback support varies across apps and devices."
                          : "H.264 offers broad playback compatibility across devices and platforms.")
                         .font(.system(size: 11))
                         .foregroundStyle(VANTATheme.textTertiary)
