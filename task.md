@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** Native media foundation, product branding and HandBrake feasibility  
+**Current phase:** Native media foundation and HandBrake iOS port feasibility  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -61,12 +61,12 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag and source checksum recorded; map the C lifecycle API, isolate macOS-only VideoToolbox/Metal code, inventory every retained dependency and licence, and produce a reproducible iOS feature matrix. |
+| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag/checksum and libhb lifecycle API recorded. Source audit confirmed Darwin-only platform source selection, macOS IOKit power calls, macOS availability checks and a broad default contrib graph. Complete retained dependency/licence inventory and iOS feature matrix in the owner-controlled engine repo. |
 | ENG-002 | Decide GPL/distribution model | In Progress | Owner approves GPL-compatible HandBrake distribution direction and separate owner-controlled engine source management. Obtain qualified review of iOS linkage, app-side bridge and corresponding-source obligations before linking or bundling. |
-| ENG-003 | Build libhb for iOS arm64 | Blocked | Reproducible build with documented toolchain. |
-| ENG-004 | Swift bridge proof of concept | Blocked | Swift inspects and encodes a sample safely. |
+| ENG-003 | Build libhb for iOS arm64 | Blocked | Requires an owner-controlled engine repository and a patched build driver: upstream 1.11.2 has no iOS target, its Darwin flags assume macOS, and its Darwin module graph includes macOS-only platform sources. Build static arm64 dependencies/libhb with an iPhoneOS SDK, then link and transcode on a physical device. |
+| ENG-004 | Swift bridge proof of concept | Blocked | Wait for reproducible iOS arm64 libhb archive and qualified GPL linkage review; then prove scan, encode, cancellation, teardown and AVFoundation output verification in a minimal host app. |
 | ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
-| ENG-006 | Engine abstraction/capability model | Backlog | UI exposes only validated capabilities. |
+| ENG-006 | Engine abstraction/capability model | In Progress | Added neutral Swift engine contracts, runtime capability snapshots, software/hardware selection, MP4/H.264/AAC configuration validation, progress events and legal job-state transitions. 24 focused tests pass in a standalone SwiftPM harness; Xcode/iOS test execution and a real adapter remain pending. |
 | ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
 | ENG-008 | iOS VideoToolbox encoder backend | Blocked | Implement only after software-only libhb iOS arm64 proof passes; hardware H.264/HEVC must be runtime-verified and benchmarked on device. |
 | ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
@@ -127,6 +127,18 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | REL-003 | Privacy/security/licence audit | Backlog | Release blockers resolved. |
 
 ## Work log
+
+### 2026-12-02 — HandBrake iOS source audit and app-side contracts
+
+- Inspected HandBrake 1.11.2 `main.defs`, `libhb/module.defs`, `ports.c`, `work.c`, `encvt.c`, `vt_common.c`, `encca_aac.c`, `gcc.defs`, `configure.py` and FFmpeg module configuration.
+- Confirmed no first-class iOS build target exists in this tag. Darwin build selection compiles the macOS platform source set and Metal shaders; default Darwin compiler flags use `-mmacosx-version-min`; configure describes sysroot as macOS-only.
+- Identified concrete port work: isolate macOS IOPM/CoreServices calls, split Apple encoder registration from macOS platform source selection, replace macOS availability checks with iOS availability, exclude Metal and desktop-only modules, prune the broad contrib graph and select an iOS-compatible AAC path.
+- Added `VANTAStudio/Core/Engine/EngineContracts.swift`: immutable encode configuration/request types, engine capability snapshot, codec/software/hardware mapping, bitrate/audio/resolution/FPS validation, progress validation, event types, engine protocol and legal job-state transitions.
+- Added 24 engine contract tests covering capability consistency, software/hardware availability, video/audio bitrate limits, source/output dimensions and frame rates, missing audio, progress validity and job-state transitions.
+- Verification: copied the contract and its tests into a temporary standalone Swift Package using Swift 6.2.1 in Swift 5 language mode on Linux; `swift test` passed 24 tests with zero failures. This is not an Xcode/iOS build. No xcodebuild, XcodeGen, iOS SDK or physical iOS device is available in this execution environment.
+- The separate owner-controlled engine repository is not present in the connected GitHub repository list. Keep GPL-derived engine sources/build scripts out of VANTA until the owner shares that repository. No HandBrake source or binary was added or linked.
+- ENG-006 is In Progress. ENG-003/ENG-004 remain Blocked pending the engine repo, iOS port/build and GPL linkage review.
+
 
 ### 2026-12-02 — External-open navigation reset
 
