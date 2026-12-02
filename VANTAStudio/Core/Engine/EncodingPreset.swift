@@ -59,7 +59,7 @@ enum EncodingPresetCatalog {
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
             maximumAudioBitrate: 128_000, maximumDuration: 29,
-            workflowNote: "Experimental posting method: send the export to a WhatsApp chat from Gallery and choose HD. Save the received copy, send that saved copy again from Gallery with HD enabled, then forward the newly sent copy to My Status. Avoid editing or trimming inside WhatsApp. This behaviour is undocumented and not guaranteed."
+            workflowNote: "Android-tested experimental workaround only; iOS behaviour is unverified. StatusDrop's tested flow delivers the prepared clip into a WhatsApp chat, the user saves it, sends the saved copy again from Gallery with HD enabled, then forwards the newly sent copy to My Status. VANTA has no delivery bot; initiating this with VANTA's share sheet is an unverified approximation. Avoid editing or trimming inside WhatsApp. This behaviour is undocumented and not guaranteed."
         ),
         EncodingPreset(
             id: "whatsapp-status-full", platform: .whatsapp, title: "Status HD · Full Length",
@@ -68,7 +68,7 @@ enum EncodingPresetCatalog {
             profile: .quality, resolution: .p1080,
             standardFrameRateVideoBitrate: 4_000_000, highFrameRateVideoBitrate: 4_000_000,
             maximumAudioBitrate: 128_000, maximumDuration: 90,
-            workflowNote: "For the experimental quality-preservation workflow, use Gallery → HD chat send → save received copy → Gallery resend in HD → forward the new copy to My Status. WhatsApp does not officially support HD Status uploads, so results vary."
+            workflowNote: "Android-tested experimental workflow only; iOS behaviour is unverified. StatusDrop's original delivery step is not part of VANTA. The VANTA share-sheet equivalent has not been tested. WhatsApp does not officially support HD Status uploads, so results vary."
         ),
         EncodingPreset(
             id: "whatsapp-status-compatible", platform: .whatsapp, title: "Status Compatibility",

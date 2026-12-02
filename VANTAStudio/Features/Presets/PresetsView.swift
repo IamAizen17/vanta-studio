@@ -34,7 +34,7 @@ struct PresetsView: View {
                         Label("Platform processing notice", systemImage: "info.circle")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(VANTATheme.cyan)
-                        Text("These profiles prepare a compatible upload. They cannot disable WhatsApp or YouTube server-side processing, and cannot guarantee that a platform will preserve the original file.")
+                        Text("These profiles prepare a compatible upload. They cannot disable WhatsApp or YouTube server-side processing, and cannot guarantee that a platform will preserve the original file. The StatusDrop workaround is documented from Android testing only; iOS behaviour has not been verified.")
                             .font(.system(size: 12))
                             .foregroundStyle(VANTATheme.textSecondary)
                         Text("NOVA preserves the source frame rate and does not automatically split long videos. Unsupported duration limits are shown before encoding.")
