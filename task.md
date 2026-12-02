@@ -414,3 +414,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Connected the media review screen to the NOVA compressor. The original source is never overwritten; exports are written to the app's Documents/NOVA Exports directory.
 - Added planner unit tests for portrait sizing, no-upscale behaviour, audio-less media and invalid input. NOVA rejects multi-video and multi-audio inputs rather than silently discarding tracks. Added H.264 CABAC and a two-second maximum keyframe interval.
 - Verification remains pending: no Xcode/iOS SDK in the current environment. The next macOS Test Run must compile and run the new XCTest cases; physical-device encode tests are still required before NOVA can be called production-ready.
+
+
+### NOVA CI compile correction
+
+- Test Run #317 completed repository validation successfully but failed the iOS simulator compile on three NOVA issues: explicit CFRelease under ARC, a closure assignment that triggered explicit-self diagnostics, and a malformed preferred-transform load expression.
+- Corrected ownership to rely on ARC-managed Core Foundation bridging, assigned the Sendable event handler directly, and simplified the AVAssetTrack preferred-transform load.
+- The corrected source is committed on test-flight. A fresh Test Run is still required to confirm the fixes and reveal any subsequent errors.
