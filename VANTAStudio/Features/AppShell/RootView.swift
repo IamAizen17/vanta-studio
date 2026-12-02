@@ -14,6 +14,7 @@ struct RootView: View {
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
     @State private var navigationDepth = 0
+    @State private var navigationResetID = UUID()
 
     var body: some View {
         Group {
@@ -38,12 +39,14 @@ struct RootView: View {
                     NavigationStack {
                         destination(for: selectedTab)
                     }
+                    .id(navigationResetID)
                 }
             } else {
                 VStack(spacing: 0) {
                     NavigationStack {
                         destination(for: selectedTab)
                     }
+                    .id(navigationResetID)
                     .onPreferenceChange(RootNavigationDepthKey.self) { depth in
                         withAnimation(.easeInOut(duration: 0.18)) {
                             navigationDepth = depth
@@ -61,6 +64,7 @@ struct RootView: View {
         .tint(VANTATheme.cyan)
         .onOpenURL { url in
             selectTab(.home)
+            navigationResetID = UUID()
             importModel.importExternalFile(url)
         }
     }
