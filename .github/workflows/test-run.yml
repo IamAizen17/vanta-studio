@@ -116,6 +116,23 @@ jobs:
             exit 1
           fi
 
+      - name: Set up Node.js for backend tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package.json
+
+      - name: Validate backend JavaScript and run API tests
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find api lib test -type f -name '*.js' -print0)
+          npm test
+
   ios-build-and-tests:
     name: iOS Simulator build and tests
     runs-on: macos-15
