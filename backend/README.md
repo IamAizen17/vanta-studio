@@ -1,20 +1,15 @@
 # VANTA STUDIO API
 
-This directory is the Vercel project root for VANTA STUDIO's trusted API. Deploy it as a separate Vercel project and set its Root Directory to `backend`.
+This directory is the root of the separate Vercel backend project. Link the repository in Vercel and set **Root Directory** to `backend`. The backend is Node.js 22 and uses native Node APIs; there are no runtime npm dependencies.
 
-## Runtime
+## Implemented endpoints
 
-- Node.js 22.x.
-- Vercel Node.js Functions.
-- No runtime dependencies are required by the initial API.
-- Run local unit tests with `npm test`.
-
-## Endpoints
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/v1/health` | Public liveness check. Does not expose dependency configuration. |
-| GET | `/api/v1/me` | Validates the supplied Supabase access token and returns the verified user ID and email. |
+| Method | Path | Authentication | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/health` | Public | Liveness check. |
+| GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
+| GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
+| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, active-account, subscription and usage-event metrics for the last 30 days. |
 
 Protected requests use:
 
@@ -22,38 +17,86 @@ Protected requests use:
 Authorization: Bearer <supabase-access-token>
 ```
 
-The API verifies the token by calling Supabase Auth's `/auth/v1/user` endpoint. It does not trust client-supplied user IDs, roles, subscription flags or quota values. User metadata is deliberately not returned as authorization data.
+Every protected route validates the token against Supabase Auth's `/auth/v1/user` endpoint. The API never trusts a client-provided user ID, role, plan, subscription status or quota. Admin analytics perform a second role check inside a restricted PostgreSQL function. The service-role key is only used server-side and is never returned to the client.
+
+Responses use JSON, `Cache-Control: no-store`, and stable error codes. Authentication-provider and database failures fail closed.
+
+## Supabase schema
+
+The initial migration is in `supabase/migrations/`. It creates:
+
+- `profiles`: one profile per Auth user; role defaults to `user`.
+- `subscriptions`: one subscription/entitlement record per user, defaulting to the Free plan.
+- `daily_usage`: UTC-day counters for cloud exports, AI jobs and import bytes.
+- `usage_events`: server-recorded usage events for analytics.
+- `admin_audit_logs`: restricted administrative audit records.
+- Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
+- Auth triggers that provision profiles and Free subscription rows for new accounts, backfill existing Auth users, and keep profile email synchronized.
+- `admin_overview(actor_id)`: aggregate analytics function executable only by the server's `service_role`; it independently verifies the actor's database role.
+
+### Apply the migration
+
+Install the Supabase CLI, then run from the repository root:
+
+```sh
+supabase --workdir backend login
+supabase --workdir backend link --project-ref YOUR_PROJECT_REF
+supabase --workdir backend db push
+```
+
+Review the migration in the Supabase SQL editor before production deployment. To promote the first administrator, obtain that user's UUID from Supabase Authentication and run this statement in the SQL editor as the project owner:
+
+```sql
+update public.profiles
+set role = 'admin'
+where id = 'AUTH_USER_UUID';
+```
+
+Do not expose role assignment as a public API. Do not accept role claims from user-editable metadata.
 
 ## Vercel environment variables
 
-Configure these in Vercel Project Settings for Preview and Production as appropriate:
+Set these in Vercel Project Settings for Preview and Production:
 
-- `SUPABASE_URL`: Supabase project URL.
-- `SUPABASE_ANON_KEY`: Supabase publishable/anon key. This is not the service-role key.
+| Variable | Required | Purpose |
+|---|---|---|
+| `SUPABASE_URL` | Yes | Supabase project URL. |
+| `SUPABASE_ANON_KEY` | Yes | Supabase publishable/anon key used with the caller's token. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin API | Server-only database access for the protected analytics RPC. |
 
-Never add real credentials to this repository or the iOS app. Do not configure a Supabase service-role key until a server endpoint has a concrete, reviewed need for it.
+Use the service-role secret only in Vercel. Never put it in the iOS app, source control, build settings or a public environment variable. Do not share Preview and Production credentials.
 
-## Deployment
+## Authentication providers
 
-1. Create a Vercel project linked to this repository.
-2. Set the project's Root Directory to `backend`.
-3. Add the environment variables above when the Supabase project is provisioned.
-4. Deploy and verify `/api/v1/health`.
-5. After Supabase Auth is configured, verify `/api/v1/me` with a real user access token and an expired token.
+Supabase Auth owns credential verification and OAuth exchange. The iOS app should use the official Supabase client SDK to sign in with Apple, Google or email, retain the session securely, refresh it through the SDK, and send the current access token to this API. Sign-out and password recovery are Auth SDK operations, not custom password-handling endpoints in Vercel.
 
-The backend is intentionally separate from the iOS build. It does not participate in local import, inspection, compression, export or library operations.
+Configure Apple and Google providers in Supabase Authentication, including their provider credentials and exact callback/redirect URLs. Register the app's URL scheme/universal-link redirect in both Supabase and the iOS app. Keep OAuth client secrets on the provider/Supabase side, never in the app.
+
+For production email confirmation and password recovery, connect Resend as Supabase Auth's custom SMTP provider. Verify the sending domain in Resend and configure the sender address in Supabase Authentication email settings. Resend SMTP uses host `smtp.resend.com`, username `resend`, and the Resend API key as the SMTP password; use a supported TLS port such as 465 or 587. Configure Auth templates, confirmation behaviour and rate limits before public signup. Do not send auth emails directly from the iOS app.
 
 ## Offline-first boundary
 
-The app must keep local media workflows independent of this API. A network or Vercel outage must not prevent local Files/Photos imports, media inspection, NOVA local compression, export, playback or local library management. Authentication and remote capabilities may be unavailable offline; the local workspace remains usable.
+The backend is not required for local Files/Photos import, media inspection, NOVA local compression, export, playback or local library management. Those features must remain usable without an account or network connection. Account, subscription, cloud and AI features may report that they are unavailable offline without blocking local workflows.
 
-## Not implemented yet
+## Explicitly not enabled
 
-- Apple, Google and email sign-in flows.
-- Database schema, Row Level Security and profile persistence.
-- Billing, entitlement and quota enforcement.
-- Admin authorization and audit logging.
-- Cloud upload signing, storage, render orchestration and workers.
-- AI provider/model proxying.
+This backend foundation does not yet run cloud encodes or AI inference. Vercel Functions are for short API requests and orchestration, not sustained FFmpeg/GPU workloads. The following require separate provider configuration and a worker/service design before they can be safely enabled:
 
-Do not expose a protected feature in the app until its server-side authorization and failure behaviour are implemented and tested.
+- Apple/Google/email sign-in UI and session lifecycle in the iOS app.
+- Resend SMTP activation and sender-domain verification.
+- Billing provider webhook verification and subscription synchronization.
+- Cloudflare R2 bucket, scoped upload/download signing and object lifecycle.
+- Cloud render job queue, worker authentication, compute, cancellation and output delivery.
+- AI provider integration and per-user cost/quota controls.
+- Admin audit-write operations and support tooling.
+
+Do not expose cloud/AI controls in the app until the corresponding worker, storage, authorization and failure-recovery paths are implemented and tested.
+
+## Development and verification
+
+```sh
+cd backend
+npm test
+```
+
+The test suite uses Node's built-in test runner and mocks upstream HTTP calls. It does not require production credentials. The GitHub Actions workflow also runs JavaScript syntax checks and this test suite.
