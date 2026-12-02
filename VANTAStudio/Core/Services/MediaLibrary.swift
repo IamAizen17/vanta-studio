@@ -28,7 +28,7 @@ actor MediaLibrary {
         self.rootURL = rootURL ?? applicationSupport.appendingPathComponent("VANTAStudio/ImportedMedia", isDirectory: true)
     }
 
-    func importFile(from sourceURL: URL) throws -> ImportedMedia {
+    func importFile(from sourceURL: URL, displayFilename: String? = nil, moveSource: Bool = false) throws -> ImportedMedia {
         let didStartAccessing = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if didStartAccessing {
@@ -43,11 +43,16 @@ actor MediaLibrary {
         do {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
 
-            let safeFilename = sourceURL.lastPathComponent.isEmpty ? "Imported Video.mov" : sourceURL.lastPathComponent
+            let sourceFilename = displayFilename ?? sourceURL.lastPathComponent
+            let safeFilename = sourceFilename.isEmpty ? "Imported Video.mov" : URL(fileURLWithPath: sourceFilename).lastPathComponent
             let uniquePrefix = String(UUID().uuidString.prefix(8))
             let destinationURL = rootURL.appendingPathComponent("\(uniquePrefix)-\(safeFilename)", isDirectory: false)
 
-            try fileManager.copyItem(at: sourceURL, to: destinationURL)
+            if moveSource {
+                try fileManager.moveItem(at: sourceURL, to: destinationURL)
+            } else {
+                try fileManager.copyItem(at: sourceURL, to: destinationURL)
+            }
 
             let attributes = try fileManager.attributesOfItem(atPath: destinationURL.path)
             let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
