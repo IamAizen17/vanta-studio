@@ -303,7 +303,7 @@ HandBrake's compiled build is GPLv2 and its dependency licences must be inventor
 4. Add a persisted engine preference and a per-job engine identity only after at least one real adapter is operational.
 5. Expose only capabilities proven on the current device and OS. Keep the second engine unavailable in the UI until its physical-device proof passes.
 
-**Current status:** the shared contract exists, but neither ANVIL nor NOVA is connected to a working encoder. No compression engine is currently operational.
+**Current status:** shared contracts exist and the initial NOVA AVAssetReader/AVAssetWriter implementation is now in source, but it has not yet been compiled or device-verified. ANVIL remains blocked pending the separate engine repository. Neither engine is enabled for user-facing compression until its physical-device proof passes.
 
 
 ## 17. NOVA implementation checkpoint
