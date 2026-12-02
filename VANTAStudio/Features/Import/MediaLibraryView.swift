@@ -6,7 +6,11 @@ struct MediaLibraryView: View {
 
     var body: some View {
         Group {
-            if model.recentMedia.isEmpty {
+            if model.isLoadingLibrary {
+                ProgressView("Loading your library…")
+                    .tint(VANTATheme.cyan)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.recentMedia.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "film.stack")
                         .font(.system(size: 30, weight: .light))
