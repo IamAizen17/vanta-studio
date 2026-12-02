@@ -1,6 +1,6 @@
 import Foundation
 
-struct ImportedMedia: Identifiable, Equatable {
+struct ImportedMedia: Identifiable, Equatable, Sendable {
     let id: String
     let url: URL
     let filename: String
