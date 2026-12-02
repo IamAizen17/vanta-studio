@@ -47,13 +47,19 @@ Include summary, motivation, scope/non-goals, decisions, screenshots for UI chan
 
 ### Test Run
 
-Runs on pushes to main/test-flight, PRs targeting main and manual dispatch. It validates required docs and workflow YAML. When an Xcode project/workspace and shared scheme exist, it runs iOS Simulator tests on macOS and uploads result bundle. Until then it reports the iOS stage as skipped, not passed.
+`.github/workflows/test-run.yml` runs on pushes to `main` and `test-flight`, pull requests targeting `main`, and manual dispatch. It validates required project files, workflow/XcodeGen YAML structure and accidental credential patterns. The macOS job generates the Xcode project, confirms the shared `VANTAStudio` scheme exists, selects an available iPhone simulator, runs the XCTest suite without code signing, and uploads the result bundle and Xcode log. A skipped or missing run is not a passing build.
 
-### Manual IPA Builder
+### Build iOS IPA
 
-Accepts optional project/workspace path, scheme and configuration. Uses macOS/Xcode, archives for generic iOS device and packages an unsigned IPA artifact by default. Unsigned IPA is not TestFlight-ready. Signing assets must be stored in GitHub Secrets/environments and are not part of this initial workflow.
+`.github/workflows/manual-ipa.yml` supports:
+- Manual `workflow_dispatch` with optional project path and scheme plus Release/Debug configuration.
+- A push to `main` or `test-flight` whose commit message contains `[build-ipa]`. Ordinary pushes skip the archive job.
 
-On the persistent `test-flight` branch, a push whose commit message contains `[build-ipa]` runs the archive job. Ordinary pushes create a skipped job and do not archive. This provides a branch-local build path without merging the PR. The manual Run workflow button still requires the workflow file to exist on the default branch; merge only with explicit owner approval.
+The workflow generates the Xcode project, validates that the selected project/workspace stays inside the checkout, validates the requested shared scheme, archives for generic iOS hardware with signing disabled, verifies the app bundle/executable, packages the IPA, tests ZIP integrity, records build metadata and SHA-256, and uploads the IPA plus metadata. Xcode archive logs are uploaded when available. The workflow uses the macOS runner's default Bash 3.2-compatible syntax.
+
+**Unsigned means unsigned:** the artifact is not TestFlight-ready and is not directly installable until a trusted signing process signs it. Do not add certificates or provisioning profiles to the repository. A signed distribution workflow is a separate release task.
+
+GitHub only exposes the Run workflow button for a workflow file present on the default branch. Until this PR is merged, trigger a build on `test-flight` by making a small, intentional commit with `[build-ipa]` in its message. Do not merge the persistent PR merely to enable manual dispatch; merging still requires owner approval.
 
 ## 7. iOS build workflow
 
