@@ -1,6 +1,6 @@
 import Foundation
 
-enum MediaLibraryError: LocalizedError {
+enum MediaLibraryError: LocalizedError, Sendable {
     case storageUnavailable
     case sourceUnavailable
     case emptySource
