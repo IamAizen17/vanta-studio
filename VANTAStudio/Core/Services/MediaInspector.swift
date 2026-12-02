@@ -153,43 +153,30 @@ actor MediaInspector {
             try? fileManager.removeItem(at: temporaryURL)
         }
 
-        let sourceURL = media.url
-        let jpegIdentifier = UTType.jpeg.identifier
-        let generationTask = Task.detached(priority: .utility) {
-            try Task.checkCancellation()
+        try Task.checkCancellation()
 
-            let asset = AVURLAsset(url: sourceURL)
-            let generator = AVAssetImageGenerator(asset: asset)
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 1_280, height: 720)
+        let asset = AVURLAsset(url: media.url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1_280, height: 720)
 
-            let image = try generator.copyCGImage(
-                at: CMTime(seconds: 0.1, preferredTimescale: 600),
-                actualTime: nil
-            )
-            try Task.checkCancellation()
+        let generatedImage = try await generator.image(at: .zero)
+        try Task.checkCancellation()
 
-            guard let destination = CGImageDestinationCreateWithURL(
-                temporaryURL as CFURL,
-                jpegIdentifier as CFString,
-                1,
-                nil
-            ) else {
-                throw MediaInspectorError.thumbnailUnavailable
-            }
-
-            let options = [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary
-            CGImageDestinationAddImage(destination, image, options)
-
-            guard CGImageDestinationFinalize(destination) else {
-                throw MediaInspectorError.thumbnailUnavailable
-            }
+        guard let destination = CGImageDestinationCreateWithURL(
+            temporaryURL as CFURL,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw MediaInspectorError.thumbnailUnavailable
         }
 
-        try await withTaskCancellationHandler {
-            try await generationTask.value
-        } onCancel: {
-            generationTask.cancel()
+        let options = [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary
+        CGImageDestinationAddImage(destination, generatedImage.image, options)
+
+        guard CGImageDestinationFinalize(destination) else {
+            throw MediaInspectorError.thumbnailUnavailable
         }
 
         if fileManager.fileExists(atPath: destinationURL.path) {
