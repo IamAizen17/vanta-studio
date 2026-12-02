@@ -74,11 +74,11 @@ actor MediaInspector {
                     Self.codecName(for: CMFormatDescriptionGetMediaSubType($0))
                 } ?? "Unknown"
 
-                let channelCount = streamDescription.map {
-                    Int($0.mChannelsPerFrame)
+                let channelCount = streamDescription.flatMap {
+                    $0.mChannelsPerFrame > 0 ? Int($0.mChannelsPerFrame) : nil
                 }
                 let sampleRate = streamDescription.flatMap {
-                    $0.mSampleRate > 0 ? $0.mSampleRate : nil
+                    $0.mSampleRate.isFinite && $0.mSampleRate > 0 ? $0.mSampleRate : nil
                 }
 
                 inspectedAudioTracks.append(
@@ -104,8 +104,8 @@ actor MediaInspector {
 
             return MediaInspection(
                 duration: duration,
-                width: Int(abs(displaySize.width).rounded()),
-                height: Int(abs(displaySize.height).rounded()),
+                width: Self.pixelDimension(displaySize.width),
+                height: Self.pixelDimension(displaySize.height),
                 frameRate: frameRate,
                 videoCodec: videoCodec,
                 container: Self.containerName(for: media.url),
@@ -185,6 +185,12 @@ actor MediaInspector {
 
         try fileManager.moveItem(at: temporaryURL, to: destinationURL)
         return destinationURL
+    }
+
+    private static func pixelDimension(_ value: CGFloat) -> Int {
+        let dimension = abs(value)
+        guard dimension.isFinite, dimension < CGFloat(Int.max) else { return 0 }
+        return Int(dimension.rounded())
     }
 
     private static func containerName(for url: URL) -> String {
