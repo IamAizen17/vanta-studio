@@ -1,0 +1,85 @@
+"use strict";
+
+function getConfig() {
+  const url = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !anonKey) {
+    return { ok: false, code: "SUPABASE_NOT_CONFIGURED" };
+  }
+
+  try {
+    const base = new URL(url);
+    if (base.protocol !== "https:" && base.hostname !== "localhost") {
+      return { ok: false, code: "SUPABASE_CONFIGURATION_INVALID" };
+    }
+    return { ok: true, base, anonKey, serviceRoleKey };
+  } catch {
+    return { ok: false, code: "SUPABASE_CONFIGURATION_INVALID" };
+  }
+}
+
+function queryString(query) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query || {})) {
+    if (typeof value === "string") params.set(key, value);
+  }
+  return params.toString();
+}
+
+async function request(endpoint, headers, method = "GET", fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl(endpoint, {
+      method,
+      headers,
+      signal: AbortSignal.timeout(8000)
+    });
+
+    if (!response.ok) {
+      return { ok: false, status: response.status };
+    }
+
+    const countHeader = response.headers.get("content-range");
+    const countPart = countHeader?.split("/")[1];
+    const count = countPart && countPart !== "*" ? Number(countPart) : null;
+    if (method === "HEAD" || response.status === 204) {
+      return { ok: true, data: [], count };
+    }
+
+    const data = await response.json();
+    return { ok: true, data: Array.isArray(data) ? data : [], count };
+  } catch {
+    return { ok: false, status: 503 };
+  }
+}
+
+async function supabaseUserRequest(accessToken, table, query, method = "GET", fetchImpl = fetch) {
+  const config = getConfig();
+  if (!config.ok) return { ok: false, status: 503, code: config.code };
+
+  const endpoint = new URL(`/rest/v1/${encodeURIComponent(table)}?${queryString(query)}`, config.base);
+  return request(endpoint, {
+    apikey: config.anonKey,
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/json"
+  }, method, fetchImpl);
+}
+
+async function supabaseAdminRequest(table, query, method = "GET", fetchImpl = fetch) {
+  const config = getConfig();
+  if (!config.ok || !config.serviceRoleKey) {
+    return { ok: false, status: 503, code: "SUPABASE_ADMIN_NOT_CONFIGURED" };
+  }
+
+  const endpoint = new URL(`/rest/v1/${encodeURIComponent(table)}?${queryString(query)}`, config.base);
+  const prefer = method === "HEAD" ? "count=exact" : "count=exact";
+  return request(endpoint, {
+    apikey: config.serviceRoleKey,
+    Authorization: `Bearer ${config.serviceRoleKey}`,
+    Accept: "application/json",
+    Prefer: prefer
+  }, method, fetchImpl);
+}
+
+module.exports = { supabaseAdminRequest, supabaseUserRequest };
