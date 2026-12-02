@@ -159,22 +159,21 @@ Read [docs/workflow.md](docs/workflow.md) before contributing and [task.md](task
 
 ### Test Run
 
-`.github/workflows/test-run.yml` runs on pushes to main/test-flight, pull requests targeting main and manual dispatch. It validates documentation and workflow YAML. Once an Xcode project and shared scheme exist, it runs iOS Simulator tests on macOS and uploads results. Until then, it reports the iOS stage as skipped rather than claiming the app passed.
+`.github/workflows/test-run.yml` validates the repository and runs the iOS Simulator XCTest suite on pushes to `main`/`test-flight`, pull requests targeting `main`, and manual dispatch. It uploads the test result bundle and Xcode log.
 
-### Manual IPA Builder
+### Build iOS IPA
 
-`.github/workflows/manual-ipa.yml` is manually triggered from Actions. It discovers or accepts an Xcode project/workspace and scheme, creates an iOS device archive and packages an unsigned IPA by default.
+`.github/workflows/manual-ipa.yml` creates an unsigned iOS device archive and IPA. It supports manual dispatch with optional project/scheme/configuration inputs and a `[build-ipa]` commit-message trigger on `main` and `test-flight`. The workflow validates the selected scheme and app bundle, verifies IPA ZIP integrity, records build metadata/SHA-256, and uploads downloadable artifacts.
 
-An unsigned IPA is not TestFlight-ready and cannot be distributed as a signed installable app without appropriate Apple signing/provisioning. The workflow does not contain signing credentials.
+**Important:** unsigned IPA is not TestFlight-ready and cannot be installed until signed with an appropriate Apple distribution or development identity and provisioning profile. Signing credentials are not stored in this repository.
 
-To run:
-1. Open the repository Actions tab.
-2. Select **Manual IPA Builder**.
-3. Click **Run workflow**.
-4. Select branch and optional project/scheme inputs.
-5. Download the IPA artifact from the completed run.
+To build from the current `test-flight` PR without merging:
+1. Make a small, intentional commit on `test-flight`.
+2. Include `[build-ipa]` in its commit message, for example `ci: [build-ipa] verify iOS archive`.
+3. Open Actions and select the **Build iOS IPA** run created by that push.
+4. Download the unsigned IPA artifact after the run succeeds.
 
-GitHub requires a workflow using `workflow_dispatch` to exist on the default branch for the Run workflow button to appear there. See [GitHub manual workflow instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
+The **Run workflow** button becomes available when the workflow file is present on the default branch. Until then, use the marked-push trigger. See [GitHub manual workflow instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
 
 ## Current status and limitations
 
