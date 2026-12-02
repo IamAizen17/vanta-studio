@@ -258,7 +258,7 @@ struct NOVACompressionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if isLandscapeWorkspace {
-                        HStack(alignment: .stretch, spacing: 16) {
+                        HStack(alignment: .top, spacing: 16) {
                             header
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             sourceCard
