@@ -165,11 +165,9 @@ private struct DeviceInformationSnapshot {
     static func current() -> DeviceInformationSnapshot {
         var systemInfo = utsname()
         uname(&systemInfo)
+        let machineCapacity = MemoryLayout.size(ofValue: systemInfo.machine)
         let modelIdentifier = withUnsafePointer(to: &systemInfo.machine) { pointer in
-            pointer.withMemoryRebound(
-                to: CChar.self,
-                capacity: MemoryLayout.size(ofValue: systemInfo.machine)
-            ) {
+            pointer.withMemoryRebound(to: CChar.self, capacity: machineCapacity) {
                 String(cString: $0)
             }
         }
