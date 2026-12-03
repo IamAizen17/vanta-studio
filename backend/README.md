@@ -16,7 +16,7 @@ Set the Vercel project root to `backend`. The API runs on Node.js 22 and uses na
 | GET | `/api/v1/admin/overview` | Admin | Aggregate account analytics |
 | GET | `/api/v1/admin/audit` | Admin | Administrative audit records |
 
-The API verifies Supabase bearer tokens and never trusts client-supplied user IDs, roles, plans or subscriptions. Service-role credentials, R2 credentials and the model-license private key remain server-side.
+The API verifies Supabase bearer tokens and never trusts client-supplied user IDs, roles, plans or subscriptions. Service-role credentials, R2 credentials and the model-license private key remain server-side. Settings, profile, subscription and admin screens consume these authenticated routes.
 
 ## Model access licensing
 
@@ -76,22 +76,48 @@ update public.profiles set role = 'admin' where id = 'AUTH_USER_UUID';
 
 Special entitlements are granted per model by a trusted administrator/database-owner workflow. Do not expose role or entitlement mutation through public client APIs.
 
-## Model catalogue and conversion status
+## Model catalogue and ONNX Runtime processing
 
-The catalogue includes all eight named models: GLIDE x2, Compact General x4, Real-ESRGAN Anime Video V3, Real-ESRGAN General x4 V3, Real-ESRGAN General WDN x4 V3, RIFE v4.26, ISNet Anime Segmentation and Lift Detect.
+The catalogue defines eight planned models: GLIDE x2, Compact General x4, Real-ESRGAN Anime Video V3, Real-ESRGAN General x4 V3, Real-ESRGAN General WDN x4 V3, RIFE v4.26, ISNet Anime Segmentation and Lift Detect.
 
-The six newly added checkpoints are registered as unavailable. Their original formats are mixed: PyTorch `.pth`, SafeTensors and ONNX. The raw PyTorch and SafeTensors checkpoints are not iOS inference packages. They require architecture-specific export, operator compatibility checks and Core ML or ONNX Runtime validation. All newly added entries are marked `pending_conversion`; the database prevents a pending-conversion model from being published as downloadable. Existing GLIDE and Compact entries also remain unavailable until their binaries and integrity metadata are verified.
+The committed `Archive.zip` was inspected by CI. It contains exactly two model binaries:
 
-No file sizes or SHA-256 values are fabricated. After the actual binaries are received, each artifact must be inspected, converted where needed, validated on supported iOS hardware, uploaded to the private R2 bucket, and assigned its measured byte size and SHA-256. Only then can its runtime engine and availability be updated.
+| Model | Source bytes | SHA-256 |
+|---|---:|---|
+| GLIDE x2 | 10,587,472 | `0988ca37b5e83f3a27a955c5982abb9fee0bc7d9c2630863c7fc5bb555ca586e` |
+| Compact General x4 | 4,868,770 | `22f185cc5fbb73d6dcd57c9727024d5b361883b07517e85334f8452d9455cadf` |
 
-Current model tier mapping is provisional pending product confirmation:
+The model-processing workflow safely extracts the archive, validates ONNX graphs, normalizes FP16 graph inputs and outputs through explicit Cast nodes, converts compatible graphs to optimized ONNX Runtime `.ort` files using the official ORT conversion tool, loads each optimized file in the CPU runtime, and attempts a sample inference. Both the original ONNX and optimized ORT files plus a manifest are bundled into the IPA.
+
+The app uses Microsoft's ONNX Runtime Swift Package. It enables the Core ML execution provider when available and retains the CPU execution provider as fallback for unsupported operators such as parts of GLIDE's graph. This avoids forcing the graph through an incomplete ONNX-to-Core-ML translator. The AI Playground currently supports image tensors and two-frame interpolation tensors when the model input metadata matches those layouts.
+
+The other six named models are catalogue metadata only. Their binaries are not present in `Archive.zip` and are not included in this IPA. They remain unavailable until their actual files are supplied and their runtime input/output contracts are validated.
+
+Migrations `202612030006_bundled_models.sql` and `202612030007_ort_catalogue.sql` add bundled-model licence grants and the ORT catalogue format. Apply all migrations before testing signed model access.
+
+Current tier mapping remains provisional pending final confirmation:
 
 - Free: GLIDE x2, Compact General x4, Anime Video V3, General x4 V3 and Lift Detect.
 - Pro: General WDN x4 V3 and RIFE v4.26.
 - Special one-time entitlement: ISNet Anime Segmentation.
-- Admin: all currently available models and AI features.
+- Admin: all available or bundled models.
 
-The migration is the source of the current provisional tier values. Change them before production if the final pricing matrix differs.
+The archive currently supplies only GLIDE x2 and Compact General x4, both assigned Free for the beta.
+
+## R2 catalogue publishing
+
+The app supports private R2 model downloads using five-minute signed URLs. Optimized ORT model files are uploaded directly as single `.ort` objects. iOS verifies file identity, version, size and SHA-256 before installing the file into Application Support.
+
+The model IPA workflow includes an opt-in R2 publishing step. It is disabled unless the GitHub Actions secret `ENABLE_R2_MODEL_PUBLISH` is set to `true`. Configure these protected Actions secrets before enabling it:
+
+- `R2_ACCOUNT_ID`
+- `R2_PUBLISH_ACCESS_KEY_ID`
+- `R2_PUBLISH_SECRET_ACCESS_KEY`
+- `R2_BUCKET` (defaults to `vanta-models`)
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Use a dedicated R2 publishing key scoped to the `vanta-models` bucket with object write permission. Keep the separate Vercel R2 credentials read-only. The publisher uploads each validated ORT model to private R2 and updates its Supabase catalogue row only after the upload succeeds. Do not enable this step until migrations 006 and 007 have been applied and the target Supabase project and R2 bucket are configured.
 
 ## R2 downloads and offline boundary
 
@@ -101,4 +127,4 @@ Local import, inspection, NOVA compression, export, playback, history and librar
 
 ## Validation
 
-Run `cd backend && npm test`. The test suite uses Node's built-in test runner and generated ephemeral Ed25519 keys. CI validates JavaScript syntax, migration structure, project configuration and the iOS Simulator build/tests. Live Supabase migrations, Vercel deployment, R2 uploads and device inference require external credentials and model binaries.
+Run `cd backend && npm test`. The test suite uses Node's built-in test runner and generated ephemeral Ed25519 keys. CI validates JavaScript syntax, migration structure, project configuration and the iOS Simulator build/tests. The model IPA workflow produces an unsigned IPA with the two optimized ORT models bundled. Live Supabase migrations, Vercel deployment, R2 publishing and device inference require external credentials and an iPhone test.

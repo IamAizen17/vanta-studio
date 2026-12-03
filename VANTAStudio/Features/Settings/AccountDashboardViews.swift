@@ -261,7 +261,7 @@ struct DeveloperToolsView: View {
                 Button("Refresh licence") { Task { await license.refresh() } }
             }
             Section("Model processing") {
-                LabeledContent("Bundled Core ML models", value: "\(AIModelProcessingService.shared.availableModelIDs.count)")
+                LabeledContent("Bundled ONNX Runtime models", value: "\(AIModelProcessingService.shared.availableModelIDs.count)")
                 ForEach(AIModelProcessingService.shared.availableModelIDs, id: \.self) { id in
                     Text(id).font(.system(size: 11, design: .monospaced))
                 }

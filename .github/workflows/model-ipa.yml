@@ -8,6 +8,7 @@ on:
       - "archive.zip"
       - "VANTAStudio/**"
       - "scripts/process-ai-model-archive.py"
+      - "scripts/publish-ai-models-to-r2.py"
       - "project.yml"
       - ".github/workflows/model-ipa.yml"
   workflow_dispatch:
@@ -28,7 +29,7 @@ concurrency:
 
 jobs:
   process-and-build:
-    name: Convert bundled models and build unsigned IPA
+    name: Convert ONNX models and build unsigned IPA
     runs-on: macos-15
     timeout-minutes: 120
     env:
@@ -59,14 +60,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install pinned model conversion dependencies
+      - name: Install pinned ONNX processing dependencies
         shell: bash
         run: |
           set -euo pipefail
           python3 -m pip install --upgrade pip
-          python3 -m pip install "numpy<2" "torch==2.5.1" "onnx==1.17.0" "onnx2torch==1.5.15" "coremltools==8.3.0"
+          python3 -m pip install "numpy<2" "onnx==1.17.0" "onnxruntime==1.24.2"
 
-      - name: Extract, validate and convert model archive
+      - name: Extract, validate and convert models to ORT format
         shell: bash
         run: |
           set -euo pipefail
@@ -78,10 +79,29 @@ jobs:
           import json, pathlib
           report = json.loads(pathlib.Path("build/model-processing-report.json").read_text())
           print(f"Models discovered: {report['model_count']}")
-          print(f"Core ML packages validated: {report['converted_count']}")
+          print(f"ORT models created: {report['converted_count']}")
           for model in report["models"]:
-              print(f"- {model['id']}: {model['conversion_status']}")
+              print(f"- {model['id']}: {model['runtime_size_bytes']} bytes, {model['smoke_test_status']}")
           PY
+
+      - name: Publish converted models to private R2 (opt-in)
+        shell: bash
+        env:
+          ENABLE_R2_MODEL_PUBLISH: \${{ secrets.ENABLE_R2_MODEL_PUBLISH }}
+          R2_ACCOUNT_ID: \${{ secrets.R2_ACCOUNT_ID }}
+          R2_PUBLISH_ACCESS_KEY_ID: \${{ secrets.R2_PUBLISH_ACCESS_KEY_ID }}
+          R2_PUBLISH_SECRET_ACCESS_KEY: \${{ secrets.R2_PUBLISH_SECRET_ACCESS_KEY }}
+          R2_BUCKET: \${{ secrets.R2_BUCKET }}
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "$ENABLE_R2_MODEL_PUBLISH" != "true" ]]; then
+            echo "R2 publishing is disabled. Models remain bundled in the IPA."
+            exit 0
+          fi
+          python3 -m pip install "boto3==1.35.99"
+          python3 scripts/publish-ai-models-to-r2.py
 
       - name: Generate Xcode project
         shell: bash
@@ -95,6 +115,11 @@ jobs:
 
       - name: Archive for generic iOS device
         shell: bash
+        env:
+          VANTA_SUPABASE_URL: \${{ secrets.VANTA_SUPABASE_URL }}
+          VANTA_SUPABASE_ANON_KEY: \${{ secrets.VANTA_SUPABASE_ANON_KEY }}
+          VANTA_API_BASE_URL: \${{ secrets.VANTA_API_BASE_URL }}
+          VANTA_MODEL_LICENSE_PUBLIC_KEY: \${{ secrets.VANTA_MODEL_LICENSE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
@@ -109,6 +134,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            VANTA_SUPABASE_URL="$VANTA_SUPABASE_URL" \
+            VANTA_SUPABASE_ANON_KEY="$VANTA_SUPABASE_ANON_KEY" \
+            VANTA_API_BASE_URL="$VANTA_API_BASE_URL" \
+            VANTA_MODEL_LICENSE_PUBLIC_KEY="$VANTA_MODEL_LICENSE_PUBLIC_KEY" \
             | tee "$RUNNER_TEMP/model-ipa-archive.log"
           [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
             echo "::error::Xcode archive has no Applications directory."
@@ -132,8 +161,8 @@ jobs:
             echo "::error::AI model manifest is missing from the app bundle."
             exit 1
           }
-          PACKAGE_COUNT="$(find "$MODEL_BUNDLE/Converted" -maxdepth 1 -type d -name '*.mlpackage' | wc -l | tr -d ' ')"
-          [[ "$PACKAGE_COUNT" -gt 0 ]] || { echo "::error::No converted Core ML model packages were bundled."; exit 1; }
+          MODEL_COUNT="$(find "$MODEL_BUNDLE/Converted" -maxdepth 1 -type f -name '*.ort' | wc -l | tr -d ' ')"
+          [[ "$MODEL_COUNT" -gt 0 ]] || { echo "::error::No optimized ORT model files were bundled."; exit 1; }
 
           PACKAGE_DIR="$RUNNER_TEMP/ipa-payload"
           mkdir -p "$PACKAGE_DIR/Payload"
@@ -150,7 +179,7 @@ jobs:
             echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
             echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
             echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST")"
-            echo "AI model packages: $PACKAGE_COUNT"
+            echo "Bundled ORT models: $MODEL_COUNT"
             echo "Signing: Unsigned, suitable for local sideload/re-signing"
             cat "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
           } > "$GITHUB_WORKSPACE/VANTA-STUDIO-build-info.txt"
@@ -168,10 +197,10 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      - name: Upload extracted model packages for inspection
+      - name: Upload extracted model files for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-coreml-models-\${{ github.run_number }}
+          name: vanta-studio-ort-models-\${{ github.run_number }}
           path: VANTAStudio/Resources/AIModels
           if-no-files-found: error
           compression-level: 0

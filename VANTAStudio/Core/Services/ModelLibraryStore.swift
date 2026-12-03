@@ -101,6 +101,11 @@ final class ModelLibraryStore: ObservableObject {
         return fileManager.fileExists(atPath: url.path)
     }
 
+    func installedModelURL(modelID: String) -> URL? {
+        guard let model = models.first(where: { $0.id == modelID }) else { return nil }
+        return modelURL(fileName: model.fileName)
+    }
+
     func hasModelAccess(_ model: AIModel) -> Bool {
         license.allows(modelID: model.id)
     }

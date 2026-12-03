@@ -13,7 +13,7 @@ struct AIModelPlaygroundView: View {
     @State private var errorMessage: String?
 
     private var needsSecondFrame: Bool {
-        selectedModelID == "glide_x2_half"
+        selectedModelID == "glide_x2_half" || selectedModelID == "rife_v426"
     }
 
     var body: some View {
@@ -26,7 +26,7 @@ struct AIModelPlaygroundView: View {
                     Text("AI Playground")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Run a bundled Core ML model locally on this device. Source media is not uploaded.")
+                    Text("Run a bundled ONNX Runtime model locally on this device. Source media is not uploaded.")
                         .font(.system(size: 13)).foregroundStyle(VANTATheme.textSecondary)
                 }
 
@@ -34,12 +34,12 @@ struct AIModelPlaygroundView: View {
                     VANTACard {
                         Label("No converted models bundled", systemImage: "exclamationmark.triangle")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(VANTATheme.amber)
-                        Text("The build workflow must successfully convert a source model to a Core ML package before it appears here.")
+                        Text("The build workflow must successfully convert a source model to a ONNX Runtime package before it appears here.")
                             .font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
                     }
                 } else {
                     Picker("Model", selection: $selectedModelID) {
-                        ForEach(processor.models.filter { processor.availableModelIDs.contains($0.id) }) { model in
+                        ForEach(processor.availableModels) { model in
                             Text(model.displayName).tag(model.id)
                         }
                     }

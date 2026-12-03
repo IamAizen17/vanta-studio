@@ -13,7 +13,7 @@ set file_name = 'glide-x2-half.v1.onnx',
     is_available = false,
     requires_pro = false,
     access_tier = 'free',
-    runtime_engine = 'coreml',
+    runtime_engine = 'onnxruntime',
     updated_at = now()
 where id = 'glide_x2_half';
 
@@ -25,7 +25,7 @@ set file_name = 'compact-general-x4.fp32.onnx',
     is_available = false,
     requires_pro = false,
     access_tier = 'free',
-    runtime_engine = 'coreml',
+    runtime_engine = 'onnxruntime',
     updated_at = now()
 where id = 'compact_general_x4';
 

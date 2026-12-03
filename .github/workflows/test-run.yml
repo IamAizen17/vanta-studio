@@ -52,6 +52,7 @@ jobs:
             VANTAStudio/Features/AIStudio/AIModelPlaygroundView.swift
             VANTAStudio/Resources/AIModels/.gitkeep
             scripts/process-ai-model-archive.py
+            scripts/publish-ai-models-to-r2.py
             .github/workflows/model-ipa.yml
             .github/workflows/archive-inspection.yml
             VANTAStudio/Core/Services/ModelLibraryStore.swift
@@ -73,6 +74,7 @@ jobs:
             backend/supabase/migrations/202612030004_model_integrity.sql
             backend/supabase/migrations/202612030005_model_entitlements.sql
             backend/supabase/migrations/202612030006_bundled_models.sql
+            backend/supabase/migrations/202612030007_ort_catalogue.sql
             backend/api/v1/models.js
             backend/api/v1/models/download.js
             backend/api/v1/models/license.js
@@ -87,7 +89,7 @@ jobs:
             echo "Found $file"
           done
           python3 scripts/prepare-assets.py --check
-          python3 -m py_compile scripts/process-ai-model-archive.py
+          python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
@@ -121,6 +123,7 @@ jobs:
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
+          abort("Missing ONNX Runtime Swift package") unless spec.dig("packages", "onnxruntime", "url") == "https://github.com/microsoft/onnxruntime-swift-package-manager.git"
           app_target = spec.dig("targets", "VANTAStudio") || {}
           info = app_target["info"] || {}
           properties = info["properties"] || {}
@@ -175,7 +178,8 @@ jobs:
             "supabase/migrations/202612030003_ai_models.sql",
             "supabase/migrations/202612030004_model_integrity.sql",
             "supabase/migrations/202612030005_model_entitlements.sql",
-            "supabase/migrations/202612030006_bundled_models.sql"
+            "supabase/migrations/202612030006_bundled_models.sql",
+            "supabase/migrations/202612030007_ort_catalogue.sql"
           ];
           for (const file of files) {
             const sql = fs.readFileSync(file, "utf8");
@@ -257,6 +261,10 @@ jobs:
             if (!bundled.includes(required)) {
               throw new Error("Bundled-model migration is missing required element: " + required);
             }
+          }
+          const ort = fs.readFileSync(files[6], "utf8").toLowerCase();
+          if (!ort.includes("ort")) {
+            throw new Error("ORT catalogue migration is missing its format constraint.");
           }
           console.log("Supabase migration structural checks passed.");
           NODE

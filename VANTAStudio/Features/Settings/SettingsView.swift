@@ -870,12 +870,12 @@ struct LicensesView: View {
                     FlowLayoutFallback(items: appleFrameworks)
                 }
                 licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
-                    Text("VANTA uses the Supabase Swift SDK for account authentication and secure session management. Review its license and third-party notices in the upstream Supabase Swift repository.")
+                    Text("VANTA uses the Supabase Swift SDK for authentication and Microsoft's ONNX Runtime Swift Package for on-device inference. Review the upstream Supabase Swift and ONNX Runtime licenses and third-party notices before redistribution.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
                 licenseCard(title: "Bundled AI models", symbol: "cpu") {
-                    Text("The current beta bundles user-supplied ONNX model files converted to Core ML packages during the iOS build. Individual model-weight licences and redistribution permissions must be verified before public distribution.")
+                    Text("The current beta bundles user-supplied ONNX source files and optimized ONNX Runtime .ort files produced during the iOS build. Individual model-weight licences and redistribution permissions must be verified before public distribution.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
