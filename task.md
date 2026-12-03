@@ -557,7 +557,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added Supabase REST helpers and tests for caller-token forwarding, service-role isolation, RPC requests and auth validation.
 - Added Vercel environment and deployment documentation, Supabase CLI migration instructions, initial admin bootstrap procedure, Apple/Google provider setup guidance and Resend SMTP setup guidance.
 - Extended GitHub Actions to run Node 22 syntax checks and backend tests alongside the existing iOS checks.
-- Not marked complete: no Supabase project credentials or Vercel deployment access were provided; migration application, OAuth provider setup, SMTP delivery, iOS auth integration, billing webhooks, R2 signing and cloud/AI workers still require external configuration and implementation.
+- Not marked complete: no Supabase project credentials or Vercel deployment access were provided. iOS auth integration and R2 signed-download code have since been implemented; applying migrations, configuring OAuth providers and SMTP, setting R2 credentials, payment integration and any cloud/AI workers remain pending.
 
 
 ### 2026-12-03 — Backend implementation PR #2
@@ -567,7 +567,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a daily active-user endpoint. It derives the user ID from the verified session and records at most one event per UTC day through a service-role-only SQL function and partial unique index.
 - Added a paginated admin audit read endpoint. The SQL function independently checks the actor's database admin role and clamps page size/offset.
 - Added migration `202612030002_account_activity.sql` and extended CI to check both migration files, backend route syntax and the test suite.
-- External setup remains intentionally separate: no production Supabase credentials, Vercel deployment, OAuth provider secrets, Resend SMTP, payment provider, storage bucket or worker credentials are present in this repository.
+- External setup remains intentionally separate: no production Supabase credentials, Vercel deployment, OAuth provider secrets, Resend SMTP or R2 bucket credentials are present in this repository. Payment and worker providers have not been selected.
 
 
 
