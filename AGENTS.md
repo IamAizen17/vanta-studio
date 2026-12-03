@@ -173,9 +173,7 @@ Media handling is a high-risk area. Treat source media as immutable.
 
 ### Engine gate
 
-HandBrake/libhb is the intended foundation, not a proven iOS implementation. Read `docs/engine.md`. Do not claim it builds or runs on iOS until a reproducible iOS arm64 build and physical-device proof of concept exist. Do not bundle or adapt GPL code until the owner approves a legally reviewed distribution strategy. Audit exact source, transitive dependencies and notices. A wrapper or private repository does not remove licence obligations.
-
-Use AVFoundation/VideoToolbox where appropriate, but do not silently replace the approved engine direction. Compare capabilities and document evidence before proposing a change.
+FFmpegKitNext 9.0.2 is selected as Engine A. NOVA, implemented with AVFoundation and VideoToolbox, is Engine B. Read `docs/ffmpeg-engine.md` and `docs/engine.md`. FFmpegKitNext's iOS XCFrameworks must be generated from the pinned source; do not assume prebuilt binaries exist. Do not claim Engine A is available until its generated frameworks are linked to the app target, runtime capabilities are probed, the simulator build passes, and physical-device encode, cancellation and output-verification tests pass. Keep the default LGPL-only build configuration; do not enable GPL or non-free libraries. Before distribution, review the generated package manifest, complete dependency/licence inventory, notices, source/relinking obligations and codec patent risks. NOVA remains available while FFmpeg is not linked. Never silently switch engines after a job starts.
 
 ## 8. AI models and downloads
 
