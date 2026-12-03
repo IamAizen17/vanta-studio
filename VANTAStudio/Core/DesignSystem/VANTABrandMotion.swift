@@ -33,10 +33,10 @@ struct VANTABrandMotionMark: View {
         .frame(width: size, height: size)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) {
+            withAnimation(VANTATheme.motionLogoOrbit) {
                 rotation = 360
             }
-            withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) {
+            withAnimation(VANTATheme.motionBrandPulse) {
                 pulse = true
             }
         }
