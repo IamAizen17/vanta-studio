@@ -132,8 +132,16 @@ actor LocalEncodingWorker {
             let output: EncodingOutput
             switch request.engineIdentifier {
             case "ffmpeg":
+                await ffmpegEngine.prepare(jobID: request.jobID)
+                if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
+                    throw CancellationError()
+                }
                 output = try await ffmpegEngine.encode(request, onEvent: onEvent)
             case "nova":
+                await novaEngine.prepare(jobID: request.jobID)
+                if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
+                    throw CancellationError()
+                }
                 output = try await novaEngine.encode(request, onEvent: onEvent)
             default:
                 throw LocalEncodingWorkerError.unsupportedEngine(request.engineIdentifier)
