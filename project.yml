@@ -26,9 +26,16 @@ targets:
         product: Supabase
     sources:
       - path: VANTAStudio
-      - path: AIModels
-        type: folder
-        buildPhase: resources
+        excludes:
+          - Core/Services/AIFramePipeline.swift
+          - Core/Services/AIModelMemoryManager.swift
+          - Core/Services/AIModelProcessingService.swift
+          - Core/Services/AIModelRuntime.swift
+          - Core/Services/AIModelRuntimeTypes.swift
+          - Core/Services/ModelAccessLicenseStore.swift
+          - Core/Services/ModelLibraryStore.swift
+          - Features/AIStudio
+          - Resources/AIModels
     info:
       path: build/VANTAStudio-Info.plist
       properties:
@@ -36,7 +43,6 @@ targets:
         VANTA_SUPABASE_URL: "$(VANTA_SUPABASE_URL)"
         VANTA_SUPABASE_ANON_KEY: "$(VANTA_SUPABASE_ANON_KEY)"
         VANTA_API_BASE_URL: "$(VANTA_API_BASE_URL)"
-        VANTA_MODEL_LICENSE_PUBLIC_KEY: "$(VANTA_MODEL_LICENSE_PUBLIC_KEY)"
         CFBundleURLTypes:
           - CFBundleURLName: "com.vantastudio.app.auth"
             CFBundleURLSchemes:
@@ -83,13 +89,13 @@ targets:
         VANTA_SUPABASE_URL: ""
         VANTA_SUPABASE_ANON_KEY: ""
         VANTA_API_BASE_URL: ""
-        VANTA_MODEL_LICENSE_PUBLIC_KEY: ""
-        SWIFT_OBJC_BRIDGING_HEADER: VANTAStudio/Bridging-Header.h
   VANTAStudioTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: VANTAStudioTests
+        excludes:
+          - AIModelRuntimeTests.swift
     dependencies:
       - target: VANTAStudio
 schemes:
