@@ -48,6 +48,10 @@ jobs:
             VANTAStudio/Core/Services/AuthSessionStore.swift
             VANTAStudio/Core/Services/BackendAccountStore.swift
             VANTAStudio/Core/Services/AIModelProcessingService.swift
+            VANTAStudio/Core/Services/AIModelRuntime.swift
+            VANTAStudio/Core/Services/AIModelMemoryManager.swift
+            VANTAStudio/Core/Services/AIFramePipeline.swift
+            docs/ai-runtime.md
             VANTAStudio/Features/Settings/AccountDashboardViews.swift
             VANTAStudio/Features/AIStudio/AIModelPlaygroundView.swift
             AIModels/.gitkeep
@@ -127,6 +131,9 @@ jobs:
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
           abort("Missing ONNX Runtime CocoaPod") unless File.read("Podfile").include?("onnxruntime-objc")
           abort("Missing ONNX Runtime bridging header") unless File.read("VANTAStudio/Bridging-Header.h").include?("onnxruntime.h")
+          abort("Missing Core ML runtime backend") unless File.read("VANTAStudio/Core/Services/AIModelRuntime.swift").include?("CoreMLRuntimeBackend")
+          abort("Missing bounded frame cache") unless File.read("VANTAStudio/Core/Services/AIModelMemoryManager.swift").include?("totalCostLimit")
+          abort("Missing serialized inference pipeline") unless File.read("VANTAStudio/Core/Services/AIFramePipeline.swift").include?("AIInferenceGate")
           app_target = spec.dig("targets", "VANTAStudio") || {}
           info = app_target["info"] || {}
           properties = info["properties"] || {}
