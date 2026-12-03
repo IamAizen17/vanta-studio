@@ -25,7 +25,7 @@ function validateProfilePatch(body) {
     }
 
     const name = typeof body.display_name === "string" ? body.display_name.trim() : null;
-    if (name !== null && (name.length === 0 || name.length > 80)) {
+    if (name !== null && (name.length === 0 || Array.from(name).length > 80)) {
       return {
         ok: false,
         code: "INVALID_DISPLAY_NAME",
