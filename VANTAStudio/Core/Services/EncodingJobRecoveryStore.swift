@@ -67,7 +67,9 @@ actor EncodingJobRecoveryStore {
     }
 
     func recoverableJobs() throws -> [EncodingRecoveryRecord] {
-        try load().filter { $0.state == .interrupted || $0.state == .failed }
+        try load().filter {
+            $0.state == .interrupted || $0.state == .failed || $0.state == .completed
+        }
     }
 
     func remove(jobID: UUID) throws {
