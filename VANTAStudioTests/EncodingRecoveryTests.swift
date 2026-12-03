@@ -1,7 +1,31 @@
+import CoreMedia
 import XCTest
 @testable import VANTAStudio
 
 final class EncodingRecoveryTests: XCTestCase {
+    func testFrameRateDownsamplerDropsFramesBelowTargetInterval() {
+        let target = VideoFrameRate(numerator: 24, denominator: 1)
+        let first = CMTime(seconds: 0, preferredTimescale: 600)
+        let early = CMTime(seconds: 1.0 / 60.0, preferredTimescale: 600)
+        let eligible = CMTime(seconds: 1.0 / 24.0, preferredTimescale: 600)
+
+        XCTAssertTrue(VideoFrameRateDownsampler.shouldAppend(
+            timestamp: first,
+            previousTimestamp: nil,
+            targetFrameRate: target
+        ))
+        XCTAssertFalse(VideoFrameRateDownsampler.shouldAppend(
+            timestamp: early,
+            previousTimestamp: first,
+            targetFrameRate: target
+        ))
+        XCTAssertTrue(VideoFrameRateDownsampler.shouldAppend(
+            timestamp: eligible,
+            previousTimestamp: first,
+            targetFrameRate: target
+        ))
+    }
+
     func testRecoveryRecordPreservesPhotosAssetIdentifier() throws {
         let request = EncodingRequest(
             jobID: UUID(),
