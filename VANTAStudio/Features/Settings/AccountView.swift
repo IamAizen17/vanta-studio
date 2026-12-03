@@ -63,7 +63,7 @@ struct AccountView: View {
                 }
             }
 
-            Text("Your account is used to authorize AI model downloads and account-based features. Local media and compression remain on this device.")
+            Text("Your VANTA account keeps your profile and account settings in sync. Your media and compression remain on this device.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
 
@@ -106,7 +106,7 @@ struct AccountView: View {
                     Text(isCreatingAccount ? "Create your account" : "Sign in to VANTA")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Sign in to download AI models and unlock account-based AI features. Local compression does not require an account.")
+                    Text("Sign in to manage your VANTA account. Local media import and compression remain available without signing in.")
                         .font(.system(size: 13))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
