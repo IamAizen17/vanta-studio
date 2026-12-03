@@ -38,9 +38,9 @@ struct WelcomeFlowView: View {
             id: 2,
             eyebrow: "YOUR PRIVACY",
             title: "Your media stays yours",
-            detail: "This beta processes media on your device. Imported copies and exports stay in VANTA's app storage; iOS device backup settings may also apply. VANTA does not currently upload videos to its own servers. Account sign-in is used for AI model access only.",
+            detail: "Video inspection, compression and export run locally on your device. Your account connects to Vanta's backend for profile and account features; your video files are not uploaded.",
             symbol: "lock.shield",
-            points: ["Photos access is controlled by iOS permissions", "AI model access requires an account; local media stays on device", "No cloud rendering or video uploads are active in this beta"]
+            points: ["Photos access is controlled by iOS permissions", "Account and profile data sync through Vanta's backend", "Cloud rendering and AI processing are not enabled in this beta"]
         )
     ]
 
@@ -52,10 +52,12 @@ struct WelcomeFlowView: View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
                 HStack {
-                    Text("VANTA")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .tracking(3)
-                        .foregroundStyle(VANTATheme.cyan)
+                    HStack(spacing: 9) {
+                        VANTABrandMotionMark(size: 30)
+                        Text("Vanta Studio")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                    }
                     Spacer()
                     Text("INTRODUCTION")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
@@ -138,7 +140,7 @@ struct WelcomeFlowView: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Introduction page \(currentStep + 1) of \(steps.count)")
-        .animation(.easeInOut(duration: 0.28), value: currentStep)
+        .animation(reduceMotion ? nil : VANTATheme.motionQuick, value: currentStep)
     }
 
     private var stepContent: some View {
@@ -156,11 +158,16 @@ struct WelcomeFlowView: View {
                     .stroke(VANTATheme.blue.opacity(0.22), lineWidth: 1)
                     .frame(width: isLandscape ? 78 : 132, height: isLandscape ? 78 : 132)
                     .rotationEffect(.degrees(isArtworkVisible ? 28 : -28))
-                Image(systemName: steps[currentStep].symbol)
-                    .font(.system(size: isLandscape ? 28 : 42, weight: .light))
-                    .foregroundStyle(VANTATheme.cyan)
-                    .scaleEffect(isArtworkVisible ? 1 : 0.82)
-                    .shadow(color: VANTATheme.cyan.opacity(0.25), radius: 18)
+                if currentStep == 0 {
+                    VANTABrandMotionMark(size: isLandscape ? 68 : 104)
+                        .scaleEffect(isArtworkVisible ? 1 : 0.88)
+                } else {
+                    Image(systemName: steps[currentStep].symbol)
+                        .font(.system(size: isLandscape ? 28 : 42, weight: .light))
+                        .foregroundStyle(VANTATheme.cyan)
+                        .scaleEffect(isArtworkVisible ? 1 : 0.82)
+                        .shadow(color: VANTATheme.cyan.opacity(0.25), radius: 18)
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: isLandscape ? 116 : 210)
@@ -203,7 +210,7 @@ struct WelcomeFlowView: View {
             onComplete()
             return
         }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.88)) {
+        withAnimation(reduceMotion ? nil : VANTATheme.motionOnboarding) {
             currentStep += 1
         }
     }
