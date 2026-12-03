@@ -5,7 +5,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.3  
 **Current phase:** UI polish, advanced encoder, FFmpeg Engine A build and local processing recovery  
-**Working PR:** UI and encoder 0.1.3 (PR #3; owner has explicitly requested integration into `main`, pending CI and mergeability checks)  
+**Working PR:** FFmpeg Engine A follow-up (PR #5, base `main`); UI/encoder branch merged in PR #4 at `8cdce604`.  
 **Working branch:** `ui-encoder-013`
 
 ## Status definitions
@@ -587,3 +587,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added FFmpeg XCTest coverage for H.264/AAC, HEVC tagging, passthrough, frame-rate filters and runtime capability probing.
 - Extended the FFmpeg build workflow to build iOS 16.0 arm64 device/simulator XCFrameworks with VideoToolbox, generate a temporary local-package XcodeGen project, run simulator tests and archive an unsigned device IPA.
 - Current-head workflow validation is pending. Physical-device encoding, playback, cancellation, memory and thermal checks remain outstanding.
+
+
+### 2026-12-03 — main integration and FFmpeg follow-up
+
+- UI/encoder branch integration is present in `main` through PR #4 merge commit `8cdce604`.
+- PR #5 tracks the post-merge FFmpeg follow-up: VideoToolbox hardware encoder inventory checks and requested output frame-rate verification.
+- The dedicated FFmpegKitNext build now targets GitHub's `macos-26` runner and verifies Xcode 26 before invoking the upstream `xcode26` build profile.
+- Native framework generation, package linkage and current-head simulator tests remain pending CI completion.
