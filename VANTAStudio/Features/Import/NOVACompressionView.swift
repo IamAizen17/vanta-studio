@@ -1,0 +1,657 @@
+import Combine
+import SwiftUI
+
+@MainActor
+final class NOVACompressionViewModel: ObservableObject {
+    @Published var profile: NOVACompressionProfile
+    @Published var resolution: NOVAOutputResolution
+    @Published var videoCodec: EngineVideoCodec
+    @Published private(set) var selectedPresetID: String
+    let availableVideoCodecs: [EngineVideoCodec]
+    @Published private(set) var progress = 0.0
+    @Published private(set) var status = "Ready to compress"
+    @Published private(set) var isRunning = false
+    @Published private(set) var outputURL: URL?
+    @Published private(set) var outputSize: Int64?
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var photosSaveStatus = "Waiting to save to Photos"
+    @Published private(set) var didSaveToPhotos = false
+    @Published private(set) var isSavingToPhotos = false
+
+    let media: ImportedMedia
+    let inspection: MediaInspection
+    private let engine = NOVAEngine()
+    private let historyStore = NOVAExportHistoryStore.shared
+    private var activeJobID: UUID?
+    private var completedJobID: UUID?
+
+    init(media: ImportedMedia, inspection: MediaInspection) {
+        self.media = media
+        self.inspection = inspection
+        let preset = EncodingPresetCatalog.preset(for: EncodingPresetCatalog.selectedPresetID)
+        let reportedCodecs = NOVAEncoderInventory.capabilities().supportedVideoCodecs
+        let orderedCodecs = EngineVideoCodec.allCases.filter { reportedCodecs.contains($0) }
+        self.availableVideoCodecs = orderedCodecs
+        _selectedPresetID = Published(initialValue: preset.id)
+        _profile = Published(initialValue: preset.profile)
+        _resolution = Published(initialValue: preset.resolution)
+        _videoCodec = Published(initialValue: orderedCodecs.contains(.h264) ? .h264 : (orderedCodecs.first ?? .h264))
+    }
+
+    var selectedPreset: EncodingPreset {
+        EncodingPresetCatalog.preset(for: selectedPresetID)
+    }
+
+    var availableVideoCodecsForSelectedPreset: [EngineVideoCodec] {
+        selectedPreset.platform.compatibleVideoCodecs.filter { availableVideoCodecs.contains($0) }
+    }
+
+    var presetConstraintWarning: String? {
+        guard availableVideoCodecsForSelectedPreset.contains(videoCodec) else {
+            if selectedPreset.platform == .general {
+                return "No compatible video encoder is available on this device."
+            }
+            return "This preset requires H.264, but this device does not report a compatible H.264 encoder. Choose a General preset or use a device with H.264 support."
+        }
+        if let maximumDuration = selectedPreset.maximumDuration,
+           inspection.duration > maximumDuration {
+            return "\(selectedPreset.title) supports clips up to \(Int(maximumDuration)) seconds. VANTA does not split videos automatically yet. Choose a longer-duration profile or trim the source first."
+        }
+        if let maximumBytes = selectedPreset.maximumEstimatedOutputBytes,
+           let plan,
+           plan.estimatedOutputBytes > maximumBytes {
+            let limit = ByteCountFormatter.string(fromByteCount: maximumBytes, countStyle: .file)
+            return "The estimated output exceeds this preset's \(limit) target. Choose a smaller compression profile or lower the output resolution."
+        }
+        return nil
+    }
+
+    func selectPreset(_ preset: EncodingPreset) {
+        guard !isRunning else { return }
+        selectedPresetID = preset.id
+        profile = preset.profile
+        resolution = preset.resolution
+        if preset.platform != .general, availableVideoCodecs.contains(.h264) {
+            videoCodec = .h264
+        }
+        EncodingPresetCatalog.select(preset)
+    }
+
+    var plan: NOVACompressionPlan? {
+        NOVACompressionPlanner.makePlan(
+            sourceFileSize: media.fileSize,
+            duration: inspection.duration,
+            sourceDimensions: VideoDimensions(width: inspection.width, height: inspection.height),
+            frameRate: inspection.frameRate,
+            audioTrackCount: inspection.audioTracks.count,
+            profile: profile,
+            resolution: resolution,
+            sourceVideoBitrate: inspection.estimatedVideoBitrate,
+            sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
+            audioChannelCount: inspection.audioTracks.first?.channelCount,
+            maximumVideoBitrate: selectedPreset.targetVideoBitrate(frameRate: inspection.frameRate),
+            maximumAudioBitrate: selectedPreset.maximumAudioBitrate
+        )
+    }
+
+    var estimatedSavings: Int64? {
+        guard let plan else { return nil }
+        return max(0, media.fileSize - plan.estimatedOutputBytes)
+    }
+
+    func start() {
+        guard !isRunning,
+              availableVideoCodecsForSelectedPreset.contains(videoCodec),
+              presetConstraintWarning == nil,
+              let plan else { return }
+        isRunning = true
+        errorMessage = nil
+        outputURL = nil
+        outputSize = nil
+        completedJobID = nil
+        photosSaveStatus = "Waiting to save to Photos"
+        didSaveToPhotos = false
+        progress = 0
+        status = "Preparing NOVA"
+
+        let jobID = UUID()
+        activeJobID = jobID
+
+        Task {
+            do {
+                let directory = FileManager.default.urls(
+                    for: .documentDirectory,
+                    in: .userDomainMask
+                )[0].appendingPathComponent("NOVA Exports", isDirectory: true)
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+
+                let baseName = URL(fileURLWithPath: media.filename)
+                    .deletingPathExtension()
+                    .lastPathComponent
+                let preferredName = "\(baseName)_vantaoptimized"
+                var output = directory.appendingPathComponent(preferredName).appendingPathExtension("mp4")
+                var suffix = 2
+                while FileManager.default.fileExists(atPath: output.path) {
+                    output = directory
+                        .appendingPathComponent("\(preferredName)_\(suffix)")
+                        .appendingPathExtension("mp4")
+                    suffix += 1
+                }
+
+                let configuration = EncodingConfiguration(
+                    container: .mp4,
+                    videoCodec: videoCodec,
+                    audioMode: plan.audioBitrate == nil ? .none : .aac,
+                    encoderMode: .automatic,
+                    averageVideoBitrate: plan.videoBitrate,
+                    averageAudioBitrate: plan.audioBitrate,
+                    outputDimensions: plan.dimensions,
+                    outputFrameRate: nil
+                )
+                let request = EncodingRequest(
+                    jobID: jobID,
+                    inputURL: media.url,
+                    outputURL: output,
+                    configuration: configuration
+                )
+
+                let result = try await engine.encode(request) { [weak self] event in
+                    Task { @MainActor in
+                        self?.consume(event)
+                    }
+                }
+                let attributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
+                let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                outputURL = result.outputURL
+                outputSize = size
+                progress = 1
+                status = "Compression complete"
+                isRunning = false
+                activeJobID = nil
+                completedJobID = jobID
+
+                let record = NOVAExportRecord(
+                    id: jobID.uuidString,
+                    sourceFilename: media.filename,
+                    outputFilename: result.outputURL.lastPathComponent,
+                    outputFilePath: result.outputURL.path,
+                    sourceBytes: media.fileSize,
+                    outputBytes: size,
+                    createdAt: Date(),
+                    profile: "\(selectedPreset.title) · \(profile.title)",
+                    resolution: resolution.title,
+                    photosAssetLocalIdentifier: nil,
+                    photosSaveError: nil
+                )
+                do {
+                    try await historyStore.add(record)
+                } catch {
+                    photosSaveStatus = "Export complete, but history could not be saved: \(error.localizedDescription)"
+                }
+                await saveCompletedExportToPhotos(result.outputURL)
+            } catch is CancellationError {
+                status = "Compression cancelled"
+                isRunning = false
+                activeJobID = nil
+            } catch {
+                errorMessage = error.localizedDescription
+                status = "Compression failed"
+                isRunning = false
+                activeJobID = nil
+            }
+        }
+    }
+
+    func saveCompletedExportToPhotos(_ url: URL) async {
+        guard !isSavingToPhotos, let completedJobID else { return }
+        isSavingToPhotos = true
+        photosSaveStatus = "Saving to Photos…"
+        defer { isSavingToPhotos = false }
+
+        do {
+            let identifier = try await PhotosExportService.saveVideo(at: url)
+            didSaveToPhotos = true
+            photosSaveStatus = "Saved to Photos"
+            do {
+                try await historyStore.updatePhotosStatus(
+                    id: completedJobID.uuidString,
+                    assetIdentifier: identifier,
+                    errorMessage: nil
+                )
+            } catch {
+                photosSaveStatus = "Saved to Photos. History status could not be updated."
+            }
+        } catch {
+            try? await historyStore.updatePhotosStatus(
+                id: completedJobID.uuidString,
+                assetIdentifier: nil,
+                errorMessage: error.localizedDescription
+            )
+            photosSaveStatus = "Not saved to Photos: \(error.localizedDescription)"
+        }
+    }
+
+    func cancel() {
+        guard let activeJobID else { return }
+        Task {
+            await engine.cancel(jobID: activeJobID)
+        }
+    }
+
+    private func consume(_ event: EncodingEvent) {
+        switch event {
+        case .stateChanged(let state):
+            switch state {
+            case .preparing: status = "Preparing media"
+            case .scanning: status = "Scanning video"
+            case .encoding: status = "Encoding with NOVA"
+            case .finalizing: status = "Finalizing MP4"
+            case .verifying: status = "Verifying output"
+            case .completed: status = "Compression complete"
+            case .cancelled: status = "Compression cancelled"
+            case .failed: status = "Compression failed"
+            case .queued: status = "Queued"
+            }
+        case .progress(let value):
+            if let fraction = value.fractionCompleted {
+                progress = fraction
+            }
+        }
+    }
+}
+
+struct NOVACompressionView: View {
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model: NOVACompressionViewModel
+    @State private var isExportPresented = false
+
+    init(media: ImportedMedia, inspection: MediaInspection) {
+        _model = StateObject(
+            wrappedValue: NOVACompressionViewModel(media: media, inspection: inspection)
+        )
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let isLandscapeWorkspace = geometry.size.width >= 760
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if isLandscapeWorkspace {
+                        HStack(alignment: .top, spacing: 16) {
+                            header
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            sourceCard
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 16) {
+                                presetCard
+                                qualityCard
+                            }
+                            .frame(maxWidth: .infinity)
+                            VStack(spacing: 16) {
+                                codecCard
+                                resolutionCard
+                                estimateCard
+                                actionArea
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        header
+                        sourceCard
+                        presetCard
+                        qualityCard
+                        codecCard
+                        resolutionCard
+                        estimateCard
+                        actionArea
+                    }
+                }
+                .padding(VANTATheme.pageInset)
+                .frame(maxWidth: isLandscapeWorkspace ? 1_120 : 720)
+                .frame(maxWidth: .infinity)
+            }
+            .background(VANTATheme.background.ignoresSafeArea())
+        }
+        .navigationTitle("NOVA Compressor")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button("Back") { dismiss() }
+                    .disabled(model.isRunning)
+            }
+        }
+        .interactiveDismissDisabled(model.isRunning)
+        .navigationDestination(isPresented: $isExportPresented) {
+            if model.outputURL != nil {
+                NOVAExportView(model: model)
+            }
+        }
+        .onChange(of: model.outputURL) { outputURL in
+            if outputURL != nil {
+                isExportPresented = true
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform.path")
+                    .foregroundStyle(VANTATheme.cyan)
+                Text("ENGINE B · NOVA")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(VANTATheme.cyan)
+            }
+            Text("Choose a platform-ready encoding profile.")
+                .font(.system(size: 23, weight: .bold, design: .rounded))
+                .foregroundStyle(VANTATheme.textPrimary)
+            Text("NOVA re-encodes to MP4 using a device-supported H.264 or HEVC encoder. Choose the output codec below. The original video is never overwritten.")
+                .font(.system(size: 13))
+                .foregroundStyle(VANTATheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var sourceCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("SOURCE VIDEO", systemImage: "film")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(VANTATheme.textTertiary)
+                Text(model.media.filename)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+                    .lineLimit(2)
+                HStack {
+                    metric("Original size", value: model.media.formattedFileSize)
+                    Spacer()
+                    metric("Resolution", value: model.inspection.resolution)
+                }
+            }
+        }
+    }
+
+    private var presetCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionTitle("ENCODING PRESET")
+                Menu {
+                    ForEach(EncodingPresetCatalog.all) { preset in
+                        Button {
+                            model.selectPreset(preset)
+                        } label: {
+                            if model.selectedPresetID == preset.id {
+                                Label(preset.title, systemImage: "checkmark")
+                            } else {
+                                Text(preset.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: model.selectedPreset.platform.symbol)
+                            .foregroundStyle(VANTATheme.cyan)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(model.selectedPreset.title)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                            Text(model.selectedPreset.subtitle)
+                                .font(.system(size: 11))
+                                .foregroundStyle(VANTATheme.textTertiary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.cyan)
+                    }
+                    .contentShape(Rectangle())
+                    .frame(minHeight: 44)
+                }
+                .disabled(model.isRunning)
+                Text(model.selectedPreset.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var qualityCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle("COMPRESSION PROFILE")
+                ForEach(NOVACompressionProfile.allCases) { profile in
+                    Button {
+                        model.profile = profile
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: model.profile == profile ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(model.profile == profile ? VANTATheme.cyan : VANTATheme.textTertiary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(profile.title)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(VANTATheme.textPrimary)
+                                Text(profile.subtitle)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                            }
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isRunning)
+                }
+            }
+        }
+    }
+
+    private var codecCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionTitle("VIDEO CODEC")
+                if model.availableVideoCodecsForSelectedPreset.isEmpty {
+                    let message = model.selectedPreset.platform == .general
+                        ? "No supported video encoder is available on this device."
+                        : "This preset requires H.264, but a compatible H.264 encoder is not available on this device."
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.amber)
+                } else {
+                    Picker("Video codec", selection: $model.videoCodec) {
+                        ForEach(model.availableVideoCodecsForSelectedPreset, id: \.self) { codec in
+                            Text(codec.displayName).tag(codec)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(model.isRunning || model.availableVideoCodecsForSelectedPreset.count < 2)
+                    Text(model.videoCodec == .hevc
+                         ? "HEVC is a newer codec with different compression characteristics. Playback support varies across apps and devices."
+                         : "H.264 offers broad playback compatibility across devices and platforms.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(VANTATheme.textTertiary)
+                }
+            }
+        }
+    }
+
+    private var resolutionCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle("OUTPUT RESOLUTION")
+                Picker("Resolution", selection: $model.resolution) {
+                    ForEach(NOVAOutputResolution.allCases) { resolution in
+                        Text(resolution.title).tag(resolution)
+                    }
+                }
+                .pickerStyle(.menu)
+                .disabled(model.isRunning)
+                Text("Resolution is never increased above the source. The original frame rate is preserved. Higher output sizes require compatible source dimensions and encoder support.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
+            }
+        }
+    }
+
+    private var estimateCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionTitle("ESTIMATED OUTPUT")
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Estimated file size")
+                            .font(.system(size: 11))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                        Text(model.plan.map { ByteCountFormatter.string(fromByteCount: $0.estimatedOutputBytes, countStyle: .file) } ?? "Unavailable")
+                            .font(.system(size: 25, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                    }
+                    Spacer()
+                    if let savings = model.estimatedSavings {
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text("Potentially saved")
+                                .font(.system(size: 11))
+                                .foregroundStyle(VANTATheme.textTertiary)
+                            Text(ByteCountFormatter.string(fromByteCount: savings, countStyle: .file))
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundStyle(VANTATheme.teal)
+                        }
+                    }
+                }
+                if let plan = model.plan {
+                    Text("\(model.videoCodec.displayName) · \(plan.videoBitrate / 1_000) kbps video\(plan.audioBitrate.map { " · \($0 / 1_000) kbps AAC" } ?? "")")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                Text("Estimated size only. Platform bitrate values are upload recommendations, not guarantees. Re-encoding is lossy and destination apps may process the video again.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(VANTATheme.textTertiary)
+                if let warning = model.presetConstraintWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(VANTATheme.amber)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actionArea: some View {
+        if model.isRunning {
+            VANTACard {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        ProgressView()
+                            .tint(VANTATheme.cyan)
+                        Text(model.status)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Spacer()
+                        Text("\(Int(model.progress * 100))%")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.cyan)
+                    }
+                    ProgressView(value: model.progress)
+                        .tint(VANTATheme.cyan)
+                    Button("Cancel compression", role: .destructive) {
+                        model.cancel()
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                }
+            }
+        } else if let outputURL = model.outputURL, let outputSize = model.outputSize {
+            VANTACard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Export complete", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(VANTATheme.teal)
+                    Text(outputURL.lastPathComponent)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.textPrimary)
+                    Text("Actual output: \(ByteCountFormatter.string(fromByteCount: outputSize, countStyle: .file))")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                    Text(outputSize < model.media.fileSize
+                         ? "Reduced by \(ByteCountFormatter.string(fromByteCount: model.media.fileSize - outputSize, countStyle: .file))."
+                         : "Output is \(ByteCountFormatter.string(fromByteCount: outputSize - model.media.fileSize, countStyle: .file)) larger than the source.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(outputSize < model.media.fileSize ? VANTATheme.teal : VANTATheme.amber)
+                    ShareLink(item: outputURL) {
+                        Label("Share compressed video", systemImage: "square.and.arrow.up")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(VANTATheme.background)
+                    }
+                    HStack(spacing: 8) {
+                        Image(systemName: model.didSaveToPhotos ? "checkmark.circle.fill" : "photo")
+                            .foregroundStyle(model.didSaveToPhotos ? VANTATheme.teal : VANTATheme.textSecondary)
+                        Text(model.photosSaveStatus)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !model.didSaveToPhotos && !model.isSavingToPhotos {
+                        Button {
+                            Task { await model.saveCompletedExportToPhotos(outputURL) }
+                        } label: {
+                            Label("Save to Photos", systemImage: "photo.badge.plus")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .tint(VANTATheme.cyan)
+                    }
+                }
+            }
+        } else {
+            VStack(spacing: 9) {
+                Button {
+                    model.start()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                        Text("Compress with NOVA")
+                    }
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(VANTATheme.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
+                }
+                .disabled(model.plan == nil || model.presetConstraintWarning != nil)
+                if let errorMessage = model.errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.coral)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private func metric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(VANTATheme.textTertiary)
+            Text(value)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(VANTATheme.textPrimary)
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 10, weight: .bold))
+            .tracking(1)
+            .foregroundStyle(VANTATheme.textTertiary)
+    }
+}

@@ -1,0 +1,80 @@
+name: VANTAStudio
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: "YES"
+    MARKETING_VERSION: "0.1.2"
+    CURRENT_PROJECT_VERSION: "6"
+    SWIFT_EMIT_LOC_STRINGS: "YES"
+    SUPPORTS_MACCATALYST: "NO"
+targets:
+  VANTAStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: VANTAStudio
+    info:
+      path: build/VANTAStudio-Info.plist
+      properties:
+        CFBundleDisplayName: "VANTA STUDIO"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIUserInterfaceStyle: Dark
+        NSPhotoLibraryUsageDescription: "VANTA needs Photos access to delete compressed videos that you choose to remove from your Gallery."
+        NSPhotoLibraryAddUsageDescription: "VANTA saves completed compressed videos to your Photos library."
+        LSApplicationCategoryType: public.app-category.video
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "Video"
+            CFBundleTypeRole: "Viewer"
+            LSHandlerRank: "Alternate"
+            LSItemContentTypes:
+              - public.movie
+              - public.video
+              - public.mpeg-4
+              - com.apple.quicktime-movie
+              - public.avi
+              - public.mpeg
+              - org.matroska.mkv
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~iphone":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vantastudio.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+  VANTAStudioTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: VANTAStudioTests
+    dependencies:
+      - target: VANTAStudio
+schemes:
+  VANTAStudio:
+    build:
+      targets:
+        VANTAStudio: all
+        VANTAStudioTests: [test]
+    test:
+      config: Debug
+      targets:
+        - VANTAStudioTests

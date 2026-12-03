@@ -1,0 +1,30 @@
+# Xcode-generated project and build output
+VANTAStudio.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.xcarchive
+*.ipa
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Apple tooling
+.DS_Store
+*.xccheckout
+*.xcuserstate
+xcuserdata/
+
+# Generated from the Swift vector source before XcodeGen
+VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/VANTABrandMark.png
+
+# Local backend secrets and environment files
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
