@@ -193,7 +193,7 @@ struct PremiumView: View {
                             .font(.system(size: 11)).foregroundStyle(VANTATheme.textTertiary)
                     }
                     if account.isAdmin {
-                        Label("Administrator access bypasses paid model tiers.", systemImage: "checkmark.shield.fill")
+                        Label("Administrator account.", systemImage: "checkmark.shield.fill")
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(VANTATheme.teal)
                     }
                 }
@@ -209,7 +209,7 @@ struct PremiumView: View {
         .alert("Payments unavailable", isPresented: $paymentNotice) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Payment checkout is not connected yet. Your current plan and model entitlements are read directly from the VANTA backend.")
+            Text("Payment checkout is not connected yet. Subscription features will be announced when they are ready.")
         }
     }
 }
@@ -230,7 +230,7 @@ struct DeveloperToolsView: View {
                 LabeledContent("AI features", value: "Deferred")
             }
             Section("Diagnostics") {
-                Button("Refresh account and model catalogue") {
+                Button("Refresh account data") {
                     Task {
                         await account.refresh()
                     }
