@@ -55,7 +55,6 @@ final class AuthSessionStore: ObservableObject {
             isSignedIn = false
             email = nil
             userID = nil
-            ModelAccessLicenseStore.shared.clear()
             BackendAccountStore.shared.clear()
             return
         }
@@ -69,7 +68,6 @@ final class AuthSessionStore: ObservableObject {
             isSignedIn = false
             email = nil
             userID = nil
-            ModelAccessLicenseStore.shared.clear()
             BackendAccountStore.shared.clear()
         }
     }
@@ -145,7 +143,6 @@ final class AuthSessionStore: ObservableObject {
         isSignedIn = false
         email = nil
         userID = nil
-        ModelAccessLicenseStore.shared.clear()
         BackendAccountStore.shared.clear()
         UserDefaults.standard.removeObject(forKey: "vanta.auth.passwordRecoveryPending")
         isPasswordRecoveryPending = false
