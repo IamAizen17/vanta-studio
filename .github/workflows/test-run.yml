@@ -51,6 +51,7 @@ jobs:
             VANTAStudio/Core/Services/AIModelRuntime.swift
             VANTAStudio/Core/Services/AIModelMemoryManager.swift
             VANTAStudio/Core/Services/AIFramePipeline.swift
+            VANTAStudioTests/AIModelRuntimeTests.swift
             docs/ai-runtime.md
             VANTAStudio/Features/Settings/AccountDashboardViews.swift
             VANTAStudio/Features/AIStudio/AIModelPlaygroundView.swift
