@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 private enum QueueSection: String, CaseIterable, Identifiable {
@@ -108,7 +109,14 @@ struct QueueView: View {
                     ForEach(recoverableJobs) { record in
                         VANTACard {
                             VStack(alignment: .leading, spacing: 10) {
-                                Label(record.state == .interrupted ? "Interrupted" : "Failed", systemImage: "exclamationmark.arrow.circlepath")
+                                Label(
+                                    FileManager.default.fileExists(atPath: record.request.outputURL.path)
+                                        ? "Completed · History pending"
+                                        : (record.state == .interrupted ? "Interrupted" : "Retry required"),
+                                    systemImage: FileManager.default.fileExists(atPath: record.request.outputURL.path)
+                                        ? "checkmark.circle"
+                                        : "exclamationmark.arrow.circlepath"
+                                )
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(VANTATheme.amber)
                                 Text(record.request.inputURL.lastPathComponent)
@@ -119,7 +127,9 @@ struct QueueView: View {
                                     .font(.system(size: 11))
                                     .foregroundStyle(VANTATheme.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text("The retry starts from the beginning. The original source remains unchanged.")
+                                Text(FileManager.default.fileExists(atPath: record.request.outputURL.path)
+                                     ? "The output is already present. Vanta will verify it and restore the History entry."
+                                     : "The retry starts from the beginning. The original source remains unchanged.")
                                     .font(.system(size: 10))
                                     .foregroundStyle(VANTATheme.textTertiary)
                                 Button {
@@ -129,7 +139,11 @@ struct QueueView: View {
                                         if retryingJobID == record.id {
                                             ProgressView().tint(VANTATheme.background)
                                         }
-                                        Text(retryingJobID == record.id ? "Restarting…" : "Retry from start")
+                                        Text(retryingJobID == record.id
+                                         ? "Working…"
+                                         : (FileManager.default.fileExists(atPath: record.request.outputURL.path)
+                                            ? "Restore to History"
+                                            : "Retry from start"))
                                     }
                                     .font(.system(size: 12, weight: .bold))
                                     .foregroundStyle(VANTATheme.background)
@@ -181,7 +195,18 @@ struct QueueView: View {
                 retryingJobID = nil
             }
             do {
-                let result = try await worker.run(record.request) { _ in }
+                let result: EncodingOutput
+                if FileManager.default.fileExists(atPath: record.request.outputURL.path) {
+                    let asset = AVURLAsset(url: record.request.outputURL)
+                    let duration = CMTimeGetSeconds(try await asset.load(.duration))
+                    let tracks = try await asset.loadTracks(withMediaType: .video)
+                    guard duration.isFinite, duration > 0, !tracks.isEmpty else {
+                        throw FFmpegEngineError.outputVerificationFailed
+                    }
+                    result = EncodingOutput(outputURL: record.request.outputURL, elapsedTime: 0)
+                } else {
+                    result = try await worker.run(record.request) { _ in }
+                }
                 let sourceAttributes = try FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
                 let outputAttributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
                 let sourceBytes = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
