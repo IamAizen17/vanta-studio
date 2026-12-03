@@ -20,21 +20,21 @@ struct AIModelPlaygroundView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 17) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("ON-DEVICE INFERENCE")
+                    Text("ON-DEVICE AI RUNTIME")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .tracking(1.2).foregroundStyle(VANTATheme.cyan)
                     Text("AI Playground")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Run a bundled ONNX Runtime model locally on this device. Source media is not uploaded.")
+                    Text("Run a supported AI model locally on this device. Source media is not uploaded.")
                         .font(.system(size: 13)).foregroundStyle(VANTATheme.textSecondary)
                 }
 
                 if processor.availableModelIDs.isEmpty {
                     VANTACard {
-                        Label("No converted models bundled", systemImage: "exclamationmark.triangle")
+                        Label("No compatible models installed", systemImage: "exclamationmark.triangle")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(VANTATheme.amber)
-                        Text("The build workflow must successfully convert a source model to a ONNX Runtime package before it appears here.")
+                        Text("Install a model with a supported runtime before running inference.")
                             .font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
                     }
                 } else {
