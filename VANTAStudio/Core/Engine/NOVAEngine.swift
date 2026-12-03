@@ -577,14 +577,11 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                let targetRate = request.configuration.outputFrameRate,
                targetRate.isValid {
                 let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-                if let previousTimestamp = lastWrittenVideoTimestamp {
-                    let elapsed = CMTimeSubtract(timestamp, previousTimestamp)
-                    let minimumInterval = CMTime(
-                        value: Int64(targetRate.denominator),
-                        timescale: Int32(targetRate.numerator)
-                    )
-                    shouldAppend = CMTimeCompare(elapsed, minimumInterval) >= 0
-                }
+                shouldAppend = VideoFrameRateDownsampler.shouldAppend(
+                    timestamp: timestamp,
+                    previousTimestamp: lastWrittenVideoTimestamp,
+                    targetFrameRate: targetRate
+                )
                 if shouldAppend {
                     lastWrittenVideoTimestamp = timestamp
                 }
