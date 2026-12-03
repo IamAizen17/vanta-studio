@@ -120,8 +120,6 @@ struct RootView: View {
             HomeView(onSelectTab: selectTab, importModel: importModel)
         case .queue:
             QueueView()
-        case .aiStudio:
-            AIStudioView()
         case .settings:
             SettingsView()
         }
