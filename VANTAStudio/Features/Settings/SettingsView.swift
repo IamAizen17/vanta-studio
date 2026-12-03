@@ -10,43 +10,9 @@ struct SettingsView: View {
     @State private var developerUnlockMessage: String?
     @AppStorage("vanta.developerTools.unlocked") private var developerToolsUnlocked = false
     @ObservedObject private var auth = AuthSessionStore.shared
-    @ObservedObject private var account = BackendAccountStore.shared
 
     var body: some View {
         List {
-            Section {
-                NavigationLink {
-                    AccountView()
-                } label: {
-                    Label("Account", systemImage: "person.crop.circle")
-                }
-                LabeledContent("Status", value: auth.isSignedIn ? "Signed in" : "Not signed in")
-                if let email = auth.email {
-                    LabeledContent("Email", value: email)
-                }
-                if auth.isSignedIn {
-                    NavigationLink {
-                        ProfileView()
-                    } label: {
-                        Label("Profile", systemImage: "person.text.rectangle")
-                    }
-                }
-                NavigationLink {
-                    PremiumView()
-                } label: {
-                    Label("Premium", systemImage: "crown")
-                }
-                if auth.isSignedIn && account.isAdmin {
-                    NavigationLink {
-                        AdminPanelView()
-                    } label: {
-                        Label("Admin Panel", systemImage: "lock.shield")
-                    }
-                }
-            } header: {
-                Text("Account")
-            }
-
             Section {
                 NavigationLink {
                     AboutView()
@@ -112,10 +78,6 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await auth.refreshSessionState()
-            await account.refresh()
-        }
-        .onChange(of: auth.isSignedIn) { _ in
-            Task { await account.refresh() }
         }
         .alert("Developer Tools", isPresented: Binding(
             get: { developerUnlockMessage != nil },
