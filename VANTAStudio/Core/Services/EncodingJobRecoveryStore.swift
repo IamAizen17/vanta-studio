@@ -1,0 +1,152 @@
+import Foundation
+
+enum EncodingRecoveryState: String, Codable, Sendable {
+    case running
+    case interrupted
+    case completed
+    case failed
+    case cancelled
+}
+
+struct EncodingRecoveryRecord: Codable, Identifiable, Sendable {
+    let id: UUID
+    let request: EncodingRequest
+    var state: EncodingRecoveryState
+    var updatedAt: Date
+    var lastError: String?
+}
+
+actor EncodingJobRecoveryStore {
+    static let shared = EncodingJobRecoveryStore()
+
+    private let fileManager = FileManager.default
+
+    private var fileURL: URL {
+        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("EncodingJobs.json")
+    }
+
+    func save(_ request: EncodingRequest) throws {
+        var records = try load()
+        records.removeAll { $0.id == request.jobID }
+        records.insert(
+            EncodingRecoveryRecord(
+                id: request.jobID,
+                request: request,
+                state: .running,
+                updatedAt: Date(),
+                lastError: nil
+            ),
+            at: 0
+        )
+        try persist(records)
+    }
+
+    func update(
+        jobID: UUID,
+        state: EncodingRecoveryState,
+        error: String? = nil
+    ) throws {
+        var records = try load()
+        guard let index = records.firstIndex(where: { $0.id == jobID }) else { return }
+        records[index].state = state
+        records[index].updatedAt = Date()
+        records[index].lastError = error
+        try persist(records)
+    }
+
+    func markInterruptedJobs() throws -> [EncodingRecoveryRecord] {
+        var records = try load()
+        for index in records.indices where records[index].state == .running {
+            records[index].state = .interrupted
+            records[index].updatedAt = Date()
+            records[index].lastError = "The app stopped before the encoding job completed."
+        }
+        try persist(records)
+        return records.filter { $0.state == .interrupted }
+    }
+
+    func recoverableJobs() throws -> [EncodingRecoveryRecord] {
+        try load().filter { $0.state == .interrupted || $0.state == .failed }
+    }
+
+    func remove(jobID: UUID) throws {
+        var records = try load()
+        records.removeAll { $0.id == jobID }
+        try persist(records)
+    }
+
+    private func load() throws -> [EncodingRecoveryRecord] {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return [] }
+        let data = try Data(contentsOf: fileURL)
+        return try JSONDecoder().decode([EncodingRecoveryRecord].self, from: data)
+    }
+
+    private func persist(_ records: [EncodingRecoveryRecord]) throws {
+        try fileManager.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(records).write(to: fileURL, options: .atomic)
+    }
+}
+
+actor LocalEncodingWorker {
+    private let engine = NOVAEngine()
+    private let recoveryStore = EncodingJobRecoveryStore.shared
+
+    func capabilities() async throws -> EngineCapabilities {
+        try await engine.capabilities()
+    }
+
+    func run(
+        _ request: EncodingRequest,
+        onEvent: @escaping @Sendable (EncodingEvent) -> Void
+    ) async throws -> EncodingOutput {
+        try await recoveryStore.save(request)
+
+        do {
+            let output = try await engine.encode(request) { event in
+                if case .stateChanged(let state) = event {
+                    let recoveryState: EncodingRecoveryState
+                    switch state {
+                    case .completed: recoveryState = .completed
+                    case .failed: recoveryState = .failed
+                    case .cancelled: recoveryState = .cancelled
+                    default: recoveryState = .running
+                    }
+                    Task {
+                        try? await EncodingJobRecoveryStore.shared.update(
+                            jobID: request.jobID,
+                            state: recoveryState
+                        )
+                    }
+                }
+                onEvent(event)
+            }
+            try await recoveryStore.update(jobID: request.jobID, state: .completed)
+            return output
+        } catch is CancellationError {
+            try? await recoveryStore.update(jobID: request.jobID, state: .cancelled)
+            throw CancellationError()
+        } catch {
+            try? await recoveryStore.update(
+                jobID: request.jobID,
+                state: .failed,
+                error: error.localizedDescription
+            )
+            throw error
+        }
+    }
+
+    func cancel(jobID: UUID) async {
+        await engine.cancel(jobID: jobID)
+    }
+
+    func recoverableJobs() async -> [EncodingRecoveryRecord] {
+        (try? await recoveryStore.recoverableJobs()) ?? []
+    }
+}
