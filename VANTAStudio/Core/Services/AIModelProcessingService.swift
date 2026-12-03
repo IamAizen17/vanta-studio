@@ -67,7 +67,7 @@ final class AIModelProcessingService: ObservableObject {
                 guard ModelLibraryStore.shared.isInstalled(model) else { return false }
                 switch (model.runtimeEngine, model.format) {
                 case ("onnxruntime", "onnx"), ("onnxruntime", "ort"),
-                     ("coreml", "mlmodel"), ("coreml", "mlpackage"), ("coreml", "mlmodelc"):
+                     ("coreml", "mlmodel"):
                     return true
                 default:
                     return false
