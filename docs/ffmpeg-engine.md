@@ -4,9 +4,9 @@
 
 Vanta Studio uses FFmpegKitNext as the native FFmpeg integration layer for Engine A. The upstream FFmpegKit project is retired; FFmpegKitNext is its official source-only continuation. It provides an iOS build script, Objective-C wrapper API and local Swift Package manifest generation.
 
-Pinned source: \`arthenica/ffmpeg-kit-next\` tag \`v9.0.2\`.
+Pinned source: `arthenica/ffmpeg-kit-next` tag `v9.0.2`.
 
-The native iOS frameworks are not distributed as ready-made binaries by FFmpegKitNext. They must be built for the iOS device and simulator SDKs, then integrated as XCFrameworks. The repository workflow \`.github/workflows/build-ffmpeg-engine.yml\` performs this build manually and uploads the generated frameworks and local Swift package as a CI artifact.
+The native iOS frameworks are not distributed as ready-made binaries by FFmpegKitNext. They must be built for the iOS device and simulator SDKs, then integrated as XCFrameworks. The repository workflow `.github/workflows/build-ffmpeg-engine.yml` performs this build manually and uploads the generated frameworks and local Swift package as a CI artifact.
 
 ## Current app state
 
@@ -18,15 +18,15 @@ The native iOS frameworks are not distributed as ready-made binaries by FFmpegKi
 
 ## Build
 
-Run the **Build FFmpeg Engine A** workflow manually from the \`ui-encoder-013\` branch. It checks out the pinned upstream tag and runs:
+Run the **Build FFmpeg Engine A** workflow manually from the `ui-encoder-013` branch. It checks out the pinned upstream tag and runs:
 
-\`\`\`sh
+```sh
 ./nix-ios.sh -p xcode26 -x --spm --disable-arch-arm64e
-\`\`\`
+```
 
-The output is under \`ffmpeg-kit-next/prebuilt/\`. The workflow verifies that both a local \`Package.swift\` and XCFrameworks were generated before uploading the artifact.
+The output is under `ffmpeg-kit-next/prebuilt/`. The workflow verifies that both a local `Package.swift` and XCFrameworks were generated before uploading the artifact.
 
-The generated Swift package must be inspected before adding it to \`project.yml\`. Its product names, framework dependencies, supported simulator slices and linker settings must be verified against the generated manifest. Do not copy generated framework binaries into the app source tree or commit unverified archives.
+The generated Swift package must be inspected before adding it to `project.yml`. Its product names, framework dependencies, supported simulator slices and linker settings must be verified against the generated manifest. Do not copy generated framework binaries into the app source tree or commit unverified archives.
 
 ## Encoder requirements
 
