@@ -279,7 +279,7 @@ final class NOVACompressionViewModel: ObservableObject {
                     sourceBytes: media.fileSize,
                     outputBytes: size,
                     createdAt: Date(),
-                    profile: "\(selectedPreset.title) · \(profile.title)",
+                    profile: "\(selectedEngine.title) · \(selectedPreset.title) · \(profile.title)",
                     resolution: resolution.title,
                     photosAssetLocalIdentifier: nil,
                     photosSaveError: nil
