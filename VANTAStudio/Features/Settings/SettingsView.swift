@@ -844,7 +844,7 @@ struct LicensesView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                licenseCard(title: "VANTA STUDIO source", symbol: "doc.text") {
+                licenseCard(title: "Vanta Studio source", symbol: "doc.text") {
                     Text("The repository does not currently declare an open-source license. Unless a license is published by the project owner, no permission to reuse, modify or redistribute the source code is granted beyond rights provided by applicable law.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
