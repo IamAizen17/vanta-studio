@@ -8,7 +8,7 @@ alter table public.ai_models
     format in ('onnx', 'ort', 'mlmodel', 'mlpackage', 'mlmodelc', 'pte', 'tflite', 'gguf')
   ),
   add constraint ai_models_source_format check (
-    source_format in ('onnx', 'pt', 'pth', 'pytorch', 'safetensors')
+    source_format in ('onnx', 'ort', 'mlmodel', 'mlpackage', 'mlmodelc', 'pte', 'pt', 'pth', 'pytorch', 'safetensors', 'tflite', 'gguf')
   );
 
 create or replace function public.authorize_model_download(
