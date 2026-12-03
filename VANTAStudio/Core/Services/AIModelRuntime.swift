@@ -161,7 +161,19 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
 
         var features: [String: MLFeatureValue] = [:]
         for (index, name) in imageInputNames.enumerated() {
-            let pixelBuffer = try Self.makePixelBuffer(from: images[index])
+            let sourceImage = images[index]
+            let constraint = model.modelDescription.inputDescriptionsByName[name]?.imageConstraint
+            let width = (constraint?.pixelsWide ?? 0) > 0
+                ? constraint!.pixelsWide
+                : sourceImage.width
+            let height = (constraint?.pixelsHigh ?? 0) > 0
+                ? constraint!.pixelsHigh
+                : sourceImage.height
+            let pixelBuffer = try Self.makePixelBuffer(
+                from: sourceImage,
+                width: width,
+                height: height
+            )
             features[name] = MLFeatureValue(pixelBuffer: pixelBuffer)
         }
 
@@ -177,7 +189,7 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
         return result
     }
 
-    private static func makePixelBuffer(from image: CGImage) throws -> CVPixelBuffer {
+    private static func makePixelBuffer(from image: CGImage, width: Int, height: Int) throws -> CVPixelBuffer {
         var optionalBuffer: CVPixelBuffer?
         let attributes: [CFString: Any] = [
             kCVPixelBufferCGImageCompatibilityKey: true,
@@ -186,8 +198,8 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
         ]
         let status = CVPixelBufferCreate(
             kCFAllocatorDefault,
-            image.width,
-            image.height,
+            width,
+            height,
             kCVPixelFormatType_32BGRA,
             attributes as CFDictionary,
             &optionalBuffer
@@ -202,8 +214,8 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
               let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let bitmap = CGContext(
                 data: baseAddress,
-                width: image.width,
-                height: image.height,
+                width: width,
+                height: height,
                 bitsPerComponent: 8,
                 bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
                 space: colorSpace,
@@ -213,7 +225,7 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
             throw AIModelRuntimeError.imageBufferCreation
         }
         bitmap.interpolationQuality = .high
-        bitmap.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        bitmap.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return buffer
     }
 }
