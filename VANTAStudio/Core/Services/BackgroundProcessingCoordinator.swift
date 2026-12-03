@@ -31,7 +31,7 @@ final class BackgroundProcessingCoordinator {
     }
 
     func endAll() {
-        let identifiers = activeTasks.values
+        let identifiers = Array(activeTasks.values)
         activeTasks.removeAll()
         for identifier in identifiers {
             UIApplication.shared.endBackgroundTask(identifier)
