@@ -4,7 +4,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.0  
-**Current phase:** UI refinement and NOVA codec validation  
+**Current phase:** Core compression stabilization, Supabase Auth and account integration  
 **Working PR:** test flight  
 **Working branch:** `test-flight`
 
@@ -122,11 +122,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| AI-001 | Model catalogue/licence metadata | Backlog | Version, checksum, licence, size and device requirements. |
-| AI-002 | Secure model downloads | Backlog | Resume, checksum, storage checks and rollback. |
-| AI-003 | Model compatibility | Backlog | Unsupported model/device rejected clearly. |
-| AI-004 | First AI enhancement | Backlog | Verified output on supported hardware. |
-| AI-005 | Premium model entitlements | Backlog | Premium access enforced outside client trust boundary. |
+| AI-001 | Model catalogue/licence metadata | Deferred | Existing catalogue, model binaries and licence infrastructure are retained but excluded from the active app milestone. |
+| AI-002 | Secure model downloads | Deferred | Revisit after the account and core app milestones are stable. |
+| AI-003 | Model compatibility | Deferred | Revisit with a separately validated runtime proof of concept. |
+| AI-004 | First AI enhancement | Deferred | Requires a proven native runtime and physical-device verification. |
+| AI-005 | Premium model entitlements | Deferred | Retained backend implementation is not exposed in the current iOS app. |
 
 ## Phase 8 — Admin and release
 
@@ -582,3 +582,14 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added the `vanta://auth-callback` redirect and XcodeGen build settings for the Supabase URL, publishable key and Vercel API base URL.
 - Cloud rendering, payment processing and on-device ONNX inference are not part of this implementation. Downloading a model does not enable AI processing until the inference pipeline is separately implemented and validated.
 - External setup remains pending: Supabase project/provider configuration, Vercel deployment and environment variables, private R2 bucket credentials, and the two ONNX binaries. Current-head iOS simulator CI is pending; do not treat the implementation as deployment-ready until CI and live provider configuration are verified.
+
+
+### 2026-12-03 — AI scope deferred; authentication and core app stabilization
+
+- Owner approved pausing AI features so the current milestone can focus on Supabase Auth, account data and core compression stability.
+- Removed the AI Studio tab and Home quick-tool entry. Updated account and subscription screens so they no longer describe model downloads or AI entitlements as active product functionality.
+- Excluded AI inference, model-library and licence-store Swift sources from the active XcodeGen app target. Excluded AI runtime tests from the active test target. Original sources, model archives, checksums, backend catalogue/licensing code and research scripts are retained for later work.
+- Removed the ONNX Runtime CocoaPods dependency and Objective-C bridging header from the normal app build. The standard simulator and IPA workflows now use the generated Xcode project and resolve the existing Supabase Swift package directly.
+- Disabled the AI model-to-IPA workflow job. Model archive inspection remains a separate archival workflow.
+- Updated AI runtime documentation and task status to make the deferral explicit.
+- Verification: GitHub Actions repository/backend validation and iOS Simulator build/test workflow are triggered by the current branch update. No result is claimed until the new run completes. Live Supabase configuration, OAuth provider setup and physical-device authentication/compression tests remain outstanding.
