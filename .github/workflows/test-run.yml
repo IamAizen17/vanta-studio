@@ -96,7 +96,7 @@ jobs:
             echo "Found $file"
           done
           python3 scripts/prepare-assets.py --check
-          python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py
+          python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py\n          bash -n scripts/build-onnxruntime-ios.sh
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
@@ -312,15 +312,15 @@ jobs:
           [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift source files found."; exit 1; }
           xcrun swiftc -frontend -parse "${swift_sources[@]}"
           echo "Parsed ${#swift_sources[@]} Swift source files."
-          xcrun swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios16.0-simulator -typecheck VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntime.swift VANTAStudio/Core/Services/AIModelMemoryManager.swift VANTAStudio/Core/Services/AIFramePipeline.swift
+          xcrun swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios16.0-simulator -typecheck VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntime.swift VANTAStudio/Core/Services/AIModelMemoryManager.swift VANTAStudio/Core/Services/AIFramePipeline.swift
           echo "Type-checked the native Core ML runtime, memory manager and frame pipeline."
 
       - name: Install CocoaPods dependencies
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
-          pod install --repo-update
+          bash scripts/build-onnxruntime-ios.sh
+          pod install
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not generate the app workspace."; exit 1; }
 
       - name: Discover shared scheme and available iPhone simulator
