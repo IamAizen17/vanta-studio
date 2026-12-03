@@ -57,7 +57,7 @@ actor FFmpegEngine: EncodingEngine {
         if !hardware.isEmpty { modes.insert(.hardware) }
         if !software.isEmpty { modes.insert(.software) }
 
-        var audioModes: Set<AudioEncodingMode> = [.none, .passthrough]
+        var audioModes: Set<AudioEncodingMode> = [.none]
         if encoders.contains("aac") { audioModes.insert(.aac) }
 
         return EngineCapabilities(
@@ -92,6 +92,7 @@ actor FFmpegEngine: EncodingEngine {
         defer { activeJobIDs.remove(request.jobID) }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
+              fileManager.fileExists(atPath: request.inputURL.path),
               request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
               request.outputURL.pathExtension.lowercased() == "mp4" else {
             throw FFmpegEngineError.invalidInputOrOutput
@@ -150,7 +151,8 @@ actor FFmpegEngine: EncodingEngine {
         }
         if let requestedFrameRate = configuration.outputFrameRate {
             let sourceFrameRate = Double(try await sourceTracks[0].load(.nominalFrameRate))
-            guard sourceFrameRate.isFinite,
+            guard requestedFrameRate.isValid,
+                  sourceFrameRate.isFinite,
                   abs(requestedFrameRate.framesPerSecond - sourceFrameRate) < 0.02 else {
                 throw FFmpegEngineError.unsupportedConfiguration
             }
