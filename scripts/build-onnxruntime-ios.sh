@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ORT_VERSION="${ORT_VERSION:-1.24.2}"
+ORT_TAG="v${ORT_VERSION}"
+ORT_SOURCE="${RUNNER_TEMP:-/tmp}/onnxruntime-${ORT_VERSION}"
+ORT_PODS="${RUNNER_TEMP:-/tmp}/onnxruntime-pods-${ORT_VERSION}"
+
+if ! command -v cmake >/dev/null 2>&1; then brew install cmake; fi
+if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
+if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
+
+if [[ ! -d "$ORT_SOURCE/.git" ]]; then
+  git clone --recursive --depth 1 --branch "$ORT_TAG" \
+    https://github.com/microsoft/onnxruntime.git "$ORT_SOURCE"
+fi
+
+BUILD_SCRIPT="$ORT_SOURCE/tools/ci_build/github/apple/build_and_assemble_apple_pods.py"
+BUILD_SETTINGS="$ORT_SOURCE/tools/ci_build/github/apple/default_full_apple_framework_build_settings.json"
+[[ -s "$BUILD_SCRIPT" ]] || { echo "::error::Official ONNX Runtime Apple pod builder is missing."; exit 1; }
+[[ -s "$BUILD_SETTINGS" ]] || { echo "::error::Official ONNX Runtime Apple build settings are missing."; exit 1; }
+
+python3 "$BUILD_SCRIPT" \
+  --staging-dir "$ORT_PODS" \
+  --build-settings-file "$BUILD_SETTINGS"
+
+[[ -s "$ORT_PODS/onnxruntime-objc/onnxruntime-objc.podspec" ]] || {
+  echo "::error::Official ONNX Runtime Objective-C pod was not produced."
+  exit 1
+}
+[[ -s "$ORT_PODS/onnxruntime-c/onnxruntime-c.podspec" ]] || {
+  echo "::error::Official ONNX Runtime C pod was not produced."
+  exit 1
+}
+
+echo "ONNXRUNTIME_PODS_DIR=$ORT_PODS" >> "${GITHUB_ENV:?GITHUB_ENV must be set by GitHub Actions}"
+echo "Built ONNX Runtime ${ORT_VERSION} iOS pods from the official Microsoft release source."
