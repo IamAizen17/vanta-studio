@@ -111,6 +111,11 @@ final class AIModelProcessingService: ObservableObject {
         guard let descriptor = availableModels.first(where: { $0.id == modelID }) else {
             throw AIModelProcessingError.modelNotBundled
         }
+        let cacheKey = AIFramePipeline.makeCacheKey(
+            modelID: descriptor.id,
+            version: descriptor.version ?? "1",
+            frames: frames
+        )
         if descriptor.runtimeEngine == "coreml" {
             let modelURL: URL
             if let relative = descriptor.runtimeFile {
@@ -131,14 +136,14 @@ final class AIModelProcessingService: ObservableObject {
                 fileURL: modelURL
             )
             let coreMLSession = try await AIModelRuntimeRegistry.shared.load(runtimeDescriptor)
-            return try await AIFramePipeline.shared.process(frames: frames, using: coreMLSession)
+            return try await AIFramePipeline.shared.process(frames: frames, cacheKey: cacheKey, using: coreMLSession)
         }
 
         let session = try loadSession(for: descriptor)
         let inputs = try makeInputs(descriptor: descriptor, frames: frames)
         let outputNames = Set(try session.outputNames())
 
-        return try await AIFramePipeline.shared.process {
+        return try await AIFramePipeline.shared.process(cacheKey: cacheKey) {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
