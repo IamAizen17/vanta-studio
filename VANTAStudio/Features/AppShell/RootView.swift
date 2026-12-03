@@ -32,7 +32,7 @@ struct RootView: View {
                     }
                     navigationResetID = UUID()
                 }
-                .transition(.opacity)
+                .transition(reduceMotion ? .identity : .opacity)
             }
         }
         .tint(VANTATheme.cyan)
@@ -103,7 +103,7 @@ struct RootView: View {
 
                     if navigationDepth == 0 {
                         BottomNavigationBar(selection: $selectedTab)
-                            .transition(.asymmetric(
+                            .transition(reduceMotion ? .identity : .asymmetric(
                                 insertion: .move(edge: .bottom).combined(with: .opacity),
                                 removal: .offset(y: 20).combined(with: .opacity)
                             ))
