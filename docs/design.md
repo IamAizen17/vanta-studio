@@ -78,7 +78,7 @@ Use animation only when it communicates a state change. Avoid repeating glows on
 
 ### iPhone
 
-- Portrait-first three-item bottom navigation: Home, Queue and Settings. AI Studio is deferred and is not part of the active beta navigation.
+- Portrait-first three-item bottom navigation: Home, Task and Settings. AI Studio is deferred and is not part of the active beta navigation.
 - Navigation controls stay inside safe areas; minimum hit target 44 × 44 pt.
 - Content scrolls vertically; bottom navigation remains persistent on primary destinations.
 - Use full-screen presentation for preview and focused workflows; sheets for lightweight pickers.
@@ -102,7 +102,7 @@ Use available container width and size classes, not hardcoded device model check
 
 Primary destinations:
 1. Home: import, quick tools, recent projects and cloud render.
-2. Queue: active, waiting, completed and failed local/cloud jobs.
+2. Task: local processing workspace with History, Library and Recovery sections; active job state remains visible in the task workflow.
 3. AI Studio: enhancement tools and model library.
 4. Settings: account, appearance, processing, storage, notifications, privacy and About.
 
@@ -127,7 +127,7 @@ Leading: back button on pushed screens; otherwise page identity. Centre: title o
 
 ### Bottom navigation
 
-Order: Home, Queue, AI Studio, Settings. Use icon plus short label. Selected item uses cyan and subtle selected surface; unselected items use secondary text. Glass styling is optional and OS-adaptive. Never place destructive actions here. On iPhone, the custom dock is visible only on top-level destinations and must be hidden while a pushed detail screen is active; it must never remain interactive behind a detail page.
+Order: Home, Task, AI Studio, Settings. Use icon plus short label. Selected item uses cyan and subtle selected surface; unselected items use secondary text. Glass styling is optional and OS-adaptive. Never place destructive actions here. On iPhone, the custom dock is visible only on top-level destinations and must be hidden while a pushed detail screen is active; it must never remain interactive behind a detail page.
 
 ### Buttons
 
@@ -224,9 +224,9 @@ Sections:
 
 Changing codec revalidates dependent options. Unsupported combinations are disabled with explanation, never silently ignored.
 
-### 6.7 Queue
+### 6.7 Task
 
-Top: “Queue”, filter All/Active/Completed/Failed, optional clear-completed action.
+Top: “Task”, with a segmented History / Library / Recovery switch. Recovery rows are compact and support confirmed swipe-left removal. Settings also provides Clear Recovery.
 
 Each card: thumbnail/media icon, filename, Local/Cloud marker, state, progress bar for active jobs, output summary, reliable elapsed/remaining estimate and overflow menu. Detail offers pause/resume only if truly supported, cancel, retry, show output and error detail. Reordering is only available if scheduler supports it. Do not promise pause/resume without engine proof.
 
@@ -262,7 +262,7 @@ New Render screen:
 7. Clear notice that selected media is uploaded for remote processing.
 8. “Submit Render Job” primary action.
 
-Job detail states: waiting, uploading, queued, processing, packaging, ready, failed, cancelled, expired. Progress only when worker reports meaningful progress. Show output summary/download, cancellation only while supported, failure reason/retry eligibility and expiry/retention details. Cloud jobs share Queue but have an explicit cloud marker.
+Job detail states: waiting, uploading, queued, processing, packaging, ready, failed, cancelled, expired. Progress only when worker reports meaningful progress. Show output summary/download, cancellation only while supported, failure reason/retry eligibility and expiry/retention details. Cloud jobs share the Task workspace but have an explicit cloud marker.
 
 ### 6.12 History
 
@@ -351,14 +351,14 @@ A screen is complete when hierarchy and placement are implemented, every control
 
 ## 6.12 Queue history and storage management
 
-Queue includes a persistent Compression History section for completed NOVA exports. Each record shows the source name, completion time, original/output sizes, profile, resolution and Photos save state. A local export can be shared while its VANTA file exists. Removing a VANTA copy must not erase the historical record.
+Task includes a persistent Compression History section for completed NOVA exports. Each record shows the source name, completion time, original/output sizes, profile, resolution and Photos save state. A local export can be shared while its VANTA file exists. Removing a VANTA copy must not erase the historical record.
 
 Settings includes Storage Management with separate sections for imported library files, local NOVA exports and VANTA-created Photos assets. Destructive actions require confirmation and state exactly which copy will be removed. Deleting an imported library copy never deletes the original in Photos or Files. Deleting a local export does not delete its Photos copy. Deleting a Photos asset affects only the Photos asset identifier recorded for that VANTA export and requires Photos read/write authorization. Report local storage totals separately from Photos storage, which is managed by iOS.
 
 
 ## 6.17 Beta 0.1.2 workflow update
 
-Queue is a single workspace with a segmented **History / Library** switch. History contains completed local compression records; Library contains imported VANTA-owned copies. About no longer contains Library.
+Task is a single workspace with a segmented **History / Library / Recovery** switch. History contains completed local compression records; Library contains imported VANTA-owned copies; Recovery contains interrupted/failed jobs and completed outputs awaiting History restoration. Recovery entries can be removed without deleting source or output media. About no longer contains Library.
 
 After a successful Photos or Files import, open Review Media automatically. Review Media shows the selected source preview, filename, size and inspected video/audio metadata before the user continues to NOVA.
 
