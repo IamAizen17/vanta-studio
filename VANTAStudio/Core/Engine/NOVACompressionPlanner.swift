@@ -105,6 +105,7 @@ enum NOVACompressionPlanner {
         audioTrackCount: Int,
         profile: NOVACompressionProfile,
         resolution: NOVAOutputResolution,
+        videoCodec: EngineVideoCodec = .h264,
         sourceVideoBitrate: Int? = nil,
         sourceAudioBitrate: Int? = nil,
         audioChannelCount: Int? = nil,
@@ -156,6 +157,10 @@ enum NOVACompressionPlanner {
         if maximumVideoBitrate == nil, let bitsPerPixel = profile.bitsPerPixelPerFrame {
             let pixelCeiling = Double(dimensions.width) * Double(dimensions.height) * fps * bitsPerPixel
             targetVideoBitrate = min(targetVideoBitrate, pixelCeiling)
+        }
+
+        if videoCodec == .hevc {
+            targetVideoBitrate *= 0.70
         }
 
         guard targetVideoBitrate.isFinite,
