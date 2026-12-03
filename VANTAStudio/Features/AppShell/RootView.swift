@@ -35,9 +35,16 @@ struct RootView: View {
         }
         .tint(VANTATheme.cyan)
         .onOpenURL { url in
+            if url.scheme == AuthSessionStore.callbackURL.scheme {
+                Task { await AuthSessionStore.shared.handleRedirect(url) }
+                return
+            }
             selectTab(.home)
             navigationResetID = UUID()
             importModel.importExternalFile(url)
+        }
+        .task {
+            await AuthSessionStore.shared.refreshSessionState()
         }
     }
 
