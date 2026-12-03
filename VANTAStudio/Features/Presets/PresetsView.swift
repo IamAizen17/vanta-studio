@@ -3,6 +3,7 @@ import SwiftUI
 struct PresetsView: View {
     @State private var selectedFilter: PresetFilter = .all
     @State private var selectedPresetID = EncodingPresetCatalog.selectedPresetID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visiblePresets: [EncodingPreset] {
         switch selectedFilter {
@@ -27,6 +28,7 @@ struct PresetsView: View {
                 VStack(spacing: 12) {
                     ForEach(visiblePresets) { preset in
                         presetCard(preset)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
             }
@@ -38,6 +40,8 @@ struct PresetsView: View {
         .navigationTitle("Presets")
         .navigationBarTitleDisplayMode(.inline)
         .preference(key: RootNavigationDepthKey.self, value: 1)
+        .animation(reduceMotion ? nil : VANTATheme.motionQuick, value: selectedFilter)
+        .animation(reduceMotion ? nil : VANTATheme.motionQuick, value: selectedPresetID)
     }
 
     private var header: some View {
