@@ -21,7 +21,7 @@ struct WelcomeFlowView: View {
         WelcomeStep(
             id: 0,
             eyebrow: "YOUR CREATOR WORKSPACE",
-            title: "Welcome to VANTA STUDIO",
+            title: "Welcome to Vanta Studio",
             detail: "Made by Toxxic Tech. A focused workspace for better video workflows, from inspection to export.",
             symbol: "aperture",
             points: ["A cleaner way to prepare video", "Built around your creative workflow"]
