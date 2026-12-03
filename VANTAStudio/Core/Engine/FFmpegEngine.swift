@@ -28,7 +28,7 @@ enum FFmpegEngineError: LocalizedError, Sendable {
         case .executionFailed(let detail):
             return detail.isEmpty ? "FFmpeg could not encode this video." : detail
         case .outputVerificationFailed:
-            return "The FFmpeg output did not pass media verification."
+            return "The export did not pass media verification."
         }
     }
 }
