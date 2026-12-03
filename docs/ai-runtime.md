@@ -47,3 +47,6 @@ The Core ML backend currently accepts models with one or more image inputs and a
 ## Security
 
 Only load model artifacts from the app bundle or VANTA's verified Application Support model directory. Never load a model from an arbitrary URL or unverified temporary download. Keep licence checks in front of session creation and inference.
+## Runtime packaging in CI
+
+The iOS workflows pin ONNX Runtime to the official `v1.24.2` release tag and build the Objective-C/C CocoaPods packages from Microsoft's source using `build_and_assemble_apple_pods.py`. This avoids depending on the prebuilt pod archive host while its TLS certificate hostname is invalid. The generated pods are consumed through local paths for that workflow run; TLS verification is never disabled and no third-party binary mirror is used. Local development can continue using the pinned CocoaPods release or run `source scripts/build-onnxruntime-ios.sh` before `pod install`.
