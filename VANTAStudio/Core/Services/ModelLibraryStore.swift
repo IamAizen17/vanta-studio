@@ -8,6 +8,7 @@ struct AIModel: Decodable, Identifiable {
     let feature: String
     let fileName: String
     let format: String
+    let sourceFormat: String?
     let precision: String
     let scaleFactor: Int?
     let version: String
@@ -37,6 +38,7 @@ private struct DownloadedModelMetadata: Decodable {
     let sizeBytes: Int64?
     let sha256: String?
     let format: String
+    let sourceFormat: String?
     let runtimeEngine: String
 }
 
@@ -172,6 +174,7 @@ final class ModelLibraryStore: ObservableObject {
                 download.model.sizeBytes == model.sizeBytes,
                 download.model.sha256?.lowercased() == model.sha256?.lowercased(),
                 download.model.format == model.format,
+                download.model.sourceFormat == model.sourceFormat,
                 download.model.runtimeEngine == model.runtimeEngine,
                 let expectedSize = model.sizeBytes,
                 expectedSize > 0,
