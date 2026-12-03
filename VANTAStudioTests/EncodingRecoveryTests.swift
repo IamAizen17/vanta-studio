@@ -155,7 +155,8 @@ final class EncodingRecoveryTests: XCTestCase {
 
         let removedCount = try await store.clearRecoverableJobs()
         XCTAssertEqual(removedCount, 1)
-        XCTAssertTrue(try await store.recoverableJobs().isEmpty)
+        let remaining = try await store.recoverableJobs()
+        XCTAssertTrue(remaining.isEmpty)
 
         do {
             try await store.remove(jobID: running.jobID)
