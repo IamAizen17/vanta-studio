@@ -166,7 +166,7 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
         }
 
         let provider = try MLDictionaryFeatureProvider(dictionary: features)
-        let prediction = try await model.prediction(from: provider)
+        let prediction = try model.prediction(from: provider)
         guard let pixelBuffer = prediction.featureValue(for: imageOutputName)?.imageBufferValue else {
             throw AIModelRuntimeError.incompatibleModelOutput
         }
