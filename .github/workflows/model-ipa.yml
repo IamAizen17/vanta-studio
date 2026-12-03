@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: vanta-model-ipa-\${{ github.ref }}
+  group: vanta-model-ipa-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     env:
-      BUILD_CONFIGURATION: \${{ inputs.configuration || 'Release' }}
+      BUILD_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Checkout PR branch
@@ -87,13 +87,13 @@ jobs:
       - name: Publish verified ONNX runtime artifacts to private R2 (opt-in)
         shell: bash
         env:
-          ENABLE_R2_MODEL_PUBLISH: \${{ secrets.ENABLE_R2_MODEL_PUBLISH }}
-          R2_ACCOUNT_ID: \${{ secrets.R2_ACCOUNT_ID }}
-          R2_PUBLISH_ACCESS_KEY_ID: \${{ secrets.R2_PUBLISH_ACCESS_KEY_ID }}
-          R2_PUBLISH_SECRET_ACCESS_KEY: \${{ secrets.R2_PUBLISH_SECRET_ACCESS_KEY }}
-          R2_BUCKET: \${{ secrets.R2_BUCKET }}
-          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ENABLE_R2_MODEL_PUBLISH: ${{ secrets.ENABLE_R2_MODEL_PUBLISH }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_PUBLISH_ACCESS_KEY_ID: ${{ secrets.R2_PUBLISH_ACCESS_KEY_ID }}
+          R2_PUBLISH_SECRET_ACCESS_KEY: ${{ secrets.R2_PUBLISH_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           if [[ "$ENABLE_R2_MODEL_PUBLISH" != "true" ]]; then
@@ -119,10 +119,10 @@ jobs:
       - name: Archive for generic iOS device
         shell: bash
         env:
-          VANTA_SUPABASE_URL: \${{ secrets.VANTA_SUPABASE_URL }}
-          VANTA_SUPABASE_ANON_KEY: \${{ secrets.VANTA_SUPABASE_ANON_KEY }}
-          VANTA_API_BASE_URL: \${{ secrets.VANTA_API_BASE_URL }}
-          VANTA_MODEL_LICENSE_PUBLIC_KEY: \${{ secrets.VANTA_MODEL_LICENSE_PUBLIC_KEY }}
+          VANTA_SUPABASE_URL: ${{ secrets.VANTA_SUPABASE_URL }}
+          VANTA_SUPABASE_ANON_KEY: ${{ secrets.VANTA_SUPABASE_ANON_KEY }}
+          VANTA_API_BASE_URL: ${{ secrets.VANTA_API_BASE_URL }}
+          VANTA_MODEL_LICENSE_PUBLIC_KEY: ${{ secrets.VANTA_MODEL_LICENSE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
@@ -190,7 +190,7 @@ jobs:
       - name: Upload IPA and model processing report
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-ai-test-ipa-\${{ github.run_number }}
+          name: vanta-studio-ai-test-ipa-${{ github.run_number }}
           path: |
             VANTA-STUDIO-unsigned.ipa
             VANTA-STUDIO-unsigned.ipa.sha256
@@ -203,7 +203,7 @@ jobs:
       - name: Upload extracted model files for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-onnx-models-\${{ github.run_number }}
+          name: vanta-studio-onnx-models-${{ github.run_number }}
           path: AIModels
           if-no-files-found: error
           compression-level: 0
@@ -212,8 +212,8 @@ jobs:
       - name: Upload source archive copy
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-model-source-\${{ github.run_number }}
-          path: \${{ env.MODEL_ARCHIVE }}
+          name: vanta-studio-model-source-${{ github.run_number }}
+          path: ${{ env.MODEL_ARCHIVE }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
@@ -222,7 +222,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-model-ipa-log-\${{ github.run_number }}
-          path: \${{ runner.temp }}/model-ipa-archive.log
+          name: vanta-studio-model-ipa-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/model-ipa-archive.log
           if-no-files-found: ignore
           retention-days: 7
