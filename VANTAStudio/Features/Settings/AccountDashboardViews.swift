@@ -1,4 +1,6 @@
+import Photos
 import SwiftUI
+import UIKit
 
 struct ProfileView: View {
     @ObservedObject private var account = BackendAccountStore.shared
@@ -216,34 +218,74 @@ struct PremiumView: View {
 
 struct DeveloperToolsView: View {
     @ObservedObject private var account = BackendAccountStore.shared
+    @ObservedObject private var auth = AuthSessionStore.shared
     @State private var healthStatus = "Not checked"
     @State private var recoverableJobCount = 0
+    @State private var historyCount = 0
     @State private var recoveryStatus = "Not checked"
+    @State private var storageStatus = "Not checked"
+    @State private var photosStatus = "Not checked"
+    @State private var isRunningDiagnostics = false
+    @State private var diagnosticReport = "Run diagnostics to generate a report."
+    @State private var diagnosticSummary = "No diagnostic run yet."
 
     var body: some View {
         List {
+            Section("System") {
+                LabeledContent("App version", value: appVersion)
+                LabeledContent("Device", value: deviceModel)
+                LabeledContent("iOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
+                LabeledContent("Storage write test", value: storageStatus)
+                LabeledContent("Photos permission", value: photosStatus)
+            }
+
             Section("Processing") {
                 LabeledContent("Recovery journal", value: recoveryStatus)
                 LabeledContent("Recoverable jobs", value: recoverableJobCount.formatted())
-                Text("Interrupted jobs are retained in the local recovery journal. Open Queue, select Recovery and retry the job from the beginning.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(VANTATheme.textSecondary)
-                Button("Refresh processing diagnostics") {
-                    Task { await refreshRecoveryStatus() }
+                LabeledContent("Export history", value: historyCount.formatted())
+                Button("Rescan local processing data") {
+                    Task { await refreshProcessingStatus() }
                 }
             }
-            Section("Backend") {
-                LabeledContent("API", value: AuthSessionStore.shared.apiBaseURL?.host ?? "Not configured")
+
+            Section("Account and backend") {
+                LabeledContent("Session", value: auth.isSignedIn ? "Authenticated" : "Signed out")
                 LabeledContent("Account role", value: account.profile?.role ?? "Unknown")
-                LabeledContent("Connection", value: healthStatus)
-                Button("Refresh backend status") { Task { await refreshStatus() } }
-            }
-            Section("Diagnostics") {
-                Button("Refresh account data") {
+                LabeledContent("Backend reachability", value: healthStatus)
+                Button("Refresh session and account") {
                     Task {
+                        await auth.refreshSessionState()
                         await account.refresh()
+                        await refreshBackendStatus()
                     }
                 }
+            }
+
+            Section("Diagnostics") {
+                Button {
+                    Task { await runDiagnostics() }
+                } label: {
+                    HStack {
+                        Text("Run full diagnostics")
+                        Spacer()
+                        if isRunningDiagnostics {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "stethoscope")
+                                .foregroundStyle(VANTATheme.cyan)
+                        }
+                    }
+                }
+                .disabled(isRunningDiagnostics)
+
+                Text(diagnosticSummary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textSecondary)
+
+                ShareLink(item: diagnosticReport) {
+                    Label("Share diagnostic report", systemImage: "square.and.arrow.up")
+                }
+                .disabled(isRunningDiagnostics || diagnosticReport == "Run diagnostics to generate a report.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -251,26 +293,50 @@ struct DeveloperToolsView: View {
         .navigationTitle("Developer Tools")
         .navigationBarTitleDisplayMode(.inline)
         .preference(key: RootNavigationDepthKey.self, value: 1)
-        .task { await refreshStatus() }
+        .task {
+            await refreshProcessingStatus()
+            await refreshBackendStatus()
+            refreshPhotosStatus()
+        }
     }
 
-    private func refreshStatus() async {
-        await refreshRecoveryStatus()
-        await account.refresh()
-        guard let base = AuthSessionStore.shared.apiBaseURL,
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let build = info["CFBundleVersion"] as? String ?? "Unknown"
+        return "\(version) (\(build))"
+    }
+
+    private var deviceModel: String {
+        #if os(iOS)
+        return UIDevice.current.model
+        #else
+        return "Unknown"
+        #endif
+    }
+
+    private func refreshBackendStatus() async {
+        guard let base = auth.apiBaseURL,
               let url = URL(string: "/api/v1/health", relativeTo: base) else {
             healthStatus = "Not configured"
             return
         }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
         do {
-            let (_, response) = try await URLSession.shared.data(from: url)
-            healthStatus = (response as? HTTPURLResponse).map { $0.statusCode == 200 ? "Online" : "HTTP \($0.statusCode)" } ?? "Unavailable"
+            let (_, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                healthStatus = "Invalid response"
+                return
+            }
+            healthStatus = http.statusCode == 200 ? "Online" : "HTTP \(http.statusCode)"
         } catch {
             healthStatus = "Unavailable"
         }
     }
 
-    private func refreshRecoveryStatus() async {
+    private func refreshProcessingStatus() async {
         do {
             let jobs = try await EncodingJobRecoveryStore.shared.recoverableJobs()
             recoverableJobCount = jobs.count
@@ -279,6 +345,64 @@ struct DeveloperToolsView: View {
             recoverableJobCount = 0
             recoveryStatus = "Unavailable"
         }
+        do {
+            historyCount = try await NOVAExportHistoryStore.shared.records().count
+        } catch {
+            historyCount = 0
+        }
+    }
+
+    private func refreshPhotosStatus() {
+        switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
+        case .authorized: photosStatus = "Allowed"
+        case .limited: photosStatus = "Limited"
+        case .denied: photosStatus = "Denied"
+        case .restricted: photosStatus = "Restricted"
+        case .notDetermined: photosStatus = "Not requested"
+        @unknown default: photosStatus = "Unknown"
+        }
+    }
+
+    private func runDiagnostics() async {
+        isRunningDiagnostics = true
+        defer { isRunningDiagnostics = false }
+
+        await auth.refreshSessionState()
+        await account.refresh()
+        await refreshBackendStatus()
+        await refreshProcessingStatus()
+        refreshPhotosStatus()
+
+        var lines = [
+            "Vanta Studio Diagnostic Report",
+            "Generated: \(ISO8601DateFormatter().string(from: Date()))",
+            "App: \(appVersion)",
+            "Device: \(deviceModel)",
+            "OS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
+            "Session: \(auth.isSignedIn ? "Authenticated" : "Signed out")",
+            "Account role: \(account.profile?.role ?? "Unknown")",
+            "Backend: \(healthStatus)",
+            "Recovery journal: \(recoveryStatus)",
+            "Recoverable jobs: \(recoverableJobCount)",
+            "History records: \(historyCount)",
+            "Photos add permission: \(photosStatus)"
+        ]
+
+        let fileManager = FileManager.default
+        do {
+            let supportURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("VANTAStudio", isDirectory: true)
+            try fileManager.createDirectory(at: supportURL, withIntermediateDirectories: true)
+            let probeURL = supportURL.appendingPathComponent(".diagnostic-\(UUID().uuidString)")
+            try Data("Vanta Studio".utf8).write(to: probeURL, options: .atomic)
+            try fileManager.removeItem(at: probeURL)
+            storageStatus = "Passed"
+        } catch {
+            storageStatus = "Failed"
+        }
+        lines.append("Application Support write test: \(storageStatus)")
+        diagnosticReport = lines.joined(separator: "\n")
+        diagnosticSummary = "Diagnostics completed. Review the results above before sharing the report."
     }
 }
 
