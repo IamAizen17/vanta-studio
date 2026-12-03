@@ -150,7 +150,11 @@ struct QueueView: View {
                                     .frame(maxWidth: .infinity, minHeight: 42)
                                     .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 12))
                                 }
-                                .disabled(retryingJobID != nil || !FileManager.default.fileExists(atPath: record.request.inputURL.path))
+                                .disabled(
+                                    retryingJobID != nil ||
+                                    (!FileManager.default.fileExists(atPath: record.request.inputURL.path) &&
+                                     !FileManager.default.fileExists(atPath: record.request.outputURL.path))
+                                )
                             }
                         }
                     }
@@ -212,9 +216,9 @@ struct QueueView: View {
                 } else {
                     result = try await worker.run(record.request) { _ in }
                 }
-                let sourceAttributes = try FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
+                let sourceAttributes = try? FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
                 let outputAttributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
-                let sourceBytes = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                let sourceBytes = (sourceAttributes?[.size] as? NSNumber)?.int64Value ?? 0
                 let outputBytes = (outputAttributes[.size] as? NSNumber)?.int64Value ?? 0
                 let historyRecord = NOVAExportRecord(
                     id: record.id.uuidString,
