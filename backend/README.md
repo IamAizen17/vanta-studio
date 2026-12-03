@@ -62,7 +62,7 @@ Apply the core authentication/account migrations from the repository root:
 ```sh
 supabase --workdir backend login
 supabase --workdir backend link --project-ref YOUR_PROJECT_REF
-supabase --workdir backend migration up
+supabase --workdir backend db push
 ```
 
 For the current milestone, apply migrations `202612030001_initial_schema.sql` and `202612030002_account_activity.sql`. Migrations `202612030003` through `202612030007` belong to the deferred AI model catalogue/licensing system and should not be applied until that feature is scheduled again. The retained model download RPC checks account role and entitlement on every download; licence claims are derived from the database, not client input.
