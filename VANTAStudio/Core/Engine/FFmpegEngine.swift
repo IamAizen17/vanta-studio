@@ -14,19 +14,19 @@ enum FFmpegEngineError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .runtimeUnavailable:
-            return "FFmpeg Engine A is not linked into this app build."
+            return "The selected processing option is not available in this build."
         case .engineBusy:
-            return "FFmpeg Engine A is already processing another job."
+            return "Another video is already being processed."
         case .noCompatibleVideoEncoder:
-            return "FFmpeg does not expose a compatible H.264 or HEVC encoder on this build."
+            return "No compatible video format is available for this processing option."
         case .unsupportedConfiguration:
-            return "The selected encoder configuration is not supported by FFmpeg Engine A."
+            return "The selected video configuration is not supported."
         case .invalidInputOrOutput:
             return "The source or destination file location is invalid."
         case .outputAlreadyExists:
             return "A file already exists at the selected export location."
         case .executionFailed(let detail):
-            return detail.isEmpty ? "FFmpeg could not encode this video." : detail
+            return detail.isEmpty ? "The video could not be encoded." : detail
         case .outputVerificationFailed:
             return "The export did not pass media verification."
         }
@@ -256,7 +256,7 @@ actor FFmpegEngine: EncodingEngine {
                 if let encoders {
                     continuation.resume(returning: Set(encoders))
                 } else {
-                    continuation.resume(throwing: FFmpegEngineError.executionFailed(error ?? "FFmpeg encoder probe failed."))
+                    continuation.resume(throwing: FFmpegEngineError.executionFailed(error ?? "Video processing capability check failed."))
                 }
             }
         }
@@ -362,7 +362,7 @@ actor FFmpegEngine: EncodingEngine {
                         continuation.resume()
                     } else {
                         continuation.resume(
-                            throwing: FFmpegEngineError.executionFailed(error ?? "FFmpeg encoding failed.")
+                            throwing: FFmpegEngineError.executionFailed(error ?? "Video processing failed.")
                         )
                     }
                 }
