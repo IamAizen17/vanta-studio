@@ -22,7 +22,7 @@ struct WelcomeFlowView: View {
             id: 0,
             eyebrow: "YOUR CREATOR WORKSPACE",
             title: "Welcome to Vanta Studio",
-            detail: "Made by Toxxic Tech. A focused workspace for better video workflows, from inspection to export.",
+            detail: "Made by Toxxic Tech. A focused workspace to inspect, compress and export your videos.",
             symbol: "aperture",
             points: ["A cleaner way to prepare video", "Built around your creative workflow"]
         ),
@@ -30,9 +30,9 @@ struct WelcomeFlowView: View {
             id: 1,
             eyebrow: "WHAT YOU CAN DO",
             title: "Everything starts with your media",
-            detail: "Bring in a video, review its details, choose a compression profile, then compare and export the result.",
+            detail: "Import a video, review its technical details, choose an available encoding engine and profile, then compare and export the result.",
             symbol: "film.stack",
-            points: ["Review and organise local media", "Compress with NOVA profiles", "Compare output size and export"]
+            points: ["Inspect and organise local media", "Adjust encoding profile, bitrate and audio", "Compare output size and export"]
         ),
         WelcomeStep(
             id: 2,
