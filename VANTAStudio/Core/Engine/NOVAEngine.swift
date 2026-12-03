@@ -127,6 +127,10 @@ actor NOVAEngine: EncodingEngine {
         NOVAEncoderInventory.capabilities()
     }
 
+    func prepare(jobID: UUID) {
+        preparingJobs.insert(jobID)
+    }
+
     func encode(
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
