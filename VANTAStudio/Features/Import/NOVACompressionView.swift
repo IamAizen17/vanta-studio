@@ -275,6 +275,7 @@ final class NOVACompressionViewModel: ObservableObject {
                 )
                 do {
                     try await historyStore.add(record)
+                    try await EncodingJobRecoveryStore.shared.remove(jobID: jobID)
                 } catch {
                     photosSaveStatus = "Export complete, but history could not be saved: \(error.localizedDescription)"
                 }
