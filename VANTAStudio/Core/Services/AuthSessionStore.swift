@@ -14,7 +14,7 @@ final class AuthSessionStore: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var isConfigured = false
     @Published private(set) var configurationMessage: String?
-    @Published private(set) var isPasswordRecoveryPending = UserDefaults.standard.bool(forKey: "vanta.auth.passwordRecoveryPending")
+    @Published private(set) var isPasswordRecoveryPending = false
 
     private let client: SupabaseClient?
 
@@ -112,6 +112,7 @@ final class AuthSessionStore: ObservableObject {
         do {
             _ = try await client.auth.session(from: url)
             await refreshSessionState()
+            isPasswordRecoveryPending = UserDefaults.standard.bool(forKey: "vanta.auth.passwordRecoveryPending")
         } catch {
             configurationMessage = error.localizedDescription
         }
@@ -121,7 +122,6 @@ final class AuthSessionStore: ObservableObject {
         guard let client else { throw AuthSessionError.notConfigured }
         try await client.auth.resetPasswordForEmail(email, redirectTo: Self.callbackURL)
         UserDefaults.standard.set(true, forKey: "vanta.auth.passwordRecoveryPending")
-        isPasswordRecoveryPending = true
     }
 
     func updatePassword(_ password: String) async throws {
