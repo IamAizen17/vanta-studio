@@ -1,0 +1,65 @@
+name: Build FFmpeg Engine A
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-engine-a-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios-frameworks:
+    name: Build FFmpegKitNext iOS XCFrameworks
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout Vanta Studio
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned FFmpegKitNext source
+        uses: actions/checkout@v4
+        with:
+          repository: arthenica/ffmpeg-kit-next
+          ref: v9.0.2
+          path: ffmpeg-kit-next
+          persist-credentials: false
+
+      - name: Verify Apple toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          git -C ffmpeg-kit-next describe --tags --exact-match
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build iOS XCFrameworks and local Swift package
+        working-directory: ffmpeg-kit-next
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./nix-ios.sh -p xcode26 -x --spm --disable-arch-arm64e
+          mapfile -t packages < <(find prebuilt -type f -name Package.swift -print)
+          mapfile -t frameworks < <(find prebuilt -type d -name '*.xcframework' -print)
+          [[ \${#packages[@]} -gt 0 ]] || { echo "::error::FFmpegKitNext did not generate a Swift package manifest."; exit 1; }
+          [[ \${#frameworks[@]} -gt 0 ]] || { echo "::error::FFmpegKitNext did not generate XCFrameworks."; exit 1; }
+          printf 'Generated package manifests:\\n%s\\n' "\${packages[@]}"
+          printf 'Generated XCFrameworks:\\n%s\\n' "\${frameworks[@]}"
+
+      - name: Upload native engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-engine-a-ios-9.0.2
+          path: ffmpeg-kit-next/prebuilt/**
+          if-no-files-found: error
+          retention-days: 30
