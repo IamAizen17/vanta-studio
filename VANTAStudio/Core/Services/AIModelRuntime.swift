@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import CoreML
 import CoreVideo
 import Foundation
@@ -7,6 +8,7 @@ enum AIModelSourceFormat: String, Codable {
     case onnx
     case coreMLModel = "mlmodel"
     case coreMLPackage = "mlpackage"
+    case coreMLCompiled = "mlmodelc"
     case execuTorchProgram = "pte"
     case pytorchCheckpoint = "pth"
     case safeTensors = "safetensors"
@@ -109,7 +111,7 @@ struct CoreMLRuntimeBackend: AIModelRuntimeBackend {
 
     func canLoad(_ model: AIModelRuntimeDescriptor) -> Bool {
         model.runtimeEngine == .coreML
-            && [.coreMLModel, .coreMLPackage].contains(model.sourceFormat)
+            && [.coreMLModel, .coreMLPackage, .coreMLCompiled].contains(model.sourceFormat)
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
