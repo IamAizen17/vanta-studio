@@ -1,5 +1,11 @@
 "use strict";
 
+const SUPPORTED_RUNTIME_ARTIFACTS = new Set([
+  "onnxruntime:onnx",
+  "onnxruntime:ort",
+  "coreml:mlmodel"
+]);
+
 const { requireMethod, sendJson } = require("../../lib/http");
 const { authenticateRequest } = require("../../lib/supabase-auth");
 const { supabaseAdminRequest } = require("../../lib/supabase-rest");
@@ -31,7 +37,7 @@ module.exports = async function models(request, response) {
     models: result.data.map(model => ({
       ...model,
       requires_login: true,
-      download_available: model.is_available === true
+      download_available: model.is_available === true && SUPPORTED_RUNTIME_ARTIFACTS.has(`${model.runtime_engine}:${model.format}`)
     }))
   });
 };
