@@ -142,7 +142,7 @@ struct HomeView: View {
 
                 Spacer()
 
-                Text("BETA 0.1")
+                Text("BETA 0.1.3")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.85))
