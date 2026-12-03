@@ -217,9 +217,19 @@ struct PremiumView: View {
 struct DeveloperToolsView: View {
     @ObservedObject private var account = BackendAccountStore.shared
     @State private var healthStatus = "Not checked"
+    @State private var recoverableJobCount = 0
 
     var body: some View {
         List {
+            Section("Processing") {
+                LabeledContent("Recoverable jobs", value: recoverableJobCount.formatted())
+                Text("Interrupted jobs are retained in the local recovery journal. The current beta can identify interrupted jobs, but does not yet offer one-tap retry.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textSecondary)
+                Button("Refresh processing diagnostics") {
+                    Task { await refreshRecoveryStatus() }
+                }
+            }
             Section("Backend") {
                 LabeledContent("API", value: AuthSessionStore.shared.apiBaseURL?.host ?? "Not configured")
                 LabeledContent("Account role", value: account.profile?.role ?? "Unknown")
@@ -242,6 +252,7 @@ struct DeveloperToolsView: View {
     }
 
     private func refreshStatus() async {
+        await refreshRecoveryStatus()
         await account.refresh()
         guard let base = AuthSessionStore.shared.apiBaseURL,
               let url = URL(string: "/api/v1/health", relativeTo: base) else {
@@ -254,6 +265,11 @@ struct DeveloperToolsView: View {
         } catch {
             healthStatus = "Unavailable"
         }
+    }
+
+    private func refreshRecoveryStatus() async {
+        let jobs = await EncodingJobRecoveryStore.shared.recoverableJobs()
+        recoverableJobCount = jobs.count
     }
 }
 
