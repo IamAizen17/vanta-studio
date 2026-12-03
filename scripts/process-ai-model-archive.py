@@ -166,12 +166,10 @@ def main() -> None:
         shutil.rmtree(staging)
     safe_extract(archive, staging)
 
-    original_dir = output / "Original"
     runtime_dir = output / "Runtime"
-    for directory in (original_dir, runtime_dir):
-        if directory.exists():
-            shutil.rmtree(directory)
-        directory.mkdir(parents=True, exist_ok=True)
+    if runtime_dir.exists():
+        shutil.rmtree(runtime_dir)
+    runtime_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output / "AIModelManifest.json"
     if manifest_path.exists():
         manifest_path.unlink()
@@ -196,9 +194,7 @@ def main() -> None:
         if any(item.data_location == TensorProto.EXTERNAL for item in source_model.graph.initializer):
             raise RuntimeError(f"{source.name} uses external tensor data. Package external data before bundling.")
 
-        original_target = original_dir / source.name
         runtime_target = runtime_dir / source.name
-        shutil.copy2(source, original_target)
         normalization = normalize_runtime_inputs(source, runtime_target)
 
         session = ort.InferenceSession(str(runtime_target), providers=["CPUExecutionProvider"])
@@ -237,7 +233,7 @@ def main() -> None:
         ):
             raise RuntimeError(f"{source.name} failed its CPU inference smoke test.")
 
-        source_size = original_target.stat().st_size
+        source_size = source.stat().st_size
         runtime_size = runtime_target.stat().st_size
         entries.append({
             "id": model_id,
@@ -245,7 +241,7 @@ def main() -> None:
             "source_file_name": source.name,
             "source_format": "onnx",
             "source_size_bytes": source_size,
-            "source_sha256": sha256(original_target),
+            "source_sha256": sha256(source),
             "runtime_file": f"Runtime/{source.name}",
             "runtime_format": "onnx",
             "runtime_size_bytes": runtime_size,
