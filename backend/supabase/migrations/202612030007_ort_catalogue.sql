@@ -2,9 +2,13 @@
 begin;
 
 alter table public.ai_models
+  add column if not exists source_format text not null default 'onnx',
   drop constraint if exists ai_models_format,
   add constraint ai_models_format check (
-    format in ('onnx', 'ort', 'mlmodel', 'mlpackage', 'mlmodelc', 'pte', 'pt', 'pytorch', 'pth', 'safetensors', 'tflite', 'gguf')
+    format in ('onnx', 'ort', 'mlmodel', 'mlpackage', 'mlmodelc', 'pte', 'tflite', 'gguf')
+  ),
+  add constraint ai_models_source_format check (
+    source_format in ('onnx', 'pt', 'pth', 'pytorch', 'safetensors')
   );
 
 create or replace function public.authorize_model_download(
