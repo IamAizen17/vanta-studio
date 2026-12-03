@@ -405,7 +405,7 @@ struct NOVACompressionView: View {
             }
             .background(VANTATheme.background.ignoresSafeArea())
         }
-        .navigationTitle("NOVA Compressor")
+        .navigationTitle("Video Encoder")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
@@ -431,7 +431,7 @@ struct NOVACompressionView: View {
             HStack(spacing: 8) {
                 Image(systemName: "waveform.path")
                     .foregroundStyle(VANTATheme.cyan)
-                Text("ENGINE B · NOVA · ACTIVE")
+                Text("ENGINE \(model.selectedEngine == .ffmpeg ? "A" : "B") · \(model.selectedEngine.title.uppercased()) · ACTIVE")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.2)
                     .foregroundStyle(VANTATheme.cyan)
