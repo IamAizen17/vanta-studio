@@ -250,6 +250,21 @@ struct EncodingRequest: Codable, Sendable {
     let inputURL: URL
     let outputURL: URL
     let configuration: EncodingConfiguration
+    let engineIdentifier: String
+
+    init(
+        jobID: UUID,
+        inputURL: URL,
+        outputURL: URL,
+        configuration: EncodingConfiguration,
+        engineIdentifier: String = "nova"
+    ) {
+        self.jobID = jobID
+        self.inputURL = inputURL
+        self.outputURL = outputURL
+        self.configuration = configuration
+        self.engineIdentifier = engineIdentifier
+    }
 }
 
 struct EncodingProgress: Equatable, Sendable {
