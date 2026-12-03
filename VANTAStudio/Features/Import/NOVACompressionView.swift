@@ -55,7 +55,7 @@ final class NOVACompressionViewModel: ObservableObject {
         _profile = Published(initialValue: preset.profile)
         _resolution = Published(initialValue: preset.resolution)
         _videoCodec = Published(initialValue: orderedCodecs.contains(.h264) ? .h264 : (orderedCodecs.first ?? .h264))
-        _includeAudio = Published(initialValue: !inspection.audioTracks.isEmpty)
+        _includeAudio = Published(initialValue: inspection.audioTracks.count == 1)
         Task { await refreshFFmpegCapabilities() }
     }
 
@@ -74,7 +74,15 @@ final class NOVACompressionViewModel: ObservableObject {
         guard let ffmpegCapabilities, !ffmpegCapabilities.supportedVideoCodecs.isEmpty else {
             return false
         }
-        return !includeAudio || ffmpegCapabilities.supportedAudioModes.contains(.aac)
+        return !includeAudio || (
+            inspection.audioTracks.count == 1 &&
+            ffmpegCapabilities.supportedAudioModes.contains(.aac)
+        )
+    }
+
+    var canIncludeAudio: Bool {
+        inspection.audioTracks.count == 1 &&
+        (selectedEngine != .ffmpeg || ffmpegCapabilities?.supportedAudioModes.contains(.aac) == true)
     }
 
     var canStart: Bool {
@@ -721,17 +729,22 @@ struct NOVACompressionView: View {
                         .font(.system(size: 12, weight: .medium))
                         .disabled(
                             model.isRunning ||
-                            model.inspection.audioTracks.isEmpty ||
-                            (model.selectedEngine == .ffmpeg && model.ffmpegCapabilities?.supportedAudioModes.contains(.aac) != true)
+                            !model.canIncludeAudio
                         )
 
-                    if model.includeAudio && !model.inspection.audioTracks.isEmpty {
+                    if model.inspection.audioTracks.count > 1 {
+                        Text("This source has multiple audio tracks. The current engines support one track per export, so audio is disabled for this job.")
+                            .font(.system(size: 10))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+
+                    if model.includeAudio && model.canIncludeAudio {
                         Toggle("Override AAC audio bitrate", isOn: $model.useCustomAudioBitrate)
                             .font(.system(size: 12, weight: .medium))
                             .disabled(model.isRunning)
                     }
 
-                    if model.includeAudio && model.useCustomAudioBitrate && !model.inspection.audioTracks.isEmpty {
+                    if model.includeAudio && model.useCustomAudioBitrate && model.canIncludeAudio {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text("AAC audio bitrate")
