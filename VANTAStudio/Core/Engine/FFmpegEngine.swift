@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import Foundation
 
 enum FFmpegEngineError: LocalizedError, Sendable {
@@ -108,6 +109,7 @@ actor FFmpegEngine: EncodingEngine {
             activeJobIDs.remove(request.jobID)
             scheduledJobIDs.remove(request.jobID)
             cancelledJobIDs.remove(request.jobID)
+            VANTAFFmpegBridge.finishJob(request.jobID.uuidString)
         }
         if cancelledJobIDs.remove(request.jobID) != nil {
             throw CancellationError()
@@ -160,7 +162,7 @@ actor FFmpegEngine: EncodingEngine {
         let duration = CMTimeGetSeconds(durationTime)
         let sourceTracks = try await asset.loadTracks(withMediaType: .video)
         let sourceAudioTracks = try await asset.loadTracks(withMediaType: .audio)
-        guard duration.isFinite, duration > 0, !sourceTracks.isEmpty else {
+        guard duration.isFinite, duration > 0, sourceTracks.count == 1 else {
             throw FFmpegEngineError.invalidInputOrOutput
         }
         if configuration.audioMode == .aac || configuration.audioMode == .passthrough {
@@ -223,9 +225,54 @@ actor FFmpegEngine: EncodingEngine {
             let outputAsset = AVURLAsset(url: temporaryURL)
             let outputDuration = CMTimeGetSeconds(try await outputAsset.load(.duration))
             let outputTracks = try await outputAsset.loadTracks(withMediaType: .video)
-            guard outputDuration.isFinite,
+            guard outputTracks.count == 1, let outputTrack = outputTracks.first else {
+                throw FFmpegEngineError.outputVerificationFailed
+            }
+
+            let videoDescriptions = try await outputTrack.load(.formatDescriptions)
+            let expectedCodec: FourCharCode = configuration.videoCodec == .h264
+                ? kCMVideoCodecType_H264
+                : kCMVideoCodecType_HEVC
+            guard videoDescriptions.contains(where: {
+                CMFormatDescriptionGetMediaSubType($0) == expectedCodec
+            }) else {
+                throw FFmpegEngineError.outputVerificationFailed
+            }
+
+            let expectedAudioTracks: Int
+            switch configuration.audioMode {
+            case .none:
+                expectedAudioTracks = 0
+            case .aac, .passthrough:
+                expectedAudioTracks = 1
+            }
+            let outputAudioTracks = try await outputAsset.loadTracks(withMediaType: .audio)
+            guard outputAudioTracks.count == expectedAudioTracks else {
+                throw FFmpegEngineError.outputVerificationFailed
+            }
+            if configuration.audioMode == .aac, let outputAudioTrack = outputAudioTracks.first {
+                let audioDescriptions = try await outputAudioTrack.load(.formatDescriptions)
+                guard audioDescriptions.contains(where: {
+                    CMFormatDescriptionGetMediaSubType($0) == kAudioFormatMPEG4AAC
+                }) else {
+                    throw FFmpegEngineError.outputVerificationFailed
+                }
+            }
+
+            if let expectedDimensions = configuration.outputDimensions {
+                let (naturalSize, transform) = try await outputTrack.load(.naturalSize, .preferredTransform)
+                let displaySize = naturalSize.applying(transform)
+                guard Int(abs(displaySize.width).rounded()) == expectedDimensions.width,
+                      Int(abs(displaySize.height).rounded()) == expectedDimensions.height else {
+                    throw FFmpegEngineError.outputVerificationFailed
+                }
+            }
+
+            let outputAttributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
+            guard let outputBytes = (outputAttributes[.size] as? NSNumber)?.int64Value,
+                  outputBytes > 0,
+                  outputDuration.isFinite,
                   outputDuration > 0,
-                  !outputTracks.isEmpty,
                   abs(outputDuration - duration) <= max(1.0, duration * 0.03) else {
                 throw FFmpegEngineError.outputVerificationFailed
             }
@@ -346,10 +393,15 @@ actor FFmpegEngine: EncodingEngine {
                 arguments,
                 jobIdentifier: jobID.uuidString,
                 statistics: { timeMilliseconds, framesPerSecond, encodedBytes in
-                    let fraction = min(max(timeMilliseconds / (duration * 1_000), 0), 0.99)
+                    let fraction = timeMilliseconds.isFinite
+                        ? min(max(timeMilliseconds / (duration * 1_000), 0), 0.99)
+                        : 0
+                    let validFramesPerSecond = framesPerSecond.isFinite && framesPerSecond >= 0
+                        ? Double(framesPerSecond)
+                        : nil
                     let progress = EncodingProgress(
                         fractionCompleted: fraction,
-                        framesPerSecond: Double(framesPerSecond),
+                        framesPerSecond: validFramesPerSecond,
                         estimatedTimeRemaining: nil,
                         encodedBytes: encodedBytes >= 0 ? encodedBytes : nil
                     )
