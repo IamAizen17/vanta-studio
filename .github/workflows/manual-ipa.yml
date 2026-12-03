@@ -53,8 +53,6 @@ jobs:
 
       - name: Install XcodeGen and generate project
         shell: bash
-        env:
-          ONNXRUNTIME_SOURCE_TOKEN: ${{ secrets.ONNXRUNTIME_SOURCE_TOKEN }}
         run: |
           set -euo pipefail
           if ! command -v xcodegen >/dev/null 2>&1; then
@@ -63,9 +61,6 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create VANTAStudio.xcodeproj."; exit 1; }
-          source scripts/build-onnxruntime-ios.sh
-          pod install
-          [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create VANTAStudio.xcworkspace."; exit 1; }
 
       - name: Record toolchain
         shell: bash
@@ -130,6 +125,7 @@ jobs:
             PROJECT_FLAG=(-project "$PROJECT_PATH")
           fi
 
+          xcodebuild "${PROJECT_FLAG[@]}" -resolvePackageDependencies
           xcodebuild "${PROJECT_FLAG[@]}" -list -json > "$RUNNER_TEMP/xcode-list.json"
           SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" INPUT_SCHEME="$INPUT_SCHEME" python3 - <<'PY'
           import json, os
