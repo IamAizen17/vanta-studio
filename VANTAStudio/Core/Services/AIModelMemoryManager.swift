@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import UIKit
 
 private final class CachedAIFrame: NSObject {
     let image: CGImage
@@ -15,6 +16,7 @@ final class AIModelMemoryManager {
     private let cache = NSCache<NSString, CachedAIFrame>()
     private let lock = NSLock()
     private var configuredLimit = 64 * 1024 * 1024
+    private var memoryWarningObserver: NSObjectProtocol?
 
     var cacheLimitBytes: Int {
         lock.lock()
@@ -25,6 +27,19 @@ final class AIModelMemoryManager {
     private init() {
         cache.totalCostLimit = configuredLimit
         cache.countLimit = 8
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.handleMemoryPressure()
+        }
+    }
+
+    deinit {
+        if let memoryWarningObserver {
+            NotificationCenter.default.removeObserver(memoryWarningObserver)
+        }
     }
 
     func store(_ image: CGImage, forKey key: String) {
