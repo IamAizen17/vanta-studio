@@ -56,6 +56,12 @@ jobs:
             backend/lib/profile-validation.js
             backend/test/profile-validation.test.js
             backend/supabase/migrations/202612030002_account_activity.sql
+            backend/supabase/migrations/202612030003_ai_models.sql
+            backend/api/v1/models.js
+            backend/api/v1/models/download.js
+            backend/lib/r2-presign.js
+            backend/test/r2-presign.test.js
+            backend/test/model-catalog.test.js
           )
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty file: $file"; exit 1; }
@@ -145,7 +151,8 @@ jobs:
           const fs = require("node:fs");
           const files = [
             "supabase/migrations/202612030001_initial_schema.sql",
-            "supabase/migrations/202612030002_account_activity.sql"
+            "supabase/migrations/202612030002_account_activity.sql",
+            "supabase/migrations/202612030003_ai_models.sql"
           ];
           for (const file of files) {
             const sql = fs.readFileSync(file, "utf8");
@@ -174,6 +181,19 @@ jobs:
           ]) {
             if (!activity.includes(required)) {
               throw new Error("Account activity migration is missing required security element: " + required);
+            }
+          }
+          const models = fs.readFileSync(files[2], "utf8").toLowerCase();
+          for (const required of [
+            "create table if not exists public.ai_models",
+            "create table if not exists public.model_download_events",
+            "authorize_model_download",
+            "revoke all on function public.authorize_model_download",
+            "glide-x2-half.v1.onnx",
+            "compact-general-x4.fp32.onnx"
+          ]) {
+            if (!models.includes(required)) {
+              throw new Error("AI model migration is missing required security/catalogue element: " + required);
             }
           }
           console.log("Supabase migration structural checks passed.");
