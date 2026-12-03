@@ -11,6 +11,8 @@ This directory is the root of the separate Vercel backend project. Link the repo
 | PATCH | `/api/v1/me` | Supabase bearer token | Updates only the caller's display name and HTTPS avatar URL. |
 | POST | `/api/v1/activity` | Supabase bearer token | Records at most one authenticated active-user event per UTC day. |
 | GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
+| GET | `/api/v1/models` | Supabase bearer token | Returns the private AI model catalogue for signed-in users. |
+| POST | `/api/v1/models/download` | Supabase bearer token | Authorizes a model download and returns a five-minute Cloudflare R2 signed URL. |
 | GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, subscription and recorded usage-event metrics for the last 30 days. |
 | GET | `/api/v1/admin/audit` | Supabase bearer token + database admin role | Returns paginated administrative audit records. |
 | GET | `/api/v1/models` | Supabase bearer token | Lists the private AI model catalogue and download availability. |
@@ -41,11 +43,15 @@ The migrations are in `supabase/migrations/`. They create:
 - `daily_usage`: UTC-day counters for server-side cloud exports and AI jobs. Local-only imports are not sent to the backend.
 - `usage_events`: server-recorded usage events for analytics.
 - `admin_audit_logs`: restricted administrative audit records.
+- `ai_models`: private model catalogue with version, precision, storage location, entitlement and integrity metadata.
+- `model_download_events`: server-recorded model download authorizations.
 - Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
 - Auth triggers that provision profiles and Free subscription rows for new accounts, backfill existing Auth users, and keep profile email synchronized.
 - `admin_overview(actor_id)`: aggregate analytics function executable only by the server's `service_role`; it independently verifies the actor's database role.
 - `record_app_activity(actor_id)`: idempotent daily activity event used for active-account analytics; the actor ID is always taken from the verified Supabase session.
 - `admin_audit_page(actor_id, page_size, page_offset)`: bounded, paginated audit read function with an independent SQL admin check.
+- `authorize_model_download(actor_id, requested_model_id)`: service-role-only authorization that checks the verified account, model availability and Pro entitlement before recording a download and returning its private R2 object key.
+- Model downloads are signed server-side using Cloudflare R2's S3-compatible SigV4 protocol. The iOS app downloads directly from R2 and verifies the published SHA-256 checksum before installing the file.
 - `ai_models`: server-managed catalogue for ONNX model versions, object keys, checksums, file sizes and availability. Client roles cannot read or modify model storage metadata directly.
 - `model_download_events`: server-recorded download authorization events.
 - `authorize_model_download(actor_id, requested_model_id)`: checks the authenticated account, model availability and any Pro requirement inside PostgreSQL before recording the download and returning the private object metadata.
@@ -93,9 +99,22 @@ Supabase Auth owns credential verification, email confirmation, password recover
 
 For production email confirmation and password recovery, connect Resend as Supabase Auth's custom SMTP provider. Verify the sending domain in Resend and configure the sender address in Supabase Authentication email settings. Resend SMTP uses host `smtp.resend.com`, username `resend`, and the Resend API key as the SMTP password; use a supported TLS port such as 465 or 587. Configure Auth templates, confirmation behaviour and rate limits before public signup. Do not send auth emails directly from the iOS app.
 
+## AI model catalogue and downloads
+
+The initial catalogue contains these two ONNX models:
+
+| Model ID | File | Feature | Precision | Scale |
+|---|---|---|---|---|
+| `glide_x2_half` | `Glide-x2-half.v1.onnx` | Frame interpolation | FP16 | 2x |
+| `compact_general_x4` | `Compact-general-x4.fp32.onnx` | Upscaling | FP32 | 4x |
+
+The expected private R2 object keys are `models/frame-interpolation/Glide-x2-half.v1.onnx` and `models/upscaling/Compact-general-x4.fp32.onnx`. Model files are not committed to Git. Catalogue rows start with `is_available = false`; after the files are uploaded, populate the exact byte size and SHA-256 digest, then set `is_available = true`. Migration 004 prevents a model from being enabled without both integrity values.
+
+The catalogue endpoint requires a valid Supabase session. The download endpoint validates the same session, checks any Pro entitlement inside PostgreSQL, records the authorization and returns a short-lived signed R2 URL. The app downloads the bytes directly from R2, validates the SHA-256 digest and only then installs the model in Application Support. R2 credentials and object keys are never sent to the app.
+
 ## Offline-first boundary
 
-The backend is not required for local Files/Photos import, media inspection, NOVA local compression, export, playback or local library management. Those features must remain usable without an account or network connection. Account, subscription, cloud and AI features may report that they are unavailable offline without blocking local workflows.
+The backend is not required for local Files/Photos import, media inspection, NOVA local compression, export, playback or local library management. Those features must remain usable without an account or network connection. AI model catalogue access and downloads require an authenticated account and network access. The on-device AI inference pipeline is not enabled yet; downloading a model does not imply that an AI processing tool is ready.
 
 ## Private AI model downloads
 
