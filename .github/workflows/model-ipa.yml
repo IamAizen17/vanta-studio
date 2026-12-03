@@ -107,6 +107,8 @@ jobs:
 
       - name: Generate Xcode project
         shell: bash
+        env:
+          ONNXRUNTIME_SOURCE_TOKEN: ${{ secrets.ONNXRUNTIME_SOURCE_TOKEN }}
         run: |
           set -euo pipefail
           if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
@@ -120,8 +122,6 @@ jobs:
             VANTAStudio/Core/Services/AIModelRuntime.swift \
             VANTAStudio/Core/Services/AIModelMemoryManager.swift \
             VANTAStudio/Core/Services/AIFramePipeline.swift
-        env:
-          ONNXRUNTIME_SOURCE_TOKEN: ${{ secrets.ONNXRUNTIME_SOURCE_TOKEN }}
           source scripts/build-onnxruntime-ios.sh
           pod install
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create the app workspace."; exit 1; }
