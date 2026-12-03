@@ -1,11 +1,6 @@
 name: Inspect AI Model Archive
 
 on:
-  push:
-    branches: [backend-implementation]
-    paths:
-      - "Archive.zip"
-      - ".github/workflows/archive-inspection.yml"
   workflow_dispatch:
 
 permissions:
