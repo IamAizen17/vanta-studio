@@ -85,7 +85,7 @@ struct CoreMLRuntimeBackend: AIModelRuntimeBackend {
                 at: compiledRoot,
                 withIntermediateDirectories: true
             )
-            let versionKey = descriptor.id + "-" + descriptor.version
+            let versionKey = descriptor.id + "-" + descriptor.version + "-" + descriptor.runtimeFormat.rawValue
             guard versionKey.range(
                 of: "^[A-Za-z0-9_-]{1,96}$",
                 options: .regularExpression
