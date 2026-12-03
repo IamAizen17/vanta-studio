@@ -10,41 +10,6 @@ protocol AIModelRuntimeBackend {
     func load(_ model: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession
 }
 
-enum AIModelRuntimeError: LocalizedError {
-    case unsupportedRuntime(AIModelRuntimeEngine)
-    case unsupportedModelFormat(AIModelSourceFormat)
-    case missingInputImages
-    case incompatibleModelInputs
-    case incompatibleModelOutput
-    case imageBufferCreation
-    case modelFileMissing
-    case invalidModelIdentity
-    case untrustedModelLocation
-
-    var errorDescription: String? {
-        switch self {
-        case .unsupportedRuntime(let runtime):
-            return "The \(runtime.rawValue) runtime is not installed in this build."
-        case .unsupportedModelFormat(let format):
-            return "The \(format.rawValue) model format is not supported by the selected runtime."
-        case .missingInputImages:
-            return "The model requires more input images."
-        case .incompatibleModelInputs:
-            return "The Core ML model must expose one or more image inputs."
-        case .incompatibleModelOutput:
-            return "The Core ML model must return an image output."
-        case .imageBufferCreation:
-            return "VANTA could not create the image buffer required by Core ML."
-        case .modelFileMissing:
-            return "The selected model file does not exist."
-        case .invalidModelIdentity:
-            return "The model identifier is invalid."
-        case .untrustedModelLocation:
-            return "Models can only be loaded from VANTA's bundle or verified model storage."
-        }
-    }
-}
-
 @MainActor
 final class AIModelRuntimeRegistry {
     static let shared = AIModelRuntimeRegistry()
