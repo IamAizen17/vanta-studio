@@ -11,8 +11,6 @@ struct HomeView: View {
     @State private var activeSheet: HomeSheet?
     @State private var isPresetsPresented = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var brandGlow = false
 
     private var columns: [GridItem] {
         let count = verticalSizeClass == .compact ? 4 : 2
@@ -87,49 +85,10 @@ struct HomeView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Image("VANTABrandMark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(VANTATheme.cyan.opacity(0.22), lineWidth: 1)
-                }
-                .shadow(color: VANTATheme.cyan.opacity(0.16), radius: 14, y: 0)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Vanta")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .tracking(1.8)
-                    .foregroundStyle(VANTATheme.cyan)
-                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.34 : 0.08), radius: brandGlow ? 16 : 5)
-
-                Text("Studio")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .tracking(0.1)
-                    .foregroundStyle(VANTATheme.textPrimary)
-                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.12 : 0.02), radius: brandGlow ? 12 : 2)
-
-                Text("Precision video processing")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(VANTATheme.textTertiary)
-            }
-
+        HStack {
+            VANTABrandTitle()
             Spacer(minLength: 0)
         }
-        .onAppear {
-            guard !reduceMotion else { return }
-            brandGlow = true
-        }
-        .animation(
-            reduceMotion ? nil : VANTATheme.motionBrandPulse,
-            value: brandGlow
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Vanta Studio. Precision video processing.")
     }
 
     private var heroCard: some View {
