@@ -4,10 +4,12 @@ import UIKit
 
 struct SettingsView: View {
     @State private var isClearHistoryConfirmationPresented = false
-    @State private var historyAlertMessage: String?
+    @State private var isClearRecoveryConfirmationPresented = false
+    @State private var recoverableJobCount = 0
+    @State private var settingsAlertTitle = "Settings"
+    @State private var settingsAlertMessage: String?
     @State private var versionTapCount = 0
     @State private var versionTapWindowStart = Date()
-    @State private var developerUnlockMessage: String?
     @AppStorage("vanta.developerTools.unlocked") private var developerToolsUnlocked = false
     @ObservedObject private var auth = AuthSessionStore.shared
 
@@ -67,10 +69,25 @@ struct SettingsView: View {
                 Text("Removes compression history records only. Exported videos and copies saved in Photos are kept.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
+
+                Button(role: .destructive) {
+                    isClearRecoveryConfirmationPresented = true
+                } label: {
+                    HStack {
+                        Label("Clear Recovery", systemImage: "trash")
+                        Spacer()
+                        Text(String(recoverableJobCount))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                            .monospacedDigit()
+                    }
+                }
+                .disabled(recoverableJobCount == 0)
+                Text("Removes interrupted, failed and completed recovery entries only. Active jobs and video files are kept.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
             } header: {
                 Text("Data")
             }
-
         }
         .scrollContentBackground(.hidden)
         .background(VANTATheme.background)
@@ -78,14 +95,7 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await auth.refreshSessionState()
-        }
-        .alert("Developer Tools", isPresented: Binding(
-            get: { developerUnlockMessage != nil },
-            set: { if !$0 { developerUnlockMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { developerUnlockMessage = nil }
-        } message: {
-            Text(developerUnlockMessage ?? "")
+            await refreshRecoveryCount()
         }
         .confirmationDialog(
             "Clear compression history?",
@@ -96,9 +106,11 @@ struct SettingsView: View {
                 Task {
                     do {
                         try await NOVAExportHistoryStore.shared.clearHistory()
-                        historyAlertMessage = "Your compression history has been cleared. Exported videos and Photos copies were not deleted."
+                        settingsAlertTitle = "History"
+                        settingsAlertMessage = "Your compression history has been cleared. Exported videos and Photos copies were not deleted."
                     } catch {
-                        historyAlertMessage = "VANTA could not clear compression history. \(error.localizedDescription)"
+                        settingsAlertTitle = "History"
+                        settingsAlertMessage = "VANTA could not clear compression history. \(error.localizedDescription)"
                     }
                 }
             }
@@ -106,15 +118,52 @@ struct SettingsView: View {
         } message: {
             Text("This clears the History list only. It does not delete exported video files or videos saved in Photos.")
         }
-        .alert("History", isPresented: Binding(
-            get: { historyAlertMessage != nil },
-            set: { if !$0 { historyAlertMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { historyAlertMessage = nil }
+        .confirmationDialog(
+            "Clear recovery entries?",
+            isPresented: $isClearRecoveryConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Recovery", role: .destructive) {
+                Task { await clearRecoveryEntries() }
+            }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text(historyAlertMessage ?? "")
+            Text("This removes interrupted, failed and completed recovery records only. It does not interrupt active encoding or delete original videos or completed output files.")
+        }
+        .alert(settingsAlertTitle, isPresented: Binding(
+            get: { settingsAlertMessage != nil },
+            set: { if !$0 { settingsAlertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { settingsAlertMessage = nil }
+        } message: {
+            Text(settingsAlertMessage ?? "")
         }
     }
+
+    private func refreshRecoveryCount() async {
+        do {
+            let records = try await EncodingJobRecoveryStore.shared.recoverableJobs()
+            recoverableJobCount = records.count
+        } catch {
+            settingsAlertTitle = "Recovery"
+            settingsAlertMessage = "Could not load recovery entries: \(error.localizedDescription)"
+        }
+    }
+
+    private func clearRecoveryEntries() async {
+        do {
+            let removedCount = try await EncodingJobRecoveryStore.shared.clearRecoverableJobs()
+            await refreshRecoveryCount()
+            settingsAlertTitle = "Recovery"
+            settingsAlertMessage = removedCount == 0
+                ? "There were no recovery entries to remove."
+                : "Removed \(removedCount) recovery entries. Video files were not deleted."
+        } catch {
+            settingsAlertTitle = "Recovery"
+            settingsAlertMessage = "Could not clear recovery entries: \(error.localizedDescription)"
+        }
+    }
+
     private func handleVersionTap() {
         let now = Date()
         if now.timeIntervalSince(versionTapWindowStart) > 3 {
@@ -125,7 +174,8 @@ struct SettingsView: View {
         if versionTapCount >= 7 {
             developerToolsUnlocked.toggle()
             versionTapCount = 0
-            developerUnlockMessage = developerToolsUnlocked
+            settingsAlertTitle = "Developer Tools"
+            settingsAlertMessage = developerToolsUnlocked
                 ? "Developer Tools are now available in Settings."
                 : "Developer Tools have been hidden. Tap the build number seven times to show them again."
         }

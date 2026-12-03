@@ -148,8 +148,8 @@ struct RootView: View {
         switch tab {
         case .home:
             HomeView(importModel: importModel)
-        case .queue:
-            QueueView()
+        case .task:
+            TaskView()
         case .settings:
             SettingsView()
         }

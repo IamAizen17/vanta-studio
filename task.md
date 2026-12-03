@@ -4,9 +4,9 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.3  
-**Current phase:** UI polish, advanced encoder, FFmpeg Engine A build and local processing recovery  
-**Working PR:** UI and encoder 0.1.3 (PR #3; owner has explicitly requested integration into `main`, pending CI and mergeability checks)  
-**Working branch:** `ui-encoder-013`
+**Current phase:** Recovery cleanup, Task workspace rename and FFmpeg Engine A native build  
+**Merged integration:** [PR #4](https://github.com/IamAizen17/vanta-studio/pull/4), merged to `main` at `8cdce6046c84037efc952f023fe01bb982955f29`  
+**Working branch:** `fix/recovery-task-ffmpeg-engine`
 
 ## Status definitions
 
@@ -27,8 +27,11 @@ Creating files is not sufficient to mark a task Done.
 | UI-014 | Developer Tools toggle | In Progress | Seven version-row taps show Developer Tools; repeating the same gesture hides them. |
 | ENG-014 | Advanced encoder controls | In Progress | User-selected video bitrate and AAC bitrate/audio inclusion are validated, reflected in estimates and passed to the active engine. |
 | ENG-015 | FFmpeg Engine A | In Progress | Build pinned FFmpegKitNext v9.0.2 for iOS 16.0 arm64 device and simulator with VideoToolbox enabled and GPL/non-free libraries disabled. Inject the generated local package into a temporary XcodeGen spec, pass simulator tests and archive an unsigned device IPA. Physical-device encoding remains required. |
-| ENG-016 | Background worker and recovery journal | In Progress | Local encoding runs through a worker, requests are persisted atomically, iOS background execution time is requested, interrupted jobs are detected at launch and can be retried from Queue. Retries restart from the beginning. |
+| ENG-016 | Background worker and recovery journal | In Progress | Local encoding runs through a worker, requests are persisted atomically, iOS background execution time is requested, interrupted jobs are detected at launch and can be retried from Task. Retries restart from the beginning. |
 | QA-013 | Beta 0.1.3 validation | Ready | Validate workflow YAML/Bash, Swift parse, iOS Simulator build/tests, then exercise onboarding, navigation, encoder settings, background interruption and recovery on the iPhone 11. |
+| UI-015 | Recovery list cleanup and compact layout | In Progress | Recovery rows match Library density, support confirmed swipe-left deletion, and Settings can clear all recoverable journal entries. Removing metadata never deletes source/output media or active jobs. |
+| UI-016 | Rename Queue workspace to Task | In Progress | Top-level navigation, page title, screen type, feature directory, README and design/workflow docs consistently use Task. |
+| ENG-017 | FFmpeg Engine A native build and activation | In Progress | Build all FFmpegKitNext 9.0.2 iOS XCFrameworks, verify package/device/simulator slices, link into a temporary XcodeGen project, pass simulator tests and unsigned device archive. Engine A remains unavailable in the normal app until runtime/device acceptance. |
 
 ## Initial repository baseline
 
@@ -39,7 +42,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
 | FND-001 | Product and engineering documentation | Done | Design, engine, workflow, limitations, README and task docs committed. |
-| FND-002 | Persistent PR named test flight | Done | Open PR from test-flight to main; do not merge without approval. |
+| FND-002 | Initial integration PR | Done | Original test-flight integration was superseded by the owner-requested beta 0.1.3 PR #4, merged directly into main. |
 | FND-003 | Manual IPA builder | Done | A marked push on test-flight generated and uploaded a verified unsigned IPA artifact. Manual dispatch is configured but its Run button remains unavailable until the workflow exists on the default branch. |
 | FND-004 | Test Run workflow | Done | Public Actions Test Run #157 completed repository checks, XcodeGen, scheme discovery, simulator build and all 21 XCTest cases with zero failures. |
 | FND-005 | Validate CI YAML and scripts | In Progress | The asset-generation workflow and Python/Swift scripts are added; run Test Run on the updated head to verify YAML, scripts, asset generation and Xcode compilation. |
@@ -587,3 +590,16 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added FFmpeg XCTest coverage for H.264/AAC, HEVC tagging, passthrough, frame-rate filters and runtime capability probing.
 - Extended the FFmpeg build workflow to build iOS 16.0 arm64 device/simulator XCFrameworks with VideoToolbox, generate a temporary local-package XcodeGen project, run simulator tests and archive an unsigned device IPA.
 - Current-head workflow validation is pending. Physical-device encoding, playback, cancellation, memory and thermal checks remain outstanding.
+
+
+### 2026-12-03 — Main integration and recovery/Task follow-up
+
+- Created PR #4 from `ui-encoder-013` directly into `main` after confirming it was the owner-designated latest working branch. Merged PR #4 at `8cdce6046c84037efc952f023fe01bb982955f29`. Closed stacked PR #3 as superseded; no branch history was rewritten.
+- Started `fix/recovery-task-ffmpeg-engine` from the merged `main` head.
+- Added recovery journal removal safeguards: active jobs cannot be removed; bulk cleanup removes only recoverable states; journal cleanup never deletes source or output files.
+- Reworked Recovery into compact List rows matching Library density, with confirmed swipe-left deletion and context-menu deletion. Added Settings > Clear Recovery with count and a destructive confirmation.
+- Renamed the user-facing Queue workspace/tab to Task, moved its source file into `Features/Task/TaskView.swift`, and updated navigation, README, design and workflow documentation.
+- Added recovery-store tests for metadata-only deletion, preservation of media files and preservation of running jobs.
+- FFmpegKitNext build workflow was automatically triggered by the merge to main as run #6. The native framework job was queued at last check; no generated framework or successful FFmpeg-enabled app build is claimed yet.
+- Main Test Run #955 repository/backend validation passed; iOS Simulator build/tests were in progress at last check. The new fix branch still requires its own CI run and simulator verification.
+- Next: finish FFmpeg Engine A build artifact validation and inspect failures, then run the fix branch Test Run and merge the focused UI/recovery fix PR.

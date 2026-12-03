@@ -4,14 +4,14 @@
 
 Vanta Studio is a native SwiftUI video workspace for local media inspection, compression, advanced encoding and export. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Beta 0.1.3 (build 7) is in active development. The app includes adaptive navigation, a local media library, video inspection, a review flow, preset profiles, Queue history and export, and a native NOVA Engine B pipeline using AVFoundation and VideoToolbox. This update adds onboarding and brand motion improvements, a reversible seven-tap Developer Tools toggle, advanced bitrate/audio controls, a background execution lease, a persistent encoding recovery journal and Queue retry/restore actions. FFmpegKitNext v9.0.2 is selected as Engine A; the Swift adapter and Objective-C bridge are present, and a manual iOS XCFramework build workflow is available. Engine A remains unavailable until its native frameworks are built, linked and validated on device. Supabase Auth and backend account foundations are in place but still require live provider configuration and physical-device verification. AI inference/model downloads and cloud rendering remain deferred.
+> **Project status:** Beta 0.1.3 (build 7) is in active development. The app includes adaptive navigation, a local media library, video inspection, a review flow, preset profiles, Task history and export, and a native NOVA Engine B pipeline using AVFoundation and VideoToolbox. This update adds onboarding and brand motion improvements, a reversible seven-tap Developer Tools toggle, advanced bitrate/audio controls, a background execution lease, a persistent encoding recovery journal and Task recovery retry/restore actions. FFmpegKitNext v9.0.2 is selected as Engine A; the Swift adapter and Objective-C bridge are present, and a manual iOS XCFramework build workflow is available. Engine A remains unavailable until its native frameworks are built, linked and validated on device. Supabase Auth and backend account foundations are in place but still require live provider configuration and physical-device verification. AI inference/model downloads and cloud rendering remain deferred.
 
 ## Product goals
 
 - Compress and transcode video locally.
 - Expose advanced encoder controls only when supported by the selected engine/device.
 - Keep local processing usable offline once required app components are available.
-- Provide a persistent queue, presets and export history.
+- Provide a persistent Task workspace for active jobs, history, imported media and recovery, plus presets and export history.
 - Add downloadable on-device AI models for upscaling, frame interpolation, restoration and denoising.
 - Offer optional Premium cloud rendering with one daily render entitlement.
 - Provide a secure admin-only dashboard for aggregate product analytics and operational diagnostics.
@@ -38,7 +38,7 @@ Full specification: [docs/design.md](docs/design.md).
 | Home | Local media import, recent activity and device information |
 | Compressor | Preview, codec, container, resolution, quality and estimated output |
 | Advanced Encoder | Custom video bitrate, AAC audio options and engine-specific execution mode; additional controls planned |
-| Queue | Local exports, history, interrupted-job recovery and retry |
+| Task | History, imported Library media, interrupted-job recovery, retry and recovery cleanup |
 | Presets | Built-in General, WhatsApp Status and YouTube upload profiles; custom profiles planned |
 | AI Studio | Deferred; model runtime is retained outside the active app target |
 | Model Library | Deferred; catalogue, model files and distribution tooling are retained for a later milestone |
@@ -142,7 +142,7 @@ vanta-studio/
 │       ├── AppShell/
 │       ├── Home/
 │       ├── Import/
-│       ├── Queue/
+│       ├── Task/
 │       └── Settings/
 ├── VANTAStudioTests/
 ├── .github/workflows/
@@ -157,7 +157,7 @@ Xcode project files are generated from `project.yml` with XcodeGen and are inten
 
 **All human and AI agents must read [AGENTS.md](AGENTS.md) before every task.** It is the mandatory operating contract for investigation, implementation, security, testing, task tracking and handoff.
 
-The long-lived working PR is **test flight**, from `test-flight` into `main`. Keep using it until the owner requests a replacement. Do not merge without explicit approval.
+The current integration was merged from `ui-encoder-013` into `main` through [PR #4](https://github.com/IamAizen17/vanta-studio/pull/4). Follow the active branch and PR recorded in `task.md`; do not merge without explicit owner approval.
 
 Read [docs/workflow.md](docs/workflow.md) before contributing and [task.md](task.md) to identify current work. Update task tracking after every meaningful implementation.
 
@@ -185,7 +185,7 @@ The **Run workflow** button becomes available when the workflow file is present 
 
 - The SwiftUI app target is defined in `project.yml`; an Xcode project is generated by XcodeGen during local setup and CI.
 - Built-in encoding presets include Quality First, WhatsApp Status HD/Compatibility and YouTube 1080p/720p SDR profiles. Platform processing cannot be disabled; the WhatsApp resend workflow is experimental, and automatic Status splitting is not implemented.
-- The local media library imports selected videos with coordinated, cancellable streaming Files copies, storage preflight and source preservation. Queue now contains History and Library sections. Imported media opens Review Media automatically; NOVA compression leads to a dedicated comparison/export screen with Photos auto-save, Files export and the native share sheet. Compression history and Storage Management are local-only. The current UI update still requires a fresh macOS CI build and physical-device regression pass.
+- The local media library imports selected videos with coordinated, cancellable streaming Files copies, storage preflight and source preservation. Task now contains History, Library and Recovery sections. Imported media opens Review Media automatically; NOVA compression leads to a dedicated comparison/export screen with Photos auto-save, Files export and the native share sheet. Compression history and Storage Management are local-only. The current UI update still requires a fresh macOS CI build and physical-device regression pass.
 - The Build FFmpeg Engine A workflow builds the pinned native frameworks, injects the generated local package into a temporary XcodeGen project, runs simulator tests and archives an unsigned device IPA. The package is not committed to the normal app target.
 - Review the generated FFmpegKitNext dependency inventory, LGPL notices, source/relinking obligations and codec patent risks before distribution.
 - Cloud storage and worker infrastructure are undecided.

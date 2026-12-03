@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-private enum QueueSection: String, CaseIterable, Identifiable {
+private enum TaskSection: String, CaseIterable, Identifiable {
     case history = "History"
     case library = "Library"
     case recovery = "Recovery"
@@ -27,33 +27,35 @@ final class NOVAHistoryViewModel: ObservableObject {
     }
 }
 
-struct QueueView: View {
+struct TaskView: View {
     @StateObject private var model = NOVAHistoryViewModel()
-    @State private var selectedSection: QueueSection = .history
+    @State private var selectedSection: TaskSection = .history
     @State private var recoverableJobs: [EncodingRecoveryRecord] = []
     @State private var retryingJobID: UUID?
     @State private var recoveryMessage: String?
     @State private var recoveryAlertTitle = "Recovery"
     @State private var recoveryAlertMessage: String?
+    @State private var recoveryRecordToDelete: EncodingRecoveryRecord?
+    @State private var isDeleteRecoveryConfirmationPresented = false
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Queue")
+                    Text("Task")
                         .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(VANTATheme.textPrimary)
                     Text("Your media workspace.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                Picker("Queue section", selection: $selectedSection) {
-                    ForEach(QueueSection.allCases) { section in
+                Picker("Task section", selection: $selectedSection) {
+                    ForEach(TaskSection.allCases) { section in
                         Text(section.rawValue).tag(section)
                     }
                 }
                 .pickerStyle(.segmented)
-                .accessibilityLabel("Queue section")
+                .accessibilityLabel("Task section")
             }
             .padding(.horizontal, VANTATheme.pageInset)
             .padding(.top, 18)
@@ -68,7 +70,7 @@ struct QueueView: View {
             }
         }
         .background(VANTATheme.background.ignoresSafeArea())
-        .navigationTitle("Queue")
+        .navigationTitle("Task")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.refresh()
@@ -85,110 +87,169 @@ struct QueueView: View {
         } message: {
             Text(recoveryAlertMessage ?? "")
         }
+        .confirmationDialog(
+            "Remove recovery entry?",
+            isPresented: $isDeleteRecoveryConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Recovery Entry", role: .destructive) {
+                Task { await deleteRecoveryRecord() }
+            }
+            Button("Cancel", role: .cancel) {
+                recoveryRecordToDelete = nil
+            }
+        } message: {
+            Text("Only the recovery entry is removed. Original videos and any completed output files are kept.")
+        }
+        .onAppear {
+            Task { await refreshRecoveryJobs() }
+        }
     }
 
     private var recoveryContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("RECOVERY")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1)
-                        .foregroundStyle(VANTATheme.textTertiary)
-                    Spacer()
-                    Text("\(recoverableJobs.count) recoverable")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(VANTATheme.textSecondary)
-                }
-
-                if recoverableJobs.isEmpty {
-                    VANTACard {
-                        VStack(spacing: 10) {
-                            Image(systemName: "checkmark.shield")
-                                .font(.system(size: 28, weight: .light))
-                                .foregroundStyle(VANTATheme.teal)
-                            Text("No jobs need recovery")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(VANTATheme.textPrimary)
-                            Text("If iOS stops an encoding task, Vanta keeps its job details here so you can restart it.")
-                                .font(.system(size: 12))
-                                .foregroundStyle(VANTATheme.textSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
-                    }
-                } else {
-                    ForEach(recoverableJobs) { record in
-                        VANTACard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Label(
-                                    FileManager.default.fileExists(atPath: record.request.outputURL.path)
-                                        ? "Completed · History pending"
-                                        : (record.state == .interrupted ? "Interrupted" : "Retry required"),
-                                    systemImage: FileManager.default.fileExists(atPath: record.request.outputURL.path)
-                                        ? "checkmark.circle"
-                                        : "exclamationmark.arrow.circlepath"
-                                )
-                                    .font(.system(size: 10, weight: .bold))
-                                     .foregroundStyle(
-                                        FileManager.default.fileExists(atPath: record.request.outputURL.path)
-                                            ? VANTATheme.teal
-                                            : VANTATheme.amber
-                                    )
-                                Text(record.request.inputURL.lastPathComponent)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(VANTATheme.textPrimary)
-                                    .lineLimit(2)
-                                Text(record.lastError ?? "This job did not complete.")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(VANTATheme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(FileManager.default.fileExists(atPath: record.request.outputURL.path)
-                                     ? "The output is already present. Vanta will verify it and restore the History entry."
-                                     : "The retry starts from the beginning. The original source remains unchanged.")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(VANTATheme.textTertiary)
-                                Button {
-                                    retry(record)
-                                } label: {
-                                    HStack {
-                                        if retryingJobID == record.id {
-                                            ProgressView().tint(VANTATheme.background)
-                                        }
-                                        Text(retryingJobID == record.id
-                                         ? "Working…"
-                                         : (FileManager.default.fileExists(atPath: record.request.outputURL.path)
-                                            ? "Restore to History"
-                                            : "Retry from start"))
-                                    }
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(VANTATheme.background)
-                                    .frame(maxWidth: .infinity, minHeight: 42)
-                                    .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 12))
-                                }
-                                .disabled(
-                                    retryingJobID != nil ||
-                                    (!FileManager.default.fileExists(atPath: record.request.inputURL.path) &&
-                                     !FileManager.default.fileExists(atPath: record.request.outputURL.path))
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if let recoveryMessage {
-                    Text(recoveryMessage)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(VANTATheme.textSecondary)
-                }
+        VStack(spacing: 0) {
+            HStack {
+                Text("RECOVERY")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(VANTATheme.textTertiary)
+                Spacer()
+                Text("\(recoverableJobs.count) recoverable")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(VANTATheme.textSecondary)
             }
             .padding(.horizontal, VANTATheme.pageInset)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 900)
-            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+
+            if recoverableJobs.isEmpty {
+                VANTACard {
+                    VStack(spacing: 10) {
+                        Image(systemName: "checkmark.shield")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(VANTATheme.teal)
+                        Text("No jobs need recovery")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Text("Interrupted and failed jobs will appear here so you can retry them.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(VANTATheme.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                }
+                .padding(.horizontal, VANTATheme.pageInset)
+                .frame(maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(recoverableJobs) { record in
+                        recoveryRow(record)
+                            .listRowBackground(VANTATheme.surface)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    requestDelete(record)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                .disabled(retryingJobID == record.id)
+                            }
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    requestDelete(record)
+                                } label: {
+                                    Label("Delete Recovery Entry", systemImage: "trash")
+                                }
+                                .disabled(retryingJobID == record.id)
+                            }
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .refreshable { await refreshRecoveryJobs() }
+            }
+
+            if let recoveryMessage {
+                Text(recoveryMessage)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(VANTATheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, VANTATheme.pageInset)
+                    .padding(.vertical, 8)
+            }
         }
-        .refreshable { await refreshRecoveryJobs() }
+    }
+
+    private func recoveryRow(_ record: EncodingRecoveryRecord) -> some View {
+        let outputExists = FileManager.default.fileExists(atPath: record.request.outputURL.path)
+        let status = outputExists
+            ? "History pending"
+            : (record.state == .interrupted ? "Interrupted" : "Retry required")
+        return HStack(spacing: 10) {
+            Image(systemName: outputExists ? "checkmark.circle.fill" : "exclamationmark.arrow.circlepath")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(outputExists ? VANTATheme.teal : VANTATheme.amber)
+                .frame(width: 36, height: 36)
+                .background(
+                    (outputExists ? VANTATheme.teal : VANTATheme.amber).opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 10)
+                )
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(record.request.inputURL.lastPathComponent)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(VANTATheme.textPrimary)
+                    .lineLimit(1)
+                Text("\(status) · \(record.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(VANTATheme.textTertiary)
+                    .lineLimit(1)
+                if let lastError = record.lastError, !lastError.isEmpty {
+                    Text(lastError)
+                        .font(.system(size: 10))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                retry(record)
+            } label: {
+                Image(systemName: outputExists ? "arrow.uturn.backward" : "arrow.clockwise")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(VANTATheme.background)
+                    .frame(width: 34, height: 34)
+                    .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            .disabled(
+                retryingJobID != nil ||
+                (!FileManager.default.fileExists(atPath: record.request.inputURL.path) && !outputExists)
+            )
+            .accessibilityLabel(outputExists ? "Restore to History" : "Retry encoding")
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+    }
+
+    private func requestDelete(_ record: EncodingRecoveryRecord) {
+        guard retryingJobID != record.id else { return }
+        recoveryRecordToDelete = record
+        isDeleteRecoveryConfirmationPresented = true
+    }
+
+    private func deleteRecoveryRecord() async {
+        guard let record = recoveryRecordToDelete else { return }
+        recoveryRecordToDelete = nil
+        do {
+            try await EncodingJobRecoveryStore.shared.remove(jobID: record.id)
+            recoverableJobs.removeAll { $0.id == record.id }
+            recoveryMessage = "Recovery entry removed. Video files were not deleted."
+        } catch {
+            recoveryMessage = "Could not remove recovery entry: \(error.localizedDescription)"
+        }
     }
 
     private func refreshRecoveryJobs() async {

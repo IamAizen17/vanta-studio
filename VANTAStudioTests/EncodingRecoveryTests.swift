@@ -103,4 +103,91 @@ final class EncodingRecoveryTests: XCTestCase {
         XCTAssertEqual(restored.state, .interrupted)
         XCTAssertEqual(restored.lastError, "App was terminated")
     }
+    func testRemoveRecoveryRecordPreservesSourceAndOutputFiles() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let sourceURL = directory.appendingPathComponent("source.mp4")
+        let outputURL = directory.appendingPathComponent("output.mp4")
+        let journalURL = directory.appendingPathComponent("EncodingJobs.json")
+        try Data("source".utf8).write(to: sourceURL)
+        try Data("output".utf8).write(to: outputURL)
+
+        let request = makeRequest(
+            jobID: UUID(),
+            inputURL: sourceURL,
+            outputURL: outputURL
+        )
+        let store = EncodingJobRecoveryStore(fileURL: journalURL)
+        try await store.save(request)
+        try await store.update(jobID: request.jobID, state: .interrupted)
+
+        try await store.remove(jobID: request.jobID)
+
+        let remaining = try await store.recoverableJobs()
+        XCTAssertTrue(remaining.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outputURL.path))
+    }
+
+    func testClearRecoveryRemovesRecoverableEntriesAndPreservesRunningJobs() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = EncodingJobRecoveryStore(
+            fileURL: directory.appendingPathComponent("EncodingJobs.json")
+        )
+        let interrupted = makeRequest(jobID: UUID())
+        let running = makeRequest(jobID: UUID())
+        try await store.save(interrupted)
+        try await store.update(jobID: interrupted.jobID, state: .failed)
+        try await store.save(running)
+
+        let removedCount = try await store.clearRecoverableJobs()
+        XCTAssertEqual(removedCount, 1)
+        let remaining = try await store.recoverableJobs()
+        XCTAssertTrue(remaining.isEmpty)
+
+        do {
+            try await store.remove(jobID: running.jobID)
+            XCTFail("An active recovery record must not be removable.")
+        } catch let error as EncodingRecoveryStoreError {
+            guard case .activeJobCannotBeRemoved = error else {
+                return XCTFail("Unexpected recovery store error: \(error)")
+            }
+        }
+    }
+
+    private func makeRequest(
+        jobID: UUID,
+        inputURL: URL = URL(fileURLWithPath: "/tmp/source.mp4"),
+        outputURL: URL = URL(fileURLWithPath: "/tmp/output.mp4")
+    ) -> EncodingRequest {
+        EncodingRequest(
+            jobID: jobID,
+            inputURL: inputURL,
+            outputURL: outputURL,
+            configuration: EncodingConfiguration(
+                container: .mp4,
+                videoCodec: .h264,
+                audioMode: .aac,
+                encoderMode: .automatic,
+                averageVideoBitrate: 5_000_000,
+                averageAudioBitrate: 192_000,
+                outputDimensions: VideoDimensions(width: 1_280, height: 720),
+                outputFrameRate: nil
+            )
+        )
+    }
+
 }

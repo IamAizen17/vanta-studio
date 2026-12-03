@@ -42,8 +42,7 @@ Do not start editing until you understand the task and its acceptance criteria. 
 
 ## 3. Repository and owner decisions
 
-- The persistent working PR is **test flight #1**, branch `test-flight` into `main`.
-- Continue using that PR and branch until the owner explicitly requests a replacement.
+- The beta 0.1.3 working branch `ui-encoder-013` was merged into `main` through PR #4. Use the active fix branch and PR recorded in `task.md` for subsequent work. The owner may explicitly replace the active branch/PR at any time.
 - Never merge, close, retarget, force-push, rewrite history or delete branches without explicit owner approval.
 - Never overwrite user work, credentials, local configuration, signing assets, authentication/session data, databases or media.
 - Do not revert unrelated changes or "clean up" files outside the task.
@@ -328,6 +327,6 @@ Before acting on a new request, confirm internally:
 - [ ] I separated implemented facts from plans and assumptions.
 - [ ] I identified data, security, performance and compatibility risks.
 - [ ] I have a minimal implementation and verification plan.
-- [ ] I will preserve the long-lived `test flight` PR and all existing user work.
+- [ ] I will preserve the current main baseline, active fix branch and all existing user work.
 
 If any item is false, do the missing investigation before editing.

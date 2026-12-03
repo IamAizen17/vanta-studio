@@ -17,14 +17,30 @@ struct EncodingRecoveryRecord: Codable, Identifiable, Sendable {
     var photosAssetLocalIdentifier: String? = nil
 }
 
+enum EncodingRecoveryStoreError: LocalizedError {
+    case activeJobCannotBeRemoved
+
+    var errorDescription: String? {
+        switch self {
+        case .activeJobCannotBeRemoved:
+            return "An active encoding job cannot be removed from recovery."
+        }
+    }
+}
+
 actor EncodingJobRecoveryStore {
     static let shared = EncodingJobRecoveryStore()
 
     private let fileManager = FileManager.default
+    private let fileURL: URL
 
-    private var fileURL: URL {
-        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("EncodingJobs.json")
+    init(fileURL: URL? = nil) {
+        if let fileURL {
+            self.fileURL = fileURL
+        } else {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            self.fileURL = support.appendingPathComponent("EncodingJobs.json")
+        }
     }
 
     func save(_ request: EncodingRequest) throws {
@@ -84,8 +100,26 @@ actor EncodingJobRecoveryStore {
 
     func remove(jobID: UUID) throws {
         var records = try load()
-        records.removeAll { $0.id == jobID }
+        guard let index = records.firstIndex(where: { $0.id == jobID }) else { return }
+        guard records[index].state != .running else {
+            throw EncodingRecoveryStoreError.activeJobCannotBeRemoved
+        }
+        records.remove(at: index)
         try persist(records)
+    }
+
+    @discardableResult
+    func clearRecoverableJobs() throws -> Int {
+        var records = try load()
+        let originalCount = records.count
+        records.removeAll {
+            $0.state == .interrupted || $0.state == .failed || $0.state == .completed
+        }
+        let removedCount = originalCount - records.count
+        if removedCount > 0 {
+            try persist(records)
+        }
+        return removedCount
     }
 
     private func load() throws -> [EncodingRecoveryRecord] {
