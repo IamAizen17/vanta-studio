@@ -33,6 +33,10 @@ jobs:
             AGENTS.md README.md task.md project.yml
             docs/design.md docs/engine.md docs/workflow.md docs/bugs-and-limitations.md
             .github/workflows/manual-ipa.yml .github/workflows/test-run.yml
+            .github/workflows/build-ffmpeg-engine.yml docs/ffmpeg-engine.md
+            VANTAStudio/Core/Services/BackgroundProcessingCoordinator.swift
+            VANTAStudio/Core/Services/EncodingJobRecoveryStore.swift
+            VANTAStudio/Core/DesignSystem/VANTABrandMotion.swift
             scripts/prepare-assets.py scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
@@ -66,6 +70,9 @@ jobs:
           properties = spec.dig("targets", "VANTAStudio", "info", "properties") || {}
           abort("Missing generated app Info.plist path") unless spec.dig("targets", "VANTAStudio", "info", "path") == "build/VANTAStudio-Info.plist"
           abort("Missing launch-screen dictionary") unless properties["UILaunchScreen"].is_a?(Hash)
+          abort("App display name must be Vanta Studio") unless properties["CFBundleDisplayName"] == "Vanta Studio"
+          abort("Marketing version must be 0.1.3") unless spec.dig("settings", "base", "MARKETING_VERSION") == "0.1.3"
+          abort("Build number must be 7") unless spec.dig("settings", "base", "CURRENT_PROJECT_VERSION") == "7"
           abort("Marketing version must use MARKETING_VERSION") unless properties["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
           abort("Bundle version must use CURRENT_PROJECT_VERSION") unless properties["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
           abort("Missing iPhone portrait/landscape support") unless properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationPortrait") && properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationLandscapeLeft") && properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationLandscapeRight")
