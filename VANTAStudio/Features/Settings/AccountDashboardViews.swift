@@ -218,10 +218,12 @@ struct DeveloperToolsView: View {
     @ObservedObject private var account = BackendAccountStore.shared
     @State private var healthStatus = "Not checked"
     @State private var recoverableJobCount = 0
+    @State private var recoveryStatus = "Not checked"
 
     var body: some View {
         List {
             Section("Processing") {
+                LabeledContent("Recovery journal", value: recoveryStatus)
                 LabeledContent("Recoverable jobs", value: recoverableJobCount.formatted())
                 Text("Interrupted jobs are retained in the local recovery journal. Open Queue, select Recovery and retry the job from the beginning.")
                     .font(.system(size: 11))
@@ -268,8 +270,14 @@ struct DeveloperToolsView: View {
     }
 
     private func refreshRecoveryStatus() async {
-        let jobs = await EncodingJobRecoveryStore.shared.recoverableJobs()
-        recoverableJobCount = jobs.count
+        do {
+            let jobs = try await EncodingJobRecoveryStore.shared.recoverableJobs()
+            recoverableJobCount = jobs.count
+            recoveryStatus = "Available"
+        } catch {
+            recoverableJobCount = 0
+            recoveryStatus = "Unavailable"
+        }
     }
 }
 
