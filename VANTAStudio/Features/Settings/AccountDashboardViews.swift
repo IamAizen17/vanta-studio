@@ -7,109 +7,251 @@ struct ProfileView: View {
     @ObservedObject private var auth = AuthSessionStore.shared
     @State private var displayName = ""
     @State private var isSaving = false
+    @State private var isSigningOut = false
     @State private var message: String?
+    @State private var signOutConfirmation = false
 
     var body: some View {
+        Group {
+            if auth.isSignedIn {
+                signedInProfile
+            } else {
+                AccountView()
+            }
+        }
+        .navigationTitle(auth.isSignedIn ? "Profile" : "Account")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await auth.refreshSessionState()
+            if auth.isSignedIn {
+                await account.refresh()
+                displayName = account.profile?.displayName ?? ""
+            }
+        }
+        .alert("Profile", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) { message = nil }
+        } message: { Text(message ?? "") }
+        .confirmationDialog(
+            "Sign out of Vanta Studio?",
+            isPresented: $signOutConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Sign Out", role: .destructive) {
+                Task {
+                    isSigningOut = true
+                    defer { isSigningOut = false }
+                    do {
+                        try await auth.signOut()
+                        account.clear()
+                    } catch {
+                        message = error.localizedDescription
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your local videos and compression history will remain on this device.")
+        }
+    }
+
+    private var signedInProfile: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("YOUR VANTA ID")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .tracking(1.3)
                         .foregroundStyle(VANTATheme.cyan)
-                    Text("Profile")
-                        .font(.system(size: 27, weight: .bold, design: .rounded))
-                        .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Manage the account details used by VANTA services.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(VANTATheme.textSecondary)
-                }
-
-                VANTACard {
                     HStack(spacing: 13) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .font(.system(size: 42))
-                            .foregroundStyle(VANTATheme.cyan)
+                        profileAvatar
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(account.profile?.displayName ?? "VANTA Member")
-                                .font(.system(size: 16, weight: .semibold))
+                            Text(account.profile?.displayName ?? "Vanta Member")
+                                .font(.system(size: 18, weight: .bold, design: .rounded))
                                 .foregroundStyle(VANTATheme.textPrimary)
                             Text(auth.email ?? account.profile?.email ?? "Signed-in account")
                                 .font(.system(size: 12))
                                 .foregroundStyle(VANTATheme.textSecondary)
+                                .textSelection(.enabled)
                         }
                         Spacer()
-                        Text((account.profile?.role ?? "user").uppercased())
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(VANTATheme.cyan)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 6)
-                            .background(VANTATheme.cyan.opacity(0.12), in: Capsule())
+                        Label("Active", systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(VANTATheme.teal)
                     }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("DISPLAY NAME")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(VANTATheme.textTertiary)
-                    TextField("Your name", text: $displayName)
-                        .textInputAutocapitalization(.words)
-                        .padding(14)
-                        .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 13))
-                    Button {
-                        Task {
-                            isSaving = true
-                            defer { isSaving = false }
-                            do {
-                                try await account.updateDisplayName(displayName)
-                                message = "Profile updated."
-                            } catch {
-                                message = error.localizedDescription
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isSaving { ProgressView() } else { Text("Save Changes") }
-                            Spacer()
-                        }
-                        .font(.system(size: 13, weight: .bold))
-                        .frame(minHeight: 46)
-                        .foregroundStyle(VANTATheme.background)
-                        .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 13))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isSaving || displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || displayName.count > 80)
                 }
 
                 VANTACard {
-                    profileRow("Account email", value: auth.email ?? "Unavailable")
-                    Divider().overlay(VANTATheme.border)
-                    profileRow("Account role", value: account.profile?.role.capitalized ?? "User")
-                    Divider().overlay(VANTATheme.border)
-                    profileRow("Member since", value: account.profile?.createdAt.map(Self.formattedDate) ?? "Unavailable")
-                    Divider().overlay(VANTATheme.border)
-                    profileRow("Account ID", value: account.profile?.id ?? auth.userID ?? "Unavailable")
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack {
+                            Label("MEMBERSHIP", systemImage: "crown")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(VANTATheme.cyan)
+                            Spacer()
+                            Text((account.subscription?.plan ?? "free").uppercased())
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(VANTATheme.surface, in: Capsule())
+                        }
+                        Text((account.subscription?.plan ?? "free").capitalized + " plan")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        HStack {
+                            Text("Subscription status")
+                                .font(.system(size: 12))
+                                .foregroundStyle(VANTATheme.textSecondary)
+                            Spacer()
+                            Text((account.subscription?.status ?? "unknown").capitalized)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                        }
+                        if let end = account.subscription?.currentPeriodEnd {
+                            HStack {
+                                Text("Current period ends")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(VANTATheme.textSecondary)
+                                Spacer()
+                                Text(Self.formattedDate(end))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(VANTATheme.textPrimary)
+                            }
+                        }
+                        NavigationLink {
+                            PremiumView()
+                        } label: {
+                            HStack {
+                                Text("View membership")
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(VANTATheme.cyan)
+                        }
+                    }
+                }
+
+                VANTACard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("PROFILE DETAILS")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                        TextField("Display name", text: $displayName)
+                            .textInputAutocapitalization(.words)
+                            .padding(13)
+                            .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        Button {
+                            Task {
+                                isSaving = true
+                                defer { isSaving = false }
+                                do {
+                                    try await account.updateDisplayName(displayName)
+                                    message = "Profile updated."
+                                } catch {
+                                    message = error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if isSaving { ProgressView() } else { Text("Save Changes") }
+                                Spacer()
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .frame(minHeight: 44)
+                            .foregroundStyle(VANTATheme.background)
+                            .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isSaving || displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || displayName.count > 80)
+                    }
+                }
+
+                VANTACard {
+                    VStack(spacing: 10) {
+                        profileRow("Account status", value: "Signed in")
+                        Divider().overlay(VANTATheme.border)
+                        profileRow("Account role", value: account.profile?.role.capitalized ?? "User")
+                        Divider().overlay(VANTATheme.border)
+                        profileRow("Member since", value: account.profile?.createdAt.map(Self.formattedDate) ?? "Unavailable")
+                        Divider().overlay(VANTATheme.border)
+                        profileRow("Account ID", value: account.profile?.id ?? auth.userID ?? "Unavailable")
+                    }
+                }
+
+                if account.isAdmin {
+                    NavigationLink {
+                        AdminPanelView()
+                    } label: {
+                        Label("Admin Panel", systemImage: "lock.shield")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(VANTATheme.cyan)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 13))
+                    }
                 }
 
                 if let error = account.errorMessage {
-                    Text(error).font(.system(size: 12)).foregroundStyle(VANTATheme.amber)
+                    Text(error)
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.amber)
                 }
+
+                Button(role: .destructive) {
+                    signOutConfirmation = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        if isSigningOut {
+                            ProgressView()
+                        } else {
+                            Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                        Spacer()
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(minHeight: 48)
+                    .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 13))
+                }
+                .buttonStyle(.plain)
+                .disabled(isSigningOut)
             }
             .padding(VANTATheme.pageInset)
             .frame(maxWidth: 700, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .background(VANTATheme.background.ignoresSafeArea())
-        .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
+        .refreshable {
             await account.refresh()
             displayName = account.profile?.displayName ?? ""
         }
-        .alert("Profile", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) { message = nil }
-        } message: { Text(message ?? "") }
+    }
+
+    @ViewBuilder
+    private var profileAvatar: some View {
+        if let rawURL = account.profile?.avatarURL,
+           let url = URL(string: rawURL),
+           url.scheme == "https" {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    avatarFallback
+                }
+            }
+            .frame(width: 54, height: 54)
+            .clipShape(Circle())
+        } else {
+            avatarFallback
+        }
+    }
+
+    private var avatarFallback: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .font(.system(size: 48))
+            .foregroundStyle(VANTATheme.cyan)
+            .frame(width: 54, height: 54)
     }
 
     private func profileRow(_ title: String, value: String) -> some View {
@@ -119,7 +261,7 @@ struct ProfileView: View {
             Text(value).font(.system(size: 12, weight: .medium)).foregroundStyle(VANTATheme.textPrimary)
                 .multilineTextAlignment(.trailing).textSelection(.enabled)
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 3)
     }
 
     private static func formattedDate(_ value: String) -> String {
