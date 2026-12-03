@@ -83,7 +83,7 @@ actor FFmpegEngine: EncodingEngine {
         }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
-              request.inputURL.standardizedFileURL != request.outputURL.standardizedFileURL,
+              request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
               request.outputURL.pathExtension.lowercased() == "mp4" else {
             throw FFmpegEngineError.invalidInputOrOutput
         }
@@ -96,6 +96,7 @@ actor FFmpegEngine: EncodingEngine {
         guard capabilities.supportedContainers.contains(configuration.container),
               capabilities.supportedVideoCodecs.contains(configuration.videoCodec),
               capabilities.supportedExecutionModes.contains(configuration.encoderMode),
+              capabilities.supportedAudioModes.contains(configuration.audioMode),
               configuration.averageVideoBitrate >= 64_000,
               configuration.outputDimensions.map({ $0.isValidForYUV420 }) ?? true else {
             throw FFmpegEngineError.unsupportedConfiguration
@@ -126,8 +127,24 @@ actor FFmpegEngine: EncodingEngine {
         let durationTime = try await asset.load(.duration)
         let duration = CMTimeGetSeconds(durationTime)
         let sourceTracks = try await asset.loadTracks(withMediaType: .video)
+        let sourceAudioTracks = try await asset.loadTracks(withMediaType: .audio)
         guard duration.isFinite, duration > 0, !sourceTracks.isEmpty else {
             throw FFmpegEngineError.invalidInputOrOutput
+        }
+        if configuration.audioMode == .aac || configuration.audioMode == .passthrough {
+            guard !sourceAudioTracks.isEmpty else {
+                throw FFmpegEngineError.unsupportedConfiguration
+            }
+        }
+        if configuration.audioMode == .passthrough && configuration.averageAudioBitrate != nil {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+        if let requestedFrameRate = configuration.outputFrameRate {
+            let sourceFrameRate = Double(try await sourceTracks[0].load(.nominalFrameRate))
+            guard sourceFrameRate.isFinite,
+                  abs(requestedFrameRate.framesPerSecond - sourceFrameRate) < 0.02 else {
+                throw FFmpegEngineError.unsupportedConfiguration
+            }
         }
 
         let encoderName = try selectedEncoder(for: configuration, capabilities: capabilities)
