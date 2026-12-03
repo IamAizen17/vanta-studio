@@ -77,6 +77,14 @@ final class NOVACompressionViewModel: ObservableObject {
         return !includeAudio || ffmpegCapabilities.supportedAudioModes.contains(.aac)
     }
 
+    var canStart: Bool {
+        !isRunning &&
+        (selectedEngine != .ffmpeg || canSelectFFmpeg) &&
+        availableVideoCodecsForSelectedPreset.contains(videoCodec) &&
+        presetConstraintWarning == nil &&
+        plan != nil
+    }
+
     var availableExecutionModes: [EncoderExecutionMode] {
         let supported = selectedEngine == .ffmpeg
             ? ffmpegCapabilities?.supportedExecutionModes ?? []
@@ -196,11 +204,7 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isRunning,
-              (selectedEngine != .ffmpeg || canSelectFFmpeg),
-              availableVideoCodecsForSelectedPreset.contains(videoCodec),
-              presetConstraintWarning == nil,
-              let plan else { return }
+        guard canStart, let plan else { return }
         isRunning = true
         errorMessage = nil
         outputURL = nil
@@ -894,7 +898,7 @@ struct NOVACompressionView: View {
                     .frame(height: 54)
                     .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .disabled(model.plan == nil || model.presetConstraintWarning != nil)
+                .disabled(!model.canStart)
                 if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 12))
