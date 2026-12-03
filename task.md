@@ -91,6 +91,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
+| ENG-011 | NOVA native engine | In Progress | Native AVAssetReader/AVAssetWriter H.264/AAC MP4 pipeline with runtime VideoToolbox inventory, bounded sample pumping, cancellation, temporary output and independent verification. Current-head build, tests and physical-device transcode proof remain required. |
 | ENG-012 | Dual-engine selection and parity | Backlog | Persist explicit engine preference, expose only verified capabilities, preserve engine identity per job, reject unsupported requests without silent fallback, and compare both engines on identical fixtures. |
 
 ## Phase 4 — Core media features
