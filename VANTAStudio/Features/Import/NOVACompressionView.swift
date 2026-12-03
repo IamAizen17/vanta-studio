@@ -41,6 +41,7 @@ final class NOVACompressionViewModel: ObservableObject {
     private let worker = LocalEncodingWorker()
     private let ffmpegEngine = FFmpegEngine()
     private let historyStore = NOVAExportHistoryStore.shared
+    private var backgroundExpirationRequested = false
     private var activeJobID: UUID?
     private var completedJobID: UUID?
 
@@ -214,6 +215,7 @@ final class NOVACompressionViewModel: ObservableObject {
     func start() {
         guard canStart, let plan else { return }
         isRunning = true
+        backgroundExpirationRequested = false
         errorMessage = nil
         outputURL = nil
         outputSize = nil
@@ -309,7 +311,9 @@ final class NOVACompressionViewModel: ObservableObject {
                 await saveCompletedExportToPhotos(result.outputURL)
             } catch is CancellationError {
                 BackgroundProcessingCoordinator.shared.end(jobID: jobID)
-                status = "Compression cancelled"
+                status = backgroundExpirationRequested
+                    ? "Paused by iOS. Retry this job from Queue."
+                    : "Compression cancelled"
                 isRunning = false
                 activeJobID = nil
             } catch {
@@ -360,6 +364,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
     private func cancelForBackgroundExpiration() {
         guard let activeJobID else { return }
+        backgroundExpirationRequested = true
         status = "Paused by iOS. This job can be restarted from Queue."
         Task {
             await worker.cancel(
@@ -380,7 +385,7 @@ final class NOVACompressionViewModel: ObservableObject {
             case .finalizing: status = "Finalizing MP4"
             case .verifying: status = "Verifying output"
             case .completed: status = "Compression complete"
-            case .cancelled: status = "Compression cancelled"
+            case .cancelled: status = backgroundExpirationRequested ? "Paused by iOS. Retry from Queue" : "Compression cancelled"
             case .failed: status = "Compression failed"
             case .queued: status = "Queued"
             }
