@@ -19,6 +19,8 @@ typedef void (^VANTAFFmpegCompletionHandler)(BOOL success, BOOL cancelled, NSStr
 
 + (void)cancelJob:(NSString *)jobIdentifier;
 
++ (void)finishJob:(NSString *)jobIdentifier;
+
 @end
 
 NS_ASSUME_NONNULL_END
