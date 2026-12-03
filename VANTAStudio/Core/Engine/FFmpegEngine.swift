@@ -398,10 +398,10 @@ enum FFmpegCommandBuilder {
 
         var videoFilters: [String] = []
         if let dimensions = configuration.outputDimensions {
-            videoFilters.append("scale=\\(dimensions.width):\\(dimensions.height):flags=lanczos")
+            videoFilters.append("scale=\(dimensions.width):\(dimensions.height):flags=lanczos")
         }
         if let frameRate = configuration.outputFrameRate {
-            videoFilters.append("fps=\\(frameRate.numerator)/\\(frameRate.denominator)")
+            videoFilters.append("fps=\(frameRate.numerator)/\(frameRate.denominator)")
         }
         if !videoFilters.isEmpty {
             arguments += ["-vf", videoFilters.joined(separator: ",")]
