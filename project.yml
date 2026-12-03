@@ -29,9 +29,6 @@ targets:
       - path: AIModels
         type: folder
         buildPhase: resources
-    settings:
-      base:
-        SWIFT_OBJC_BRIDGING_HEADER: VANTAStudio/Bridging-Header.h
     info:
       path: build/VANTAStudio-Info.plist
       properties:
@@ -87,6 +84,7 @@ targets:
         VANTA_SUPABASE_ANON_KEY: ""
         VANTA_API_BASE_URL: ""
         VANTA_MODEL_LICENSE_PUBLIC_KEY: ""
+        SWIFT_OBJC_BRIDGING_HEADER: VANTAStudio/Bridging-Header.h
   VANTAStudioTests:
     type: bundle.unit-test
     platform: iOS
