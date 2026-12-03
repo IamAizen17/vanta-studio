@@ -186,13 +186,11 @@ struct QueueView: View {
         let outputAlreadyExists = FileManager.default.fileExists(atPath: record.request.outputURL.path)
         if !outputAlreadyExists {
             BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
-                Task {
-                    await worker.cancel(
-                        jobID: record.id,
-                        engineIdentifier: record.request.engineIdentifier,
-                        preserveForRecovery: true
-                    )
-                }
+                await worker.cancel(
+                    jobID: record.id,
+                    engineIdentifier: record.request.engineIdentifier,
+                    preserveForRecovery: true
+                )
             }
         }
 
