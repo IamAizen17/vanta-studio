@@ -13,16 +13,30 @@ settings:
     CURRENT_PROJECT_VERSION: "6"
     SWIFT_EMIT_LOC_STRINGS: "YES"
     SUPPORTS_MACCATALYST: "NO"
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    from: 2.0.0
 targets:
   VANTAStudio:
     type: application
     platform: iOS
+    dependencies:
+      - package: Supabase
+        product: Supabase
     sources:
       - path: VANTAStudio
     info:
       path: build/VANTAStudio-Info.plist
       properties:
         CFBundleDisplayName: "VANTA STUDIO"
+        VANTA_SUPABASE_URL: "$(VANTA_SUPABASE_URL)"
+        VANTA_SUPABASE_ANON_KEY: "$(VANTA_SUPABASE_ANON_KEY)"
+        VANTA_API_BASE_URL: "$(VANTA_API_BASE_URL)"
+        CFBundleURLTypes:
+          - CFBundleURLName: "com.vantastudio.app.auth"
+            CFBundleURLSchemes:
+              - vanta
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UIUserInterfaceStyle: Dark
@@ -61,6 +75,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.vantastudio.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_ENTITLEMENTS: VANTAStudio/VANTAStudio.entitlements
+        VANTA_SUPABASE_URL: ""
+        VANTA_SUPABASE_ANON_KEY: ""
+        VANTA_API_BASE_URL: ""
   VANTAStudioTests:
     type: bundle.unit-test
     platform: iOS
