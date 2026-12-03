@@ -1,6 +1,5 @@
 import XCTest
 import VideoToolbox
-import VideoToolbox
 @testable import VANTAStudio
 
 final class FFmpegEngineTests: XCTestCase {
