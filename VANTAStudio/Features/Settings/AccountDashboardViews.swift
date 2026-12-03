@@ -129,7 +129,6 @@ struct ProfileView: View {
 
 struct PremiumView: View {
     @ObservedObject private var account = BackendAccountStore.shared
-    @ObservedObject private var license = ModelAccessLicenseStore.shared
     @State private var paymentNotice = false
 
     var body: some View {
@@ -142,7 +141,7 @@ struct PremiumView: View {
                     Text("Choose your access")
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("Your subscription controls access to Pro AI models. Local compression remains free.")
+                    Text("Subscriptions and paid features are not available yet. Local compression remains free.")
                         .font(.system(size: 13)).foregroundStyle(VANTATheme.textSecondary)
                 }
 
@@ -151,7 +150,7 @@ struct PremiumView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("FREE").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(VANTATheme.textTertiary)
                             Text("₦0").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(VANTATheme.textPrimary)
-                            Text("Local tools and free AI models").font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
+                            Text("Local compression and standard tools").font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
                         }
                         Spacer()
                         if (account.subscription?.plan ?? "free") == "free" {
@@ -171,7 +170,7 @@ struct PremiumView: View {
                             Spacer()
                             Image(systemName: "crown.fill").font(.system(size: 24)).foregroundStyle(VANTATheme.cyan)
                         }
-                        Text("Access to Pro-tier AI models while your subscription is active. Your licence expires no later than the subscription end date.")
+                        Text("Premium features are being prepared. Subscription checkout is not available in this beta.")
                             .font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
                         Button { paymentNotice = true } label: {
                             Text((account.subscription?.plan == "pro" && account.subscription?.status == "active") ? "Manage Subscription" : "Get VANTA Pro")
@@ -180,30 +179,6 @@ struct PremiumView: View {
                                 .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 13))
                         }
                         .buttonStyle(.plain)
-                    }
-                }
-
-                VANTACard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("SPECIAL MODELS").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(VANTATheme.cyan)
-                                Text("₦1,000").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(VANTATheme.textPrimary)
-                                Text("one-time payment").font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
-                            }
-                            Spacer()
-                            Image(systemName: "sparkles").font(.system(size: 24)).foregroundStyle(VANTATheme.cyan)
-                        }
-                        Text("A permanent account entitlement for the Special model pack. It is separate from VANTA Pro.")
-                            .font(.system(size: 12)).foregroundStyle(VANTATheme.textSecondary)
-                        Label(license.allows(modelID: "isnet_anime_segmentation") ? "Special model access active" : "No Special model entitlement", systemImage: license.allows(modelID: "isnet_anime_segmentation") ? "checkmark.seal.fill" : "lock.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(license.allows(modelID: "isnet_anime_segmentation") ? VANTATheme.teal : VANTATheme.textSecondary)
-                        Button { paymentNotice = true } label: {
-                            Text("Get Special Models").font(.system(size: 13, weight: .bold))
-                                .frame(maxWidth: .infinity, minHeight: 46)
-                                .background(VANTATheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 13))
-                        }.buttonStyle(.plain)
                     }
                 }
 
@@ -241,7 +216,6 @@ struct PremiumView: View {
 
 struct DeveloperToolsView: View {
     @ObservedObject private var account = BackendAccountStore.shared
-    @ObservedObject private var license = ModelAccessLicenseStore.shared
     @State private var healthStatus = "Not checked"
 
     var body: some View {
@@ -252,25 +226,13 @@ struct DeveloperToolsView: View {
                 LabeledContent("Connection", value: healthStatus)
                 Button("Refresh backend status") { Task { await refreshStatus() } }
             }
-            Section("AI model licence") {
-                LabeledContent("Valid", value: license.isValid ? "Yes" : "No")
-                LabeledContent("Expires", value: license.expiresAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unavailable")
-                if let error = license.errorMessage {
-                    Text(error).font(.system(size: 11)).foregroundStyle(VANTATheme.amber)
-                }
-                Button("Refresh licence") { Task { await license.refresh() } }
-            }
-            Section("Model processing") {
-                LabeledContent("Bundled ONNX Runtime models", value: "\(AIModelProcessingService.shared.availableModelIDs.count)")
-                ForEach(AIModelProcessingService.shared.availableModelIDs, id: \.self) { id in
-                    Text(id).font(.system(size: 11, design: .monospaced))
-                }
+            Section("Runtime") {
+                LabeledContent("AI features", value: "Deferred")
             }
             Section("Diagnostics") {
                 Button("Refresh account and model catalogue") {
                     Task {
                         await account.refresh()
-                        await ModelLibraryStore.shared.refresh()
                     }
                 }
             }
@@ -284,7 +246,6 @@ struct DeveloperToolsView: View {
 
     private func refreshStatus() async {
         await account.refresh()
-        await license.refresh()
         guard let base = AuthSessionStore.shared.apiBaseURL,
               let url = URL(string: "/api/v1/health", relativeTo: base) else {
             healthStatus = "Not configured"
