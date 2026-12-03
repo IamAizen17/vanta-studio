@@ -111,6 +111,7 @@ actor LocalEncodingWorker {
     private let novaEngine = NOVAEngine()
     private let ffmpegEngine = FFmpegEngine()
     private let recoveryStore = EncodingJobRecoveryStore.shared
+    private var backgroundInterruptedJobIDs = Set<UUID>()
 
     func capabilities() async throws -> EngineCapabilities {
         try await novaEngine.capabilities()
@@ -135,7 +136,15 @@ actor LocalEncodingWorker {
             try await recoveryStore.update(jobID: request.jobID, state: .completed)
             return output
         } catch is CancellationError {
-            try? await recoveryStore.update(jobID: request.jobID, state: .cancelled)
+            if backgroundInterruptedJobIDs.remove(request.jobID) != nil {
+                try? await recoveryStore.update(
+                    jobID: request.jobID,
+                    state: .interrupted,
+                    error: "iOS ended the background execution window. Retry this job from Queue."
+                )
+            } else {
+                try? await recoveryStore.update(jobID: request.jobID, state: .cancelled)
+            }
             throw CancellationError()
         } catch {
             try? await recoveryStore.update(
@@ -147,7 +156,14 @@ actor LocalEncodingWorker {
         }
     }
 
-    func cancel(jobID: UUID, engineIdentifier: String = "nova") async {
+    func cancel(
+        jobID: UUID,
+        engineIdentifier: String = "nova",
+        preserveForRecovery: Bool = false
+    ) async {
+        if preserveForRecovery {
+            backgroundInterruptedJobIDs.insert(jobID)
+        }
         switch engineIdentifier {
         case "ffmpeg":
             await ffmpegEngine.cancel(jobID: jobID)
