@@ -46,6 +46,7 @@ struct RootView: View {
             importModel.importExternalFile(url)
         }
         .task {
+            _ = try? await EncodingJobRecoveryStore.shared.markInterruptedJobs()
             await AuthSessionStore.shared.refreshSessionState()
             await BackendAccountStore.shared.refresh()
         }
