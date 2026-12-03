@@ -56,6 +56,50 @@ jobs:
           printf 'Generated package manifests:\n%s\n' "$packages"
           printf 'Generated XCFrameworks:\n%s\n' "$frameworks"
 
+      - name: Inspect package product and iOS XCFramework slices
+        working-directory: ffmpeg-kit-next
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(find prebuilt -type f -name Package.swift -print -quit)"
+          python3 - "$package" <<'PY'
+          import pathlib
+          import plistlib
+          import sys
+
+          package = pathlib.Path(sys.argv[1])
+          manifest = package.read_text(encoding="utf-8")
+          if "ffmpeg-kit" not in manifest:
+              raise SystemExit("Generated package does not declare the expected ffmpeg-kit product.")
+          frameworks = list(package.parent.rglob("*.xcframework"))
+          if not frameworks:
+              raise SystemExit("No XCFrameworks were found beside the generated package.")
+
+          has_device_arm64 = False
+          has_simulator = False
+          for framework in frameworks:
+              info_path = framework / "Info.plist"
+              if not info_path.is_file():
+                  raise SystemExit(f"Missing XCFramework metadata: {info_path}")
+              info = plistlib.loads(info_path.read_bytes())
+              for library in info.get("AvailableLibraries", []):
+                  if library.get("SupportedPlatform") != "ios":
+                      continue
+                  architectures = set(library.get("SupportedArchitectures", []))
+                  variant = library.get("SupportedPlatformVariant")
+                  if variant == "simulator":
+                      has_simulator = has_simulator or bool(architectures)
+                  elif "arm64" in architectures:
+                      has_device_arm64 = True
+              print(f"Inspected {framework}: {len(info.get('AvailableLibraries', []))} slices")
+
+          if not has_device_arm64:
+              raise SystemExit("No iOS device arm64 XCFramework slice was generated.")
+          if not has_simulator:
+              raise SystemExit("No iOS Simulator XCFramework slice was generated.")
+          print("Generated package product and iOS device/simulator slices verified.")
+          PY
+
       - name: Upload native engine artifact
         uses: actions/upload-artifact@v4
         with:
