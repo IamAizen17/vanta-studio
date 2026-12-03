@@ -51,6 +51,11 @@ jobs:
             backend/api/v1/me.js
             backend/api/v1/usage.js
             backend/api/v1/admin/overview.js
+            backend/api/v1/admin/audit.js
+            backend/api/v1/activity.js
+            backend/lib/profile-validation.js
+            backend/test/profile-validation.test.js
+            backend/supabase/migrations/202612030002_account_activity.sql
           )
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty file: $file"; exit 1; }
