@@ -3,6 +3,7 @@ import SwiftUI
 private enum QueueSection: String, CaseIterable, Identifiable {
     case history = "History"
     case library = "Library"
+    case recovery = "Recovery"
     var id: String { rawValue }
 }
 
@@ -28,6 +29,9 @@ final class NOVAHistoryViewModel: ObservableObject {
 struct QueueView: View {
     @StateObject private var model = NOVAHistoryViewModel()
     @State private var selectedSection: QueueSection = .history
+    @State private var recoverableJobs: [EncodingRecoveryRecord] = []
+    @State private var retryingJobID: UUID?
+    @State private var recoveryMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,14 +58,144 @@ struct QueueView: View {
 
             if selectedSection == .history {
                 historyContent
-            } else {
+            } else if selectedSection == .library {
                 MediaLibraryView()
+            } else {
+                recoveryContent
             }
         }
         .background(VANTATheme.background.ignoresSafeArea())
         .navigationTitle("Queue")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            await refreshRecoveryJobs()
+        }
+    }
+
+    private var recoveryContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("INTERRUPTED JOBS")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1)
+                        .foregroundStyle(VANTATheme.textTertiary)
+                    Spacer()
+                    Text("\(recoverableJobs.count) recoverable")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+
+                if recoverableJobs.isEmpty {
+                    VANTACard {
+                        VStack(spacing: 10) {
+                            Image(systemName: "checkmark.shield")
+                                .font(.system(size: 28, weight: .light))
+                                .foregroundStyle(VANTATheme.teal)
+                            Text("No interrupted jobs")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                            Text("If iOS stops an encoding task, Vanta keeps its job details here so you can restart it.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(VANTATheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                    }
+                } else {
+                    ForEach(recoverableJobs) { record in
+                        VANTACard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label(record.state == .interrupted ? "Interrupted" : "Failed", systemImage: "exclamationmark.arrow.circlepath")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(VANTATheme.amber)
+                                Text(record.request.inputURL.lastPathComponent)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(VANTATheme.textPrimary)
+                                    .lineLimit(2)
+                                Text(record.lastError ?? "This job did not complete.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(VANTATheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("The retry starts from the beginning. The original source remains unchanged.")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                                Button {
+                                    retry(record)
+                                } label: {
+                                    HStack {
+                                        if retryingJobID == record.id {
+                                            ProgressView().tint(VANTATheme.background)
+                                        }
+                                        Text(retryingJobID == record.id ? "Restarting…" : "Retry from start")
+                                    }
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(VANTATheme.background)
+                                    .frame(maxWidth: .infinity, minHeight: 42)
+                                    .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 12))
+                                }
+                                .disabled(retryingJobID != nil || !FileManager.default.fileExists(atPath: record.request.inputURL.path))
+                            }
+                        }
+                    }
+                }
+
+                if let recoveryMessage {
+                    Text(recoveryMessage)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+            }
+            .padding(.horizontal, VANTATheme.pageInset)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
+        }
+        .refreshable { await refreshRecoveryJobs() }
+    }
+
+    private func refreshRecoveryJobs() async {
+        recoverableJobs = await EncodingJobRecoveryStore.shared.recoverableJobs()
+    }
+
+    private func retry(_ record: EncodingRecoveryRecord) {
+        guard retryingJobID == nil else { return }
+        retryingJobID = record.id
+        recoveryMessage = nil
+
+        Task {
+            defer { retryingJobID = nil }
+            do {
+                let result = try await LocalEncodingWorker().run(record.request) { _ in }
+                let sourceAttributes = try FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
+                let outputAttributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
+                let sourceBytes = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                let outputBytes = (outputAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                let historyRecord = NOVAExportRecord(
+                    id: record.id.uuidString,
+                    sourceFilename: record.request.inputURL.lastPathComponent,
+                    outputFilename: result.outputURL.lastPathComponent,
+                    outputFilePath: result.outputURL.path,
+                    sourceBytes: sourceBytes,
+                    outputBytes: outputBytes,
+                    createdAt: Date(),
+                    profile: "Recovered encoding job",
+                    resolution: record.request.configuration.outputDimensions.map { "\($0.width) × \($0.height)" } ?? "Original",
+                    photosAssetLocalIdentifier: nil,
+                    photosSaveError: nil
+                )
+                try await NOVAExportHistoryStore.shared.add(historyRecord)
+                try await EncodingJobRecoveryStore.shared.remove(jobID: record.id)
+                await model.refresh()
+                await refreshRecoveryJobs()
+                recoveryMessage = "Encoding completed and was added to History."
+            } catch {
+                recoveryMessage = "Retry failed: \(error.localizedDescription)"
+                await refreshRecoveryJobs()
+            }
+        }
     }
 
     private var historyContent: some View {
