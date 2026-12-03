@@ -164,7 +164,7 @@ actor FFmpegEngine: EncodingEngine {
             throw FFmpegEngineError.invalidInputOrOutput
         }
         if configuration.audioMode == .aac || configuration.audioMode == .passthrough {
-            guard !sourceAudioTracks.isEmpty else {
+            guard sourceAudioTracks.count == 1 else {
                 throw FFmpegEngineError.unsupportedConfiguration
             }
         }
