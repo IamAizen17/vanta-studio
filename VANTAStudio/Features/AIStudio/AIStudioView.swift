@@ -112,7 +112,7 @@ struct AIStudioView: View {
                     .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 15))
                 }
 
-                Text("Model files are downloaded directly from private Cloudflare R2 storage using short-lived signed URLs. Each file is checked against its published SHA-256 checksum before installation. AI processing remains unavailable until its on-device inference pipeline is integrated.")
+                Text("Model files are downloaded directly from private Cloudflare R2 storage and verified before installation. Access is controlled by a signed 72-hour licence. Models marked pending conversion cannot run until their iOS inference package is validated.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -139,11 +139,11 @@ struct AIStudioView: View {
                         Text(model.displayName)
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(VANTATheme.textPrimary)
-                        Text(model.feature == "upscaling" ? "AI UPSCALING" : "FRAME INTERPOLATION")
+                        Text(model.feature.replacingOccurrences(of: "_", with: " ").uppercased())
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .tracking(1)
                             .foregroundStyle(VANTATheme.cyan)
-                        Text("\(model.precision.uppercased()) · ONNX · v\(model.version)\(model.scaleFactor.map { " · \($0)x" } ?? "")")
+                        Text("\(model.precision.uppercased()) · \(model.format.uppercased()) · v\(model.version)\(model.scaleFactor.map { " · \($0)x" } ?? "")")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(VANTATheme.textTertiary)
                     }
@@ -156,7 +156,7 @@ struct AIStudioView: View {
                     } else {
                         Label("Size pending", systemImage: "internaldrive")
                     }
-                    Label(model.requiresPro ? "Pro" : "Account required", systemImage: model.requiresPro ? "crown" : "person.crop.circle")
+                    Label(model.accessTier.uppercased(), systemImage: model.accessTier == "pro" ? "crown" : model.accessTier == "special" ? "sparkles" : "person.crop.circle")
                 }
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(VANTATheme.textSecondary)
@@ -168,9 +168,14 @@ struct AIStudioView: View {
                             .foregroundStyle(VANTATheme.teal)
                         Spacer()
                     } else if !model.downloadAvailable {
-                        Label("Not published yet", systemImage: "clock")
+                        Label(model.runtimeEngine == "pending_conversion" ? "Conversion required" : "Not published yet", systemImage: "clock")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(VANTATheme.textTertiary)
+                        Spacer()
+                    } else if !modelLibrary.hasModelAccess(model) {
+                        Label("Locked by licence", systemImage: "lock.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.amber)
                         Spacer()
                     } else {
                         Spacer()

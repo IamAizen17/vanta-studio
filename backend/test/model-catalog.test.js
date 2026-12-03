@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const models = require("../api/v1/models");
 const downloadModel = require("../api/v1/models/download");
+const modelLicense = require("../api/v1/models/license");
 
 function response() {
   return {
@@ -29,6 +30,13 @@ test("model download requires an authenticated session", async () => {
   assert.equal(res.body.error.code, "AUTHENTICATION_REQUIRED");
 });
 
+test("model licence requires an authenticated session", async () => {
+  const res = response();
+  await modelLicense({ method: "GET", headers: {} }, res);
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.body.error.code, "AUTHENTICATION_REQUIRED");
+});
+
 test("model endpoints reject unsupported methods", async () => {
   const catalogue = response();
   await models({ method: "POST", headers: {} }, catalogue);
@@ -39,4 +47,9 @@ test("model endpoints reject unsupported methods", async () => {
   await downloadModel({ method: "GET", headers: {} }, download);
   assert.equal(download.statusCode, 405);
   assert.equal(download.headers.Allow, "POST");
+
+  const license = response();
+  await modelLicense({ method: "POST", headers: {} }, license);
+  assert.equal(license.statusCode, 405);
+  assert.equal(license.headers.Allow, "GET");
 });

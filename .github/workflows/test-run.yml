@@ -47,6 +47,7 @@ jobs:
             VANTAStudio/VANTAStudio.entitlements
             VANTAStudio/Core/Services/AuthSessionStore.swift
             VANTAStudio/Core/Services/ModelLibraryStore.swift
+            VANTAStudio/Core/Services/ModelAccessLicenseStore.swift
             VANTAStudio/Features/Settings/AccountView.swift
             backend/package.json
             backend/README.md
@@ -62,8 +63,12 @@ jobs:
             backend/supabase/migrations/202612030002_account_activity.sql
             backend/supabase/migrations/202612030003_ai_models.sql
             backend/supabase/migrations/202612030004_model_integrity.sql
+            backend/supabase/migrations/202612030005_model_entitlements.sql
             backend/api/v1/models.js
             backend/api/v1/models/download.js
+            backend/api/v1/models/license.js
+            backend/lib/model-license.js
+            backend/test/model-license.test.js
             backend/lib/r2-presign.js
             backend/test/r2-presign.test.js
             backend/test/model-catalog.test.js
@@ -158,7 +163,8 @@ jobs:
             "supabase/migrations/202612030001_initial_schema.sql",
             "supabase/migrations/202612030002_account_activity.sql",
             "supabase/migrations/202612030003_ai_models.sql",
-            "supabase/migrations/202612030004_model_integrity.sql"
+            "supabase/migrations/202612030004_model_integrity.sql",
+            "supabase/migrations/202612030005_model_entitlements.sql"
           ];
           for (const file of files) {
             const sql = fs.readFileSync(file, "utf8");
@@ -210,6 +216,23 @@ jobs:
           ]) {
             if (!integrity.includes(required)) {
               throw new Error("Model integrity migration is missing required constraint: " + required);
+            }
+          }
+          const entitlements = fs.readFileSync(files[4], "utf8").toLowerCase();
+          for (const required of [
+            "special_model_entitlements",
+            "get_model_license_claims",
+            "actor_role <> 'admin'",
+            "runtime_engine",
+            "realesr-animevideov3.pth",
+            "realesr-general-x4v3.pth",
+            "realesr-general-wdn-x4v3.pth",
+            "rife_v4.26.safetensors",
+            "isnetis.onnx",
+            "lift-detect.v1.onnx"
+          ]) {
+            if (!entitlements.includes(required)) {
+              throw new Error("Model entitlement migration is missing required element: " + required);
             }
           }
           console.log("Supabase migration structural checks passed.");

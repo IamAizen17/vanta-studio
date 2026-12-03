@@ -16,7 +16,7 @@ module.exports = async function models(request, response) {
   }
 
   const result = await supabaseAdminRequest("ai_models", {
-    select: "id,display_name,feature,file_name,format,precision,scale_factor,version,size_bytes,sha256,is_available,requires_pro",
+    select: "id,display_name,feature,file_name,format,precision,scale_factor,version,size_bytes,sha256,is_available,requires_pro,access_tier,runtime_engine",
     order: "feature.asc"
   });
 

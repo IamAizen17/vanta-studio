@@ -17,6 +17,8 @@ struct AIModel: Decodable, Identifiable {
     let requiresPro: Bool
     let requiresLogin: Bool
     let downloadAvailable: Bool
+    let accessTier: String
+    let runtimeEngine: String
 }
 
 private struct ModelCatalogResponse: Decodable {
@@ -34,6 +36,8 @@ private struct DownloadedModelMetadata: Decodable {
     let version: String
     let sizeBytes: Int64?
     let sha256: String?
+    let format: String
+    let runtimeEngine: String
 }
 
 private struct APIErrorResponse: Decodable {
@@ -54,6 +58,7 @@ final class ModelLibraryStore: ObservableObject {
     @Published private(set) var statusMessage: String?
 
     private let auth = AuthSessionStore.shared
+    private let license = ModelAccessLicenseStore.shared
     private let fileManager = FileManager.default
     private let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -76,6 +81,7 @@ final class ModelLibraryStore: ObservableObject {
 
         isLoading = true
         defer { isLoading = false }
+        await license.refresh()
         do {
             var request = URLRequest(url: endpoint)
             request.httpMethod = "GET"
@@ -95,6 +101,14 @@ final class ModelLibraryStore: ObservableObject {
         return fileManager.fileExists(atPath: url.path)
     }
 
+    func hasModelAccess(_ model: AIModel) -> Bool {
+        license.allows(modelID: model.id)
+    }
+
+    func requireInferenceAccess(modelID: String) throws {
+        try license.requireAccess(to: modelID)
+    }
+
     func download(_ model: AIModel) async {
         guard auth.isSignedIn else {
             errorMessage = "Sign in before downloading AI models."
@@ -102,6 +116,10 @@ final class ModelLibraryStore: ObservableObject {
         }
         guard model.downloadAvailable else {
             errorMessage = "This model has not been published yet."
+            return
+        }
+        guard license.allows(modelID: model.id) else {
+            errorMessage = "Your current model licence does not include this model."
             return
         }
         guard activeDownloadID == nil else {
@@ -148,6 +166,8 @@ final class ModelLibraryStore: ObservableObject {
                 download.model.version == model.version,
                 download.model.sizeBytes == model.sizeBytes,
                 download.model.sha256?.lowercased() == model.sha256?.lowercased(),
+                download.model.format == model.format,
+                download.model.runtimeEngine == model.runtimeEngine,
                 let expectedSize = model.sizeBytes,
                 expectedSize > 0,
                 let checksum = model.sha256?.lowercased(),
@@ -238,7 +258,6 @@ final class ModelLibraryStore: ObservableObject {
 private enum ModelLibraryError: LocalizedError {
     case invalidResponse
     case invalidDownloadURL
-    case invalidModelMetadata
     case metadataMismatch
     case downloadFailed
     case sizeMismatch
@@ -248,24 +267,14 @@ private enum ModelLibraryError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse:
-            return "The model service returned an invalid response."
-        case .invalidDownloadURL:
-            return "The model service returned an untrusted download address."
-        case .invalidModelMetadata:
-            return "The model service returned metadata for a different model version."
-        case .metadataMismatch:
-            return "The download metadata does not match the selected model version."
-        case .downloadFailed:
-            return "The model file could not be downloaded."
-        case .sizeMismatch:
-            return "The downloaded model size does not match the catalogue."
-        case .checksumMismatch:
-            return "The downloaded model failed SHA-256 verification."
-        case .httpStatus(let status):
-            return "The model service returned HTTP \(status)."
-        case .server(let message):
-            return message
+        case .invalidResponse: return "The model service returned an invalid response."
+        case .invalidDownloadURL: return "The model service returned an untrusted download address."
+        case .metadataMismatch: return "The download metadata does not match the selected model version."
+        case .downloadFailed: return "The model file could not be downloaded."
+        case .sizeMismatch: return "The downloaded model size does not match the catalogue."
+        case .checksumMismatch: return "The downloaded model failed SHA-256 verification."
+        case .httpStatus(let status): return "The model service returned HTTP \(status)."
+        case .server(let message): return message
         }
     }
 }
