@@ -2,9 +2,9 @@ name: Test Run
 
 on:
   push:
-    branches: [main, backend-implementation]
+    branches: [main, backend-implementation, ui-encoder-013]
   pull_request:
-    branches: [main]
+    branches: [main, backend-implementation]
   workflow_dispatch:
 
 permissions:
