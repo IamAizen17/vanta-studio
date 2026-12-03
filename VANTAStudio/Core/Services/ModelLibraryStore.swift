@@ -148,23 +148,29 @@ final class ModelLibraryStore: ObservableObject {
             }
 
             guard
-                let checksum = download.model.sha256?.lowercased(),
+                download.model.id == model.id,
+                download.model.fileName == model.fileName,
+                download.model.version == model.version,
+                download.model.sizeBytes == model.sizeBytes,
+                download.model.sha256?.lowercased() == model.sha256?.lowercased(),
+                let expectedSize = model.sizeBytes,
+                expectedSize > 0,
+                let checksum = model.sha256?.lowercased(),
                 checksum.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil
             else {
-                throw ModelLibraryError.missingChecksum
+                throw ModelLibraryError.metadataMismatch
             }
 
             let (temporaryURL, fileResponse) = try await URLSession.shared.download(from: download.downloadURL)
-            if let httpResponse = fileResponse as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
+            guard let httpResponse = fileResponse as? HTTPURLResponse,
+                  (200...299).contains(httpResponse.statusCode) else {
                 throw ModelLibraryError.downloadFailed
             }
 
-            if let expectedSize = download.model.sizeBytes {
-                let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
-                let actualSize = (attributes[.size] as? NSNumber)?.int64Value
-                guard actualSize == expectedSize else {
-                    throw ModelLibraryError.sizeMismatch
-                }
+            let attributes = try fileManager.attributesOfItem(atPath: temporaryURL.path)
+            let actualSize = (attributes[.size] as? NSNumber)?.int64Value
+            guard actualSize == expectedSize else {
+                throw ModelLibraryError.sizeMismatch
             }
 
             let actualChecksum = try Self.sha256(of: temporaryURL)
@@ -239,6 +245,7 @@ private enum ModelLibraryError: LocalizedError {
     case invalidDownloadURL
     case invalidModelMetadata
     case missingChecksum
+    case metadataMismatch
     case downloadFailed
     case sizeMismatch
     case checksumMismatch
@@ -255,6 +262,8 @@ private enum ModelLibraryError: LocalizedError {
             return "The model service returned metadata for a different model version."
         case .missingChecksum:
             return "This model has no published SHA-256 checksum and cannot be installed safely."
+        case .metadataMismatch:
+            return "The download metadata does not match the selected model version."
         case .downloadFailed:
             return "The model file could not be downloaded."
         case .sizeMismatch:
