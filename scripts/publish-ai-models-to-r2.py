@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish validated original ONNX models to private R2 and update Supabase."""
+"""Publish validated ONNX runtime artifacts to private R2 and update Supabase."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def main() -> None:
         )
         published += 1
         print(f"Published {model['id']}: {size} bytes, sha256={checksum}, key={key}")
-    print(f"Published and enabled {published} original ONNX model(s) in the private R2 catalogue.")
+    print(f"Published and enabled {published} ONNX runtime artifact(s) in the private R2 catalogue.")
 
 
 if __name__ == "__main__":
