@@ -1,26 +1,7 @@
 name: Process AI Models and Build IPA
 
 on:
-  push:
-    branches: [backend-implementation]
-    paths:
-      - "Archive.zip"
-      - "archive.zip"
-      - "VANTAStudio/**"
-      - "scripts/process-ai-model-archive.py"
-      - "scripts/publish-ai-models-to-r2.py"
-      - "scripts/build-onnxruntime-ios.sh"
-      - "scripts/onnxruntime-ios-build-settings.json"
-      - "project.yml"
-      - ".github/workflows/model-ipa.yml"
   workflow_dispatch:
-    inputs:
-      configuration:
-        description: Xcode build configuration
-        required: true
-        default: Release
-        type: choice
-        options: [Release, Debug]
 
 permissions:
   contents: read
