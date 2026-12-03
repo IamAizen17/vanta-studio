@@ -82,7 +82,6 @@ final class AIModelMemoryManager {
         cache.removeAllObjects()
         setCacheLimit(bytes: 16 * 1024 * 1024)
         Task { @MainActor in
-            AIModelProcessingService.shared.releaseSessionsForMemoryPressure()
             AIModelRuntimeRegistry.shared.releaseSessions()
         }
     }
