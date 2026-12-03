@@ -1,12 +1,23 @@
 import Combine
 import SwiftUI
 
+enum CompressionEngineChoice: String, CaseIterable, Identifiable {
+    case ffmpeg
+    case nova
+
+    var id: String { rawValue }
+    var title: String { self == .ffmpeg ? "FFmpeg" : "NOVA" }
+}
+
 @MainActor
 final class NOVACompressionViewModel: ObservableObject {
     @Published var profile: NOVACompressionProfile
     @Published var resolution: NOVAOutputResolution
     @Published var videoCodec: EngineVideoCodec
     @Published private(set) var selectedPresetID: String
+    @Published var selectedEngine: CompressionEngineChoice = .nova
+    @Published private(set) var ffmpegCapabilities: EngineCapabilities?
+    @Published private(set) var ffmpegStatus = "Checking native runtime"
     @Published var isAdvancedExpanded = false
     @Published var useCustomVideoBitrate = false
     @Published var customVideoBitrateMbps = 8.0
@@ -26,6 +37,7 @@ final class NOVACompressionViewModel: ObservableObject {
     let media: ImportedMedia
     let inspection: MediaInspection
     private let worker = LocalEncodingWorker()
+    private let ffmpegEngine = FFmpegEngine()
     private let historyStore = NOVAExportHistoryStore.shared
     private var activeJobID: UUID?
     private var completedJobID: UUID?
@@ -42,6 +54,7 @@ final class NOVACompressionViewModel: ObservableObject {
         _resolution = Published(initialValue: preset.resolution)
         _videoCodec = Published(initialValue: orderedCodecs.contains(.h264) ? .h264 : (orderedCodecs.first ?? .h264))
         _includeAudio = Published(initialValue: !inspection.audioTracks.isEmpty)
+        Task { await refreshFFmpegCapabilities() }
     }
 
     var selectedPreset: EncodingPreset {
@@ -49,7 +62,37 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     var availableVideoCodecsForSelectedPreset: [EngineVideoCodec] {
-        selectedPreset.platform.compatibleVideoCodecs.filter { availableVideoCodecs.contains($0) }
+        let engineCodecs = selectedEngine == .ffmpeg
+            ? Array(ffmpegCapabilities?.supportedVideoCodecs ?? [])
+            : availableVideoCodecs
+        return selectedPreset.platform.compatibleVideoCodecs.filter { engineCodecs.contains($0) }
+    }
+
+    var canSelectFFmpeg: Bool {
+        ffmpegCapabilities?.supportedVideoCodecs.isEmpty == false
+    }
+
+    func refreshFFmpegCapabilities() async {
+        do {
+            let capabilities = try await ffmpegEngine.capabilities()
+            ffmpegCapabilities = capabilities
+            ffmpegStatus = capabilities.supportedVideoCodecs.isEmpty
+                ? "No supported video encoder"
+                : "Ready · \(capabilities.supportedVideoCodecs.map(\.displayName).sorted().joined(separator: ", "))"
+        } catch {
+            ffmpegCapabilities = nil
+            ffmpegStatus = "Native runtime not linked"
+        }
+    }
+
+    func selectEngine(_ engine: CompressionEngineChoice) {
+        guard !isRunning else { return }
+        if engine == .ffmpeg && !canSelectFFmpeg { return }
+        selectedEngine = engine
+        if !availableVideoCodecsForSelectedPreset.contains(videoCodec),
+           let first = availableVideoCodecsForSelectedPreset.first {
+            videoCodec = first
+        }
     }
 
     var presetConstraintWarning: String? {
@@ -77,7 +120,7 @@ final class NOVACompressionViewModel: ObservableObject {
         selectedPresetID = preset.id
         profile = preset.profile
         resolution = preset.resolution
-        if preset.platform != .general, availableVideoCodecs.contains(.h264) {
+        if preset.platform != .general, availableVideoCodecsForSelectedPreset.contains(.h264) {
             videoCodec = .h264
         }
         EncodingPresetCatalog.select(preset)
@@ -146,7 +189,7 @@ final class NOVACompressionViewModel: ObservableObject {
         photosSaveStatus = "Waiting to save to Photos"
         didSaveToPhotos = false
         progress = 0
-        status = "Preparing NOVA"
+        status = "Preparing \(selectedEngine.title)"
 
         let jobID = UUID()
         activeJobID = jobID
@@ -192,7 +235,8 @@ final class NOVACompressionViewModel: ObservableObject {
                     jobID: jobID,
                     inputURL: media.url,
                     outputURL: output,
-                    configuration: configuration
+                    configuration: configuration,
+                    engineIdentifier: selectedEngine.rawValue
                 )
 
                 let result = try await worker.run(request) { [weak self] event in
@@ -277,7 +321,7 @@ final class NOVACompressionViewModel: ObservableObject {
     func cancel() {
         guard let activeJobID else { return }
         Task {
-            await worker.cancel(jobID: activeJobID)
+            await worker.cancel(jobID: activeJobID, engineIdentifier: selectedEngine.rawValue)
         }
     }
 
@@ -287,7 +331,7 @@ final class NOVACompressionViewModel: ObservableObject {
             switch state {
             case .preparing: status = "Preparing media"
             case .scanning: status = "Scanning video"
-            case .encoding: status = "Encoding video"
+            case .encoding: status = "Encoding with \(selectedEngine.title)"
             case .finalizing: status = "Finalizing MP4"
             case .verifying: status = "Verifying output"
             case .completed: status = "Compression complete"
@@ -395,7 +439,7 @@ struct NOVACompressionView: View {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to MP4 using a device-supported H.264 or HEVC encoder. Choose the output codec below. The original video is never overwritten.")
+            Text("\(model.selectedEngine.title) re-encodes to MP4 using an encoder reported by its runtime. The original video is never overwritten.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
@@ -405,31 +449,53 @@ struct NOVACompressionView: View {
     private var engineCard: some View {
         VANTACard {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("ENGINE A · FFMPEG", systemImage: "cpu")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(VANTATheme.textPrimary)
-                    Spacer()
-                    Text("INTEGRATION")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(VANTATheme.amber)
+                Button {
+                    model.selectEngine(.ffmpeg)
+                } label: {
+                    HStack(spacing: 8) {
+                        Label("ENGINE A · FFMPEG", systemImage: "cpu")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(model.selectedEngine == .ffmpeg ? VANTATheme.cyan : VANTATheme.textPrimary)
+                        Spacer()
+                        Text(model.canSelectFFmpeg ? "READY" : "NOT LINKED")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(model.canSelectFFmpeg ? VANTATheme.teal : VANTATheme.amber)
+                        Image(systemName: model.selectedEngine == .ffmpeg ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(model.selectedEngine == .ffmpeg ? VANTATheme.cyan : VANTATheme.textTertiary)
+                    }
+                    .contentShape(Rectangle())
+                    .frame(minHeight: 36)
                 }
-                Text("The native FFmpeg runtime is being prepared for iOS. It will appear as selectable after its libraries are linked and validated on device.")
-                    .font(.system(size: 11))
+                .buttonStyle(.plain)
+                .disabled(!model.canSelectFFmpeg || model.isRunning)
+                Text(model.ffmpegStatus)
+                    .font(.system(size: 10))
                     .foregroundStyle(VANTATheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+
                 Divider().overlay(VANTATheme.border)
-                HStack {
-                    Label("ENGINE B · NOVA", systemImage: "waveform.path")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(VANTATheme.cyan)
-                    Spacer()
-                    Text("AVAILABLE")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(VANTATheme.teal)
+
+                Button {
+                    model.selectEngine(.nova)
+                } label: {
+                    HStack(spacing: 8) {
+                        Label("ENGINE B · NOVA", systemImage: "waveform.path")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(model.selectedEngine == .nova ? VANTATheme.cyan : VANTATheme.textPrimary)
+                        Spacer()
+                        Text("AVAILABLE")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(VANTATheme.teal)
+                        Image(systemName: model.selectedEngine == .nova ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(model.selectedEngine == .nova ? VANTATheme.cyan : VANTATheme.textTertiary)
+                    }
+                    .contentShape(Rectangle())
+                    .frame(minHeight: 36)
                 }
+                .buttonStyle(.plain)
+                .disabled(model.isRunning)
                 Text("AVFoundation and VideoToolbox provide the active local MP4 encoding path.")
-                    .font(.system(size: 11))
+                    .font(.system(size: 10))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
         }
@@ -765,7 +831,7 @@ struct NOVACompressionView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
-                        Text("Compress with NOVA")
+                        Text("Compress with \(model.selectedEngine.title)")
                     }
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(VANTATheme.background)
