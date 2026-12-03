@@ -312,6 +312,8 @@ jobs:
           [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift source files found."; exit 1; }
           xcrun swiftc -frontend -parse "${swift_sources[@]}"
           echo "Parsed ${#swift_sources[@]} Swift source files."
+          xcrun swiftc -typecheck VANTAStudio/Core/Services/AIModelRuntime.swift
+          echo "Type-checked the native Core ML runtime backend."
 
       - name: Install CocoaPods dependencies
         shell: bash
