@@ -51,7 +51,7 @@ struct SettingsView: View {
                 NavigationLink {
                     AboutView()
                 } label: {
-                    Label("About VANTA STUDIO", systemImage: "info.circle")
+                    Label("About Vanta Studio", systemImage: "info.circle")
                 }
             } header: {
                 Text("App")
@@ -174,7 +174,7 @@ struct AboutView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("VANTA STUDIO")
+                    Text("Vanta Studio")
                         .font(.system(size: 21, weight: .bold, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(VANTATheme.textPrimary)
@@ -204,7 +204,7 @@ struct AboutView: View {
             }
 
             Section {
-                Text("VANTA STUDIO is in early beta. Processing features will be enabled only after their underlying engines pass validation.")
+                Text("Vanta Studio is in early beta. Processing features will be enabled only after their underlying engines pass validation.")
                     .font(.system(size: 12))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
@@ -669,6 +669,14 @@ struct PatchNotesView: View {
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "7", title: "0.1.3 (7)", entries: [
+            PatchNoteEntry(id: "b7-new-advanced-encoder", category: .new, title: "Advanced encoder controls", detail: "Set a custom video bitrate, choose AAC audio bitrate and omit source audio when needed. Settings are validated before encoding."),
+            PatchNoteEntry(id: "b7-new-recovery", category: .new, title: "Interrupted job recovery", detail: "Encoding jobs are journaled locally. If iOS stops a job, it appears in Queue so it can be restarted from the beginning."),
+            PatchNoteEntry(id: "b7-new-developer-tools", category: .new, title: "Hidden Developer Tools", detail: "Tap the version row seven times to show Developer Tools. Repeat the gesture to hide them."),
+            PatchNoteEntry(id: "b7-improved-onboarding", category: .improved, title: "Animated onboarding and clearer privacy text", detail: "The welcome flow now uses the animated Vanta mark, clearer feature descriptions and accurate local-media/backend boundaries."),
+            PatchNoteEntry(id: "b7-improved-motion", category: .improved, title: "Refined app transitions", detail: "Navigation, preset selection and the bottom dock use a shared motion curve with Reduce Motion support."),
+            PatchNoteEntry(id: "b7-new-ffmpeg-engine", category: .new, title: "FFmpeg Engine A integration workflow", detail: "Added a pinned FFmpegKitNext iOS XCFramework build workflow. Engine A remains unavailable until the generated native frameworks are linked and device-validated.")
+        ]),
         PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
             PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
             PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
