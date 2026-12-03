@@ -5,7 +5,7 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 **Product:** VANTA STUDIO  
 **Target version:** Beta 0.1.3  
 **Current phase:** UI polish, advanced encoder, FFmpeg Engine A build and local processing recovery  
-**Working PR:** UI and encoder 0.1.3 (PR #3, currently based on `backend-implementation`; merge to `main` awaiting scope confirmation)  
+**Working PR:** UI and encoder 0.1.3 (PR #3; owner has explicitly requested integration into `main`, pending CI and mergeability checks)  
 **Working branch:** `ui-encoder-013`
 
 ## Status definitions
@@ -26,7 +26,7 @@ Creating files is not sufficient to mark a task Done.
 | UI-013 | Onboarding and brand motion | In Progress | Animated Vanta mark, clearer onboarding copy, shared motion tokens, Reduce Motion support and smoother preset/dock transitions compile and pass current-head simulator tests. |
 | UI-014 | Developer Tools toggle | In Progress | Seven version-row taps show Developer Tools; repeating the same gesture hides them. |
 | ENG-014 | Advanced encoder controls | In Progress | User-selected video bitrate and AAC bitrate/audio inclusion are validated, reflected in estimates and passed to the active engine. |
-| ENG-015 | FFmpeg Engine A | In Progress | Build pinned FFmpegKitNext v9.0.2 iOS XCFrameworks through the manual workflow. Inspect generated package manifest and link into the app only after product names, slices and linker dependencies are verified. Engine B NOVA remains active until Engine A passes device tests. |
+| ENG-015 | FFmpeg Engine A | In Progress | Build pinned FFmpegKitNext v9.0.2 for iOS 16.0 arm64 device and simulator with VideoToolbox enabled and GPL/non-free libraries disabled. Inject the generated local package into a temporary XcodeGen spec, pass simulator tests and archive an unsigned device IPA. Physical-device encoding remains required. |
 | ENG-016 | Background worker and recovery journal | In Progress | Local encoding runs through a worker, requests are persisted atomically, iOS background execution time is requested, interrupted jobs are detected at launch and can be retried from Queue. Retries restart from the beginning. |
 | QA-013 | Beta 0.1.3 validation | Ready | Validate workflow YAML/Bash, Swift parse, iOS Simulator build/tests, then exercise onboarding, navigation, encoder settings, background interruption and recovery on the iPhone 11. |
 
@@ -577,3 +577,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Confirmed the official FFmpegKitNext iOS API uses the `ffmpegkit` module, `FFmpegKit` Objective-C API and generated local Swift Package product `ffmpeg-kit`.
 - Test Run #907 repository/backend validation passed; the iOS Simulator build/test job was cancelled. No current-head iOS build or XCTest success is claimed. Native framework build/linkage and physical-device validation remain outstanding.
 - Next: complete the native framework build and package integration, run the full iOS test workflow, then finish the owner-approved merge into `main` after the branch-history scope is confirmed.
+
+
+### 2026-12-03 — FFmpeg native build and app-link continuation
+
+- Added runtime capability reporting for compatible audio passthrough and tightened the video bitrate ceiling. Passthrough output is checked against the source audio codec before finalization.
+- Extended FFmpeg command construction with explicit metadata mapping, the hvc1 HEVC MP4 tag and constant-frame-rate output when a frame-rate filter is requested.
+- Hardened encoder inventory parsing to match encoder tokens and added explicit handling for a failed native session creation.
+- Added FFmpeg XCTest coverage for H.264/AAC, HEVC tagging, passthrough, frame-rate filters and runtime capability probing.
+- Extended the FFmpeg build workflow to build iOS 16.0 arm64 device/simulator XCFrameworks with VideoToolbox, generate a temporary local-package XcodeGen project, run simulator tests and archive an unsigned device IPA.
+- Current-head workflow validation is pending. Physical-device encoding, playback, cancellation, memory and thermal checks remain outstanding.

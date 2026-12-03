@@ -62,9 +62,19 @@ static NSMutableSet<NSString *> *VANTAFFmpegCancelledJobs(void) {
             @"libx264", @"libx265", @"aac"
         ];
         NSMutableArray<NSString *> *available = [NSMutableArray array];
-        for (NSString *encoder in knownEncoders) {
-            if ([output containsString:encoder]) {
-                [available addObject:encoder];
+        NSCharacterSet *whitespace = [NSCharacterSet whitespaceCharacterSet];
+        NSCharacterSet *newlines = [NSCharacterSet newlineCharacterSet];
+        for (NSString *line in [output componentsSeparatedByCharactersInSet:newlines]) {
+            NSArray<NSString *> *rawTokens = [line componentsSeparatedByCharactersInSet:whitespace];
+            NSMutableArray<NSString *> *tokens = [NSMutableArray array];
+            for (NSString *token in rawTokens) {
+                if (token.length > 0) {
+                    [tokens addObject:token];
+                }
+            }
+            if (tokens.count >= 2 && [knownEncoders containsObject:tokens[1]] &&
+                ![available containsObject:tokens[1]]) {
+                [available addObject:tokens[1]];
             }
         }
         completion(available, nil);
@@ -102,6 +112,17 @@ static NSMutableSet<NSString *> *VANTAFFmpegCancelledJobs(void) {
                 statistics([entry getTime], [entry getVideoFps], [entry getSize]);
             }
         }];
+
+    if (session == nil) {
+        @synchronized (VANTAFFmpegBridge.class) {
+            [VANTAFFmpegStartingJobs() removeObject:jobIdentifier];
+            [VANTAFFmpegCompletedJobs() removeObject:jobIdentifier];
+            [VANTAFFmpegCancelledJobs() removeObject:jobIdentifier];
+            [VANTAFFmpegSessions() removeObjectForKey:jobIdentifier];
+        }
+        completion(NO, NO, nil, @"FFmpeg could not create an encoding session.");
+        return;
+    }
 
     BOOL shouldCancel = NO;
     @synchronized (VANTAFFmpegBridge.class) {

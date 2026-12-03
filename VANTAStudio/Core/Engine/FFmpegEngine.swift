@@ -60,7 +60,7 @@ actor FFmpegEngine: EncodingEngine {
         if !hardware.isEmpty { modes.insert(.hardware) }
         if !software.isEmpty { modes.insert(.software) }
 
-        var audioModes: Set<AudioEncodingMode> = [.none]
+        var audioModes: Set<AudioEncodingMode> = [.none, .passthrough]
         if encoders.contains("aac") { audioModes.insert(.aac) }
 
         return EngineCapabilities(
@@ -131,7 +131,7 @@ actor FFmpegEngine: EncodingEngine {
               capabilities.supportedVideoCodecs.contains(configuration.videoCodec),
               capabilities.supportedExecutionModes.contains(configuration.encoderMode),
               capabilities.supportedAudioModes.contains(configuration.audioMode),
-              configuration.averageVideoBitrate >= 64_000,
+              (64_000...80_000_000).contains(configuration.averageVideoBitrate),
               configuration.outputDimensions.map({ $0.isValidForYUV420 }) ?? true else {
             throw FFmpegEngineError.unsupportedConfiguration
         }
@@ -255,6 +255,21 @@ actor FFmpegEngine: EncodingEngine {
                 guard audioDescriptions.contains(where: {
                     CMFormatDescriptionGetMediaSubType($0) == kAudioFormatMPEG4AAC
                 }) else {
+                    throw FFmpegEngineError.outputVerificationFailed
+                }
+            }
+            if configuration.audioMode == .passthrough,
+               let sourceAudioTrack = sourceAudioTracks.first,
+               let outputAudioTrack = outputAudioTracks.first {
+                let sourceDescriptions = try await sourceAudioTrack.load(.formatDescriptions)
+                let outputDescriptions = try await outputAudioTrack.load(.formatDescriptions)
+                let sourceSubtypes = Set(sourceDescriptions.map {
+                    CMFormatDescriptionGetMediaSubType($0)
+                })
+                guard !sourceSubtypes.isEmpty,
+                      outputDescriptions.contains(where: {
+                          sourceSubtypes.contains(CMFormatDescriptionGetMediaSubType($0))
+                      }) else {
                     throw FFmpegEngineError.outputVerificationFailed
                 }
             }
@@ -391,10 +406,15 @@ enum FFmpegCommandBuilder {
             "-y",
             "-i", request.inputURL.path,
             "-map", "0:v:0",
+            "-map_metadata", "0",
             "-c:v", encoderName,
             "-b:v", String(configuration.averageVideoBitrate),
             "-pix_fmt", "yuv420p"
         ]
+
+        if configuration.videoCodec == .hevc {
+            arguments += ["-tag:v", "hvc1"]
+        }
 
         var videoFilters: [String] = []
         if let dimensions = configuration.outputDimensions {
