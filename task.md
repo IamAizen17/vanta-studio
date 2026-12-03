@@ -34,7 +34,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-005 | Validate CI YAML and scripts | In Progress | The asset-generation workflow and Python/Swift scripts are added; run Test Run on the updated head to verify YAML, scripts, asset generation and Xcode compilation. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
-## Current milestone — Device diagnostics and codec validation
+## Previous milestone — Device diagnostics and codec validation
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
@@ -42,6 +42,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-013 | Expose additional NOVA output codecs | In Progress | H.264 and HEVC are exposed only when VideoToolbox reports a compatible encoder. UI selection, AVAssetWriter settings, capability validation and independent output codec verification must agree. Add regression tests for codec mapping and unavailable-codec rejection. |
 | QA-006 | Validate build 6 | Ready | Run repository validation, XcodeGen, simulator build and XCTest. Then test H.264/HEVC exports, playback, size/quality, cancellation and thermal behaviour on the owner's iPhone. |
 | BE-002 | Supabase authentication planning | Backlog | After UI and codec verification, prepare Supabase Auth with Apple, Google OAuth and email; no auth implementation before the owner approves the architecture. |
+
+## Current milestone — Authentication and account stabilization
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| AUTH-001 | Stabilize Supabase iOS authentication | In Progress | Email/password, Google OAuth, Apple sign-in, persisted sessions, callback handling, password recovery and sign-out compile and pass simulator tests. Live provider configuration and device verification remain. |
+| AUTH-002 | Verify account/profile API integration | In Progress | Authenticated profile reads/updates, account activity and admin authorization pass backend tests and are verified against a configured Supabase/Vercel deployment. |
+| CORE-001 | Re-establish clean iOS build baseline | In Progress | Normal simulator and unsigned IPA workflows build without AI runtime or CocoaPods dependencies; NOVA compression regression tests pass. |
+| CORE-002 | Preserve AI implementation for later | Deferred | AI sources, model binaries, checksums, catalogue, licensing code and research scripts remain preserved but are excluded from the current app target. |
 
 ## Phase 1 — Project and design
 
