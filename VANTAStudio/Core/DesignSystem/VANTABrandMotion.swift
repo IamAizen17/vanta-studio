@@ -57,3 +57,22 @@ struct VANTABrandWordmark: View {
         .accessibilityLabel("Vanta Studio")
     }
 }
+
+struct VANTABrandTitle: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            VANTABrandMotionMark(size: 48)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Vanta Studio")
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .tracking(-0.35)
+                    .foregroundStyle(VANTATheme.textPrimary)
+                Text("Precision video processing")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(VANTATheme.textTertiary)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vanta Studio. Precision video processing.")
+    }
+}
