@@ -16,7 +16,7 @@ Set the Vercel project root to `backend`. The API runs on Node.js 22 and uses na
 | GET | `/api/v1/admin/overview` | Admin | Aggregate account analytics |
 | GET | `/api/v1/admin/audit` | Admin | Administrative audit records |
 
-The API verifies Supabase bearer tokens and never trusts client-supplied user IDs, roles, plans or subscriptions. Service-role credentials, R2 credentials and the model-license private key remain server-side. Settings, profile, subscription and admin screens consume these authenticated routes.
+The API verifies Supabase bearer tokens and never trusts client-supplied user IDs, roles, plans or subscriptions. Service-role credentials remain server-side. The active iOS milestone uses the profile, usage and admin routes; model catalogue, licensing and download routes are retained but deferred and are not called by the current app target.
 
 ## Model access licensing
 
@@ -45,28 +45,27 @@ Vercel:
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
 - `R2_BUCKET=vanta-models`
-- `MODEL_LICENSE_PRIVATE_KEY`
+- `MODEL_LICENSE_PRIVATE_KEY` (deferred; not required for the current app milestone)
 
 iOS build settings:
 
 - `VANTA_SUPABASE_URL`
 - `VANTA_SUPABASE_ANON_KEY`
 - `VANTA_API_BASE_URL`
-- `VANTA_MODEL_LICENSE_PUBLIC_KEY`
 
 Never put the Supabase service-role key, R2 secret or Ed25519 private key in the iOS app.
 
 ## Database
 
-Apply migrations from the repository root:
+Apply the core authentication/account migrations from the repository root:
 
 ```sh
 supabase --workdir backend login
 supabase --workdir backend link --project-ref YOUR_PROJECT_REF
-supabase --workdir backend db push
+supabase --workdir backend migration up
 ```
 
-Migrations create profiles, subscriptions, usage analytics, admin audit records, the private model catalogue, download events and one-time Special model entitlements. The model download RPC checks account role and entitlement on every download. The licence claims RPC derives entitlements from the database, not from client input.
+For the current milestone, apply migrations `202612030001_initial_schema.sql` and `202612030002_account_activity.sql`. Migrations `202612030003` through `202612030007` belong to the deferred AI model catalogue/licensing system and should not be applied until that feature is scheduled again. The retained model download RPC checks account role and entitlement on every download; licence claims are derived from the database, not client input.
 
 Promote an administrator manually in Supabase SQL Editor:
 
@@ -76,7 +75,10 @@ update public.profiles set role = 'admin' where id = 'AUTH_USER_UUID';
 
 Special entitlements are granted per model by a trusted administrator/database-owner workflow. Do not expose role or entitlement mutation through public client APIs.
 
-## Model catalogue and ONNX Runtime processing
+## Deferred: model catalogue and ONNX Runtime processing
+
+The model API, licensing, R2 distribution, migrations and binaries are retained for a later milestone. They are not part of the active iOS application build or current authentication rollout. Do not configure model secrets or publish models during the current milestone.
+
 
 The catalogue defines eight planned models: GLIDE x2, Compact General x4, Real-ESRGAN Anime Video V3, Real-ESRGAN General x4 V3, Real-ESRGAN General WDN x4 V3, RIFE v4.26, ISNet Anime Segmentation and Lift Detect.
 
@@ -123,7 +125,7 @@ Use a dedicated R2 publishing key scoped to the `vanta-models` bucket with objec
 
 Model bytes download directly from private R2 using a five-minute signed URL. Vercel does not proxy model binaries. iOS verifies model ID, version, filename, size and SHA-256 before installation. A model cannot be enabled without a positive size, valid digest and supported runtime engine.
 
-Local import, inspection, NOVA compression, export, playback, history and library remain usable without login. AI model access requires login and a valid signed licence. Expired entitlements lock model use but do not delete downloaded files. Offline revocation cannot take effect until a device reconnects. Client-side enforcement raises the cost of casual tampering but cannot be made unbreakable on a jailbroken device.
+Local import, inspection, NOVA compression, export, playback, history and library remain usable without login. AI model access is deferred and is not exposed in the current app build. Expired entitlements lock model use but do not delete downloaded files. Offline revocation cannot take effect until a device reconnects. Client-side enforcement raises the cost of casual tampering but cannot be made unbreakable on a jailbroken device.
 
 ## Validation
 
