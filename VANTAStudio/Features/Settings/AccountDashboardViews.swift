@@ -250,6 +250,7 @@ struct DeveloperToolsView: View {
         .background(VANTATheme.background)
         .navigationTitle("Developer Tools")
         .navigationBarTitleDisplayMode(.inline)
+        .preference(key: RootNavigationDepthKey.self, value: 1)
         .task { await refreshStatus() }
     }
 
