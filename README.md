@@ -73,7 +73,9 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 | Area | Planned technology |
 |---|---|
 | App | Swift, SwiftUI |
-| Engine A | FFmpegKitNext 9.0.2 native iOS libraries, build and app linkage pending |\n| Engine B | NOVA: native AVFoundation/VideoToolbox pipeline, active |\n| Engine selection | User-selectable, capability-validated; no silent engine switching |
+| Engine A | FFmpegKitNext 9.0.2 native iOS libraries, build and app linkage pending |
+| Engine B | NOVA: native AVFoundation/VideoToolbox pipeline, active |
+| Engine selection | User-selectable, capability-validated; no silent engine switching |
 | Apple media APIs | AVFoundation, VideoToolbox, CoreMedia, CoreVideo where appropriate |
 | AI | Core ML, Metal and Core Video, subject to compatibility |
 | Authentication | Supabase Auth |
