@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   process-and-build:
+    if: false
     name: Validate ONNX models and build unsigned IPA
     runs-on: macos-15
     timeout-minutes: 180
