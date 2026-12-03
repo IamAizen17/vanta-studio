@@ -65,7 +65,7 @@ supabase --workdir backend link --project-ref YOUR_PROJECT_REF
 supabase --workdir backend db push
 ```
 
-For the current milestone, apply migrations `202612030001_initial_schema.sql` and `202612030002_account_activity.sql`. Migrations `202612030003` through `202612030007` belong to the deferred AI model catalogue/licensing system and should not be applied until that feature is scheduled again. The retained model download RPC checks account role and entitlement on every download; licence claims are derived from the database, not client input.
+`supabase db push` applies only the active migrations `202612030001_initial_schema.sql` and `202612030002_account_activity.sql`. The AI migrations `202612030003` through `202612030007` have been moved to `backend/deferred/ai-model-migrations/` so they are not applied by the current deployment. Restore them to `supabase/migrations/` only when the AI feature is scheduled again. The retained model download RPC checks account role and entitlement on every download; licence claims are derived from the database, not client input.
 
 Promote an administrator manually in Supabase SQL Editor:
 
@@ -89,9 +89,9 @@ The committed `Archive.zip` was inspected by CI. It contains exactly two model b
 | GLIDE x2 | 10,587,472 | `0988ca37b5e83f3a27a955c5982abb9fee0bc7d9c2630863c7fc5bb555ca586e` |
 | Compact General x4 | 4,868,770 | `22f185cc5fbb73d6dcd57c9727024d5b361883b07517e85334f8452d9455cadf` |
 
-The model-processing workflow safely extracts the archive, validates ONNX graphs, normalizes FP16 graph inputs and outputs through explicit Cast nodes, converts compatible graphs to optimized ONNX Runtime `.ort` files using the official ORT conversion tool, loads each optimized file in the CPU runtime, and attempts a sample inference. Both the original ONNX and optimized ORT files plus a manifest are bundled into the IPA.
+The archived model-processing workflow extracts the archive, validates ONNX graphs, normalizes FP16 graph inputs and outputs through explicit Cast nodes, converts compatible graphs to optimized ONNX Runtime `.ort` files, and attempts CPU session loading and sample inference. It is not part of the current app build.
 
-The app integrates the official ONNX Runtime Objective-C API through the pinned CocoaPods dependency `onnxruntime-objc` and a Swift bridging header. It enables the Core ML execution provider when available and retains the CPU execution provider as fallback for unsupported operators such as parts of GLIDE's graph. This avoids forcing the graph through an incomplete ONNX-to-Core-ML translator. The AI Playground currently supports image tensors and two-frame interpolation tensors when the model input metadata matches those layouts.
+The archived iOS prototype used the ONNX Runtime Objective-C API and Core ML execution provider with CPU fallback. Those runtime sources and model playground are excluded from the active XcodeGen app target; the current build does not link ONNX Runtime or expose AI inference.
 
 The other six named models are catalogue metadata only. Their binaries are not present in `Archive.zip` and are not included in this IPA. They remain unavailable until their actual files are supplied and their runtime input/output contracts are validated.
 
