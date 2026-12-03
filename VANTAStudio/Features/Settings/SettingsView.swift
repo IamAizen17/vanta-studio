@@ -77,7 +77,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: AppVersion.display)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Tap seven times to unlock Developer Tools.")
+                .accessibilityHint("Tap seven times to show or hide Developer Tools.")
                 if developerToolsUnlocked {
                     NavigationLink {
                         DeveloperToolsView()
@@ -153,7 +153,6 @@ struct SettingsView: View {
         }
     }
     private func handleVersionTap() {
-        guard !developerToolsUnlocked else { return }
         let now = Date()
         if now.timeIntervalSince(versionTapWindowStart) > 3 {
             versionTapCount = 0
@@ -161,9 +160,11 @@ struct SettingsView: View {
         }
         versionTapCount += 1
         if versionTapCount >= 7 {
-            developerToolsUnlocked = true
+            developerToolsUnlocked.toggle()
             versionTapCount = 0
-            developerUnlockMessage = "Developer Tools are now available in Settings."
+            developerUnlockMessage = developerToolsUnlocked
+                ? "Developer Tools are now available in Settings."
+                : "Developer Tools have been hidden. Tap the version seven times to show them again."
         }
     }
 }
@@ -930,10 +931,10 @@ private struct FlowLayoutFallback: View {
 
 enum AppVersion {
     static var marketingVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.3"
     }
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "6"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
     }
     static var display: String {
         "Beta \(marketingVersion) (\(buildNumber))"
