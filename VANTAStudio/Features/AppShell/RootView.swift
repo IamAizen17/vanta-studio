@@ -24,10 +24,10 @@ struct RootView: View {
         Group {
             if hasCompletedWelcome {
                 mainInterface
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .identity : .opacity)
             } else {
                 WelcomeFlowView {
-                    withAnimation(.easeInOut(duration: 0.38)) {
+                    withAnimation(reduceMotion ? nil : VANTATheme.motionOnboarding) {
                         hasCompletedWelcome = true
                     }
                     navigationResetID = UUID()
