@@ -20,6 +20,12 @@ Protected requests use:
 Authorization: Bearer <supabase-access-token>
 ```
 
+Profile updates use `PATCH /api/v1/me` with a JSON object containing only `display_name` and/or `avatar_url`. Display names are trimmed and limited to 80 Unicode characters. Avatar URLs must be HTTPS and cannot contain embedded credentials. The caller's access token is forwarded to PostgREST, where the profile RLS policy and column grants remain the final authorization boundary.
+
+Call `POST /api/v1/activity` after an authenticated app session starts. The API derives the account ID from the verified session; the database records no more than one `app_active` event per account per UTC day. Do not send activity events for offline local compression or other local-only workflows.
+
+Administrators can request `GET /api/v1/admin/audit?limit=50&offset=0`. The page size is clamped in SQL and the audit function checks the caller's admin role independently of the API layer.
+
 Every protected route validates the token against Supabase Auth's `/auth/v1/user` endpoint. The API never trusts a client-provided user ID, role, plan, subscription status or quota. Admin analytics perform a second role check inside a restricted PostgreSQL function. The service-role key is only used server-side and is never returned to the client.
 
 Responses use JSON, `Cache-Control: no-store`, and stable error codes. Authentication-provider and database failures fail closed.
