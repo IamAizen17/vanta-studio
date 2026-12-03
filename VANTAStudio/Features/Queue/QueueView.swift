@@ -282,7 +282,7 @@ struct QueueView: View {
 
                 await model.refresh()
                 await refreshRecoveryJobs()
-                if let photosIdentifier {
+                if photosIdentifier != nil {
                     try await EncodingJobRecoveryStore.shared.remove(jobID: record.id)
                     await refreshRecoveryJobs()
                     recoveryMessage = "Recovered video saved to Photos and added to History."
