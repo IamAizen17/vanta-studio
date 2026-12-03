@@ -163,7 +163,7 @@ final class EncodingRecoveryTests: XCTestCase {
             XCTFail("An active recovery record must not be removable.")
         } catch let error as EncodingRecoveryStoreError {
             guard case .activeJobCannotBeRemoved = error else {
-                return XCTFail("Unexpected recovery store error: \\(error)")
+                return XCTFail("Unexpected recovery store error: \(error)")
             }
         }
     }
