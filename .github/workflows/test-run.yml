@@ -46,6 +46,14 @@ jobs:
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
             VANTAStudio/VANTAStudio.entitlements
             VANTAStudio/Core/Services/AuthSessionStore.swift
+            VANTAStudio/Core/Services/BackendAccountStore.swift
+            VANTAStudio/Core/Services/AIModelProcessingService.swift
+            VANTAStudio/Features/Settings/AccountDashboardViews.swift
+            VANTAStudio/Features/AIStudio/AIModelPlaygroundView.swift
+            VANTAStudio/Resources/AIModels/.gitkeep
+            scripts/process-ai-model-archive.py
+            .github/workflows/model-ipa.yml
+            .github/workflows/archive-inspection.yml
             VANTAStudio/Core/Services/ModelLibraryStore.swift
             VANTAStudio/Core/Services/ModelAccessLicenseStore.swift
             VANTAStudio/Features/Settings/AccountView.swift
@@ -64,6 +72,7 @@ jobs:
             backend/supabase/migrations/202612030003_ai_models.sql
             backend/supabase/migrations/202612030004_model_integrity.sql
             backend/supabase/migrations/202612030005_model_entitlements.sql
+            backend/supabase/migrations/202612030006_bundled_models.sql
             backend/api/v1/models.js
             backend/api/v1/models/download.js
             backend/api/v1/models/license.js
@@ -78,6 +87,7 @@ jobs:
             echo "Found $file"
           done
           python3 scripts/prepare-assets.py --check
+          python3 -m py_compile scripts/process-ai-model-archive.py
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
@@ -164,7 +174,8 @@ jobs:
             "supabase/migrations/202612030002_account_activity.sql",
             "supabase/migrations/202612030003_ai_models.sql",
             "supabase/migrations/202612030004_model_integrity.sql",
-            "supabase/migrations/202612030005_model_entitlements.sql"
+            "supabase/migrations/202612030005_model_entitlements.sql",
+            "supabase/migrations/202612030006_bundled_models.sql"
           ];
           for (const file of files) {
             const sql = fs.readFileSync(file, "utf8");
@@ -233,6 +244,18 @@ jobs:
           ]) {
             if (!entitlements.includes(required)) {
               throw new Error("Model entitlement migration is missing required element: " + required);
+            }
+          }
+          const bundled = fs.readFileSync(files[5], "utf8").toLowerCase();
+          for (const required of [
+            "add column if not exists is_bundled",
+            "glide-x2-half.v1.onnx",
+            "compact-general-x4.fp32.onnx",
+            "is_bundled",
+            "get_model_license_claims"
+          ]) {
+            if (!bundled.includes(required)) {
+              throw new Error("Bundled-model migration is missing required element: " + required);
             }
           }
           console.log("Supabase migration structural checks passed.");

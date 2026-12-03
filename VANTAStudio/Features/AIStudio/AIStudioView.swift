@@ -55,6 +55,28 @@ struct AIStudioView: View {
     private var modelLibraryContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                NavigationLink {
+                    AIModelPlaygroundView()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "play.rectangle.on.rectangle")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(VANTATheme.cyan)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("AI Playground").font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(VANTATheme.textPrimary)
+                            Text("Run bundled models on-device").font(.system(size: 11))
+                                .foregroundStyle(VANTATheme.textSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+                    .padding(14)
+                    .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 15))
+                }
+                .buttonStyle(.plain)
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text("AI Model Library")
                         .font(.system(size: 27, weight: .bold, design: .rounded))

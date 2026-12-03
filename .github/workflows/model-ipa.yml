@@ -1,0 +1,196 @@
+name: Process AI Models and Build IPA
+
+on:
+  push:
+    branches: [backend-implementation]
+    paths:
+      - "Archive.zip"
+      - "archive.zip"
+      - "VANTAStudio/**"
+      - "scripts/process-ai-model-archive.py"
+      - "project.yml"
+      - ".github/workflows/model-ipa.yml"
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Xcode build configuration
+        required: true
+        default: Release
+        type: choice
+        options: [Release, Debug]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vanta-model-ipa-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  process-and-build:
+    name: Convert bundled models and build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      BUILD_CONFIGURATION: \${{ inputs.configuration || 'Release' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify model archive and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=""
+          for candidate in Archive.zip archive.zip; do
+            if [[ -s "$candidate" ]]; then archive="$candidate"; break; fi
+          done
+          [[ -n "$archive" ]] || { echo "::error::Archive.zip is missing from this branch."; exit 1; }
+          echo "MODEL_ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "Source archive: $archive ($(stat -f%z "$archive") bytes)"
+          xcodebuild -version
+          python3 --version
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned model conversion dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install "numpy<2" "torch==2.5.1" "onnx==1.17.0" "onnx2torch==1.5.15" "coremltools==8.3.0"
+
+      - name: Extract, validate and convert model archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/process-ai-model-archive.py \
+            --archive "$MODEL_ARCHIVE" \
+            --output VANTAStudio/Resources/AIModels \
+            --report build/model-processing-report.json
+          python3 - <<'PY'
+          import json, pathlib
+          report = json.loads(pathlib.Path("build/model-processing-report.json").read_text())
+          print(f"Models discovered: {report['model_count']}")
+          print(f"Core ML packages validated: {report['converted_count']}")
+          for model in report["models"]:
+              print(f"- {model['id']}: {model['conversion_status']}")
+          PY
+
+      - name: Generate Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          python3 scripts/prepare-assets.py
+          xcodegen generate --spec project.yml
+          [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create the app project."; exit 1; }
+          xcodebuild -project VANTAStudio.xcodeproj -list
+
+      - name: Archive for generic iOS device
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
+          set -o pipefail
+          xcodebuild archive \
+            -project VANTAStudio.xcodeproj \
+            -scheme VANTAStudio \
+            -configuration "$BUILD_CONFIGURATION" \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/model-ipa-archive.log"
+          [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
+            echo "::error::Xcode archive has no Applications directory."
+            exit 1
+          }
+          echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
+
+      - name: Package and verify unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_ROOT="$ARCHIVE_PATH/Products/Applications"
+          APP_PATH="$(find "$APP_ROOT" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          [[ -n "$APP_PATH" ]] || { echo "::error::No app bundle found."; exit 1; }
+          INFO_PLIST="$APP_PATH/Info.plist"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO_PLIST")"
+          [[ -x "$APP_PATH/$EXECUTABLE" ]] || { echo "::error::App executable is missing."; exit 1; }
+
+          MODEL_BUNDLE="$APP_PATH/AIModels"
+          [[ -s "$MODEL_BUNDLE/AIModelManifest.json" ]] || {
+            echo "::error::AI model manifest is missing from the app bundle."
+            exit 1
+          }
+          PACKAGE_COUNT="$(find "$MODEL_BUNDLE/Converted" -maxdepth 1 -type d -name '*.mlpackage' | wc -l | tr -d ' ')"
+          [[ "$PACKAGE_COUNT" -gt 0 ]] || { echo "::error::No converted Core ML model packages were bundled."; exit 1; }
+
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-payload"
+          mkdir -p "$PACKAGE_DIR/Payload"
+          /usr/bin/ditto "$APP_PATH" "$PACKAGE_DIR/Payload/$(basename "$APP_PATH")"
+          OUTPUT="$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$OUTPUT" Payload)
+          /usr/bin/unzip -t "$OUTPUT"
+          shasum -a 256 "$OUTPUT" > "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
+
+          {
+            echo "Product: VANTA STUDIO"
+            echo "Commit: $GITHUB_SHA"
+            echo "Configuration: $BUILD_CONFIGURATION"
+            echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
+            echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
+            echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST")"
+            echo "AI model packages: $PACKAGE_COUNT"
+            echo "Signing: Unsigned, suitable for local sideload/re-signing"
+            cat "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
+          } > "$GITHUB_WORKSPACE/VANTA-STUDIO-build-info.txt"
+
+      - name: Upload IPA and model processing report
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-ai-test-ipa-\${{ github.run_number }}
+          path: |
+            VANTA-STUDIO-unsigned.ipa
+            VANTA-STUDIO-unsigned.ipa.sha256
+            VANTA-STUDIO-build-info.txt
+            build/model-processing-report.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload extracted model packages for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-coreml-models-\${{ github.run_number }}
+          path: VANTAStudio/Resources/AIModels
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload source archive copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-model-source-\${{ github.run_number }}
+          path: \${{ env.MODEL_ARCHIVE }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload Xcode archive log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-model-ipa-log-\${{ github.run_number }}
+          path: \${{ runner.temp }}/model-ipa-archive.log
+          if-no-files-found: ignore
+          retention-days: 7

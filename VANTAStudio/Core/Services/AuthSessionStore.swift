@@ -12,6 +12,7 @@ final class AuthSessionStore: ObservableObject {
 
     @Published private(set) var isSignedIn = false
     @Published private(set) var email: String?
+    @Published private(set) var userID: String?
     @Published private(set) var isConfigured = false
     @Published private(set) var configurationMessage: String?
     @Published private(set) var isPasswordRecoveryPending = false
@@ -53,6 +54,9 @@ final class AuthSessionStore: ObservableObject {
         guard let client else {
             isSignedIn = false
             email = nil
+            userID = nil
+            ModelAccessLicenseStore.shared.clear()
+            BackendAccountStore.shared.clear()
             return
         }
 
@@ -60,9 +64,13 @@ final class AuthSessionStore: ObservableObject {
             let session = try await client.auth.session
             isSignedIn = true
             email = session.user.email
+            userID = session.user.id.uuidString.lowercased()
         } catch {
             isSignedIn = false
             email = nil
+            userID = nil
+            ModelAccessLicenseStore.shared.clear()
+            BackendAccountStore.shared.clear()
         }
     }
 
@@ -136,6 +144,9 @@ final class AuthSessionStore: ObservableObject {
         try await client.auth.signOut()
         isSignedIn = false
         email = nil
+        userID = nil
+        ModelAccessLicenseStore.shared.clear()
+        BackendAccountStore.shared.clear()
         UserDefaults.standard.removeObject(forKey: "vanta.auth.passwordRecoveryPending")
         isPasswordRecoveryPending = false
     }

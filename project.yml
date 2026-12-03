@@ -24,6 +24,9 @@ targets:
     dependencies:
       - package: Supabase
         product: Supabase
+    resources:
+      - path: VANTAStudio/Resources/AIModels
+        type: folder
     sources:
       - path: VANTAStudio
     info:
@@ -33,6 +36,7 @@ targets:
         VANTA_SUPABASE_URL: "$(VANTA_SUPABASE_URL)"
         VANTA_SUPABASE_ANON_KEY: "$(VANTA_SUPABASE_ANON_KEY)"
         VANTA_API_BASE_URL: "$(VANTA_API_BASE_URL)"
+        VANTA_MODEL_LICENSE_PUBLIC_KEY: "$(VANTA_MODEL_LICENSE_PUBLIC_KEY)"
         CFBundleURLTypes:
           - CFBundleURLName: "com.vantastudio.app.auth"
             CFBundleURLSchemes:
@@ -79,6 +83,7 @@ targets:
         VANTA_SUPABASE_URL: ""
         VANTA_SUPABASE_ANON_KEY: ""
         VANTA_API_BASE_URL: ""
+        VANTA_MODEL_LICENSE_PUBLIC_KEY: ""
   VANTAStudioTests:
     type: bundle.unit-test
     platform: iOS

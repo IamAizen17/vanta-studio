@@ -46,10 +46,14 @@ struct RootView: View {
         }
         .task {
             await AuthSessionStore.shared.refreshSessionState()
+            await BackendAccountStore.shared.refresh()
         }
         .onChange(of: scenePhase) { phase in
             guard phase == .active else { return }
-            Task { await AuthSessionStore.shared.refreshSessionState() }
+            Task {
+                await AuthSessionStore.shared.refreshSessionState()
+                await BackendAccountStore.shared.refresh()
+            }
         }
     }
 

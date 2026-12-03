@@ -5,7 +5,12 @@ import UIKit
 struct SettingsView: View {
     @State private var isClearHistoryConfirmationPresented = false
     @State private var historyAlertMessage: String?
+    @State private var versionTapCount = 0
+    @State private var versionTapWindowStart = Date()
+    @State private var developerUnlockMessage: String?
+    @AppStorage("vanta.developerTools.unlocked") private var developerToolsUnlocked = false
     @ObservedObject private var auth = AuthSessionStore.shared
+    @ObservedObject private var account = BackendAccountStore.shared
 
     var body: some View {
         List {
@@ -18,6 +23,25 @@ struct SettingsView: View {
                 LabeledContent("Status", value: auth.isSignedIn ? "Signed in" : "Not signed in")
                 if let email = auth.email {
                     LabeledContent("Email", value: email)
+                }
+                if auth.isSignedIn {
+                    NavigationLink {
+                        ProfileView()
+                    } label: {
+                        Label("Profile", systemImage: "person.text.rectangle")
+                    }
+                }
+                NavigationLink {
+                    PremiumView()
+                } label: {
+                    Label("Premium", systemImage: "crown")
+                }
+                if auth.isSignedIn && account.isAdmin {
+                    NavigationLink {
+                        AdminPanelView()
+                    } label: {
+                        Label("Admin Panel", systemImage: "lock.shield")
+                    }
                 }
             } header: {
                 Text("Account")
@@ -47,7 +71,20 @@ struct SettingsView: View {
                 Text("Found a problem? Send a report with reproduction steps and device diagnostics.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
-                LabeledContent("Version", value: AppVersion.display)
+                Button {
+                    handleVersionTap()
+                } label: {
+                    LabeledContent("Version", value: AppVersion.display)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Tap seven times to unlock Developer Tools.")
+                if developerToolsUnlocked {
+                    NavigationLink {
+                        DeveloperToolsView()
+                    } label: {
+                        Label("Developer Tools", systemImage: "wrench.and.screwdriver")
+                    }
+                }
                 LabeledContent("Platform", value: "iOS")
                 LabeledContent("Local library", value: "On device")
             } header: {
@@ -79,6 +116,18 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await auth.refreshSessionState()
+            await account.refresh()
+        }
+        .onChange(of: auth.isSignedIn) { _ in
+            Task { await account.refresh() }
+        }
+        .alert("Developer Tools", isPresented: Binding(
+            get: { developerUnlockMessage != nil },
+            set: { if !$0 { developerUnlockMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { developerUnlockMessage = nil }
+        } message: {
+            Text(developerUnlockMessage ?? "")
         }
         .confirmationDialog(
             "Clear compression history?",
@@ -106,6 +155,20 @@ struct SettingsView: View {
             Button("OK", role: .cancel) { historyAlertMessage = nil }
         } message: {
             Text(historyAlertMessage ?? "")
+        }
+    }
+    private func handleVersionTap() {
+        guard !developerToolsUnlocked else { return }
+        let now = Date()
+        if now.timeIntervalSince(versionTapWindowStart) > 3 {
+            versionTapCount = 0
+            versionTapWindowStart = now
+        }
+        versionTapCount += 1
+        if versionTapCount >= 7 {
+            developerToolsUnlocked = true
+            versionTapCount = 0
+            developerUnlockMessage = "Developer Tools are now available in Settings."
         }
     }
 }
@@ -772,6 +835,9 @@ struct LicensesView: View {
     private let appleFrameworks = [
         "AVFoundation",
         "AVKit",
+        "CoreImage",
+        "CoreML",
+        "CoreVideo",
         "Combine",
         "Darwin",
         "Foundation",
@@ -805,6 +871,11 @@ struct LicensesView: View {
                 }
                 licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
                     Text("VANTA uses the Supabase Swift SDK for account authentication and secure session management. Review its license and third-party notices in the upstream Supabase Swift repository.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                }
+                licenseCard(title: "Bundled AI models", symbol: "cpu") {
+                    Text("The current beta bundles user-supplied ONNX model files converted to Core ML packages during the iOS build. Individual model-weight licences and redistribution permissions must be verified before public distribution.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
