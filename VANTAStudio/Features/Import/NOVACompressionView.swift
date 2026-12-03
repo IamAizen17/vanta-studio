@@ -22,6 +22,7 @@ final class NOVACompressionViewModel: ObservableObject {
     @Published var useCustomVideoBitrate = false
     @Published var customVideoBitrateMbps = 8.0
     @Published var includeAudio = true
+    @Published var useCustomAudioBitrate = false
     @Published var audioBitrateKbps = 192.0
     let availableVideoCodecs: [EngineVideoCodec]
     @Published private(set) var progress = 0.0
@@ -151,9 +152,13 @@ final class NOVACompressionViewModel: ObservableObject {
 
         let audioBitrate: Int?
         if includeAudio && !inspection.audioTracks.isEmpty {
-            let selectedAudioBitrate = Int((audioBitrateKbps * 1_000).rounded())
-            guard (64_000...320_000).contains(selectedAudioBitrate) else { return nil }
-            audioBitrate = selectedAudioBitrate
+            if useCustomAudioBitrate {
+                let selectedAudioBitrate = Int((audioBitrateKbps * 1_000).rounded())
+                guard (64_000...320_000).contains(selectedAudioBitrate) else { return nil }
+                audioBitrate = selectedAudioBitrate
+            } else {
+                audioBitrate = basePlan.audioBitrate
+            }
         } else {
             audioBitrate = nil
         }
@@ -673,6 +678,12 @@ struct NOVACompressionView: View {
                         .disabled(model.isRunning || model.inspection.audioTracks.isEmpty)
 
                     if model.includeAudio && !model.inspection.audioTracks.isEmpty {
+                        Toggle("Override AAC audio bitrate", isOn: $model.useCustomAudioBitrate)
+                            .font(.system(size: 12, weight: .medium))
+                            .disabled(model.isRunning)
+                    }
+
+                    if model.includeAudio && model.useCustomAudioBitrate && !model.inspection.audioTracks.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text("AAC audio bitrate")
