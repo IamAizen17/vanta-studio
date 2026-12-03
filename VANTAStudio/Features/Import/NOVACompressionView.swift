@@ -71,7 +71,10 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     var canSelectFFmpeg: Bool {
-        ffmpegCapabilities?.supportedVideoCodecs.isEmpty == false
+        guard let ffmpegCapabilities, !ffmpegCapabilities.supportedVideoCodecs.isEmpty else {
+            return false
+        }
+        return !includeAudio || ffmpegCapabilities.supportedAudioModes.contains(.aac)
     }
 
     var availableExecutionModes: [EncoderExecutionMode] {
@@ -194,6 +197,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
     func start() {
         guard !isRunning,
+              (selectedEngine != .ffmpeg || canSelectFFmpeg),
               availableVideoCodecsForSelectedPreset.contains(videoCodec),
               presetConstraintWarning == nil,
               let plan else { return }
@@ -676,13 +680,17 @@ struct NOVACompressionView: View {
         VANTACard {
             DisclosureGroup(isExpanded: $model.isAdvancedExpanded) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker("Encoder mode", selection: $model.encoderMode) {
-                        ForEach(model.availableExecutionModes, id: \.self) { mode in
-                            Text(mode.rawValue.capitalized).tag(mode)
+                    if model.availableExecutionModes.count > 1 {
+                        Picker("Encoder mode", selection: $model.encoderMode) {
+                            ForEach(model.availableExecutionModes, id: \.self) { mode in
+                                Text(mode.rawValue.capitalized).tag(mode)
+                            }
                         }
+                        .pickerStyle(.menu)
+                        .disabled(model.isRunning)
+                    } else {
+                        LabeledContent("Encoder mode", value: model.encoderMode.rawValue.capitalized)
                     }
-                    .pickerStyle(.menu)
-                    .disabled(model.isRunning || model.availableExecutionModes.count < 2)
 
                     Toggle("Override video bitrate", isOn: $model.useCustomVideoBitrate)
                         .font(.system(size: 12, weight: .medium))
@@ -707,7 +715,11 @@ struct NOVACompressionView: View {
 
                     Toggle("Include source audio", isOn: $model.includeAudio)
                         .font(.system(size: 12, weight: .medium))
-                        .disabled(model.isRunning || model.inspection.audioTracks.isEmpty)
+                        .disabled(
+                            model.isRunning ||
+                            model.inspection.audioTracks.isEmpty ||
+                            (model.selectedEngine == .ffmpeg && model.ffmpegCapabilities?.supportedAudioModes.contains(.aac) != true)
+                        )
 
                     if model.includeAudio && !model.inspection.audioTracks.isEmpty {
                         Toggle("Override AAC audio bitrate", isOn: $model.useCustomAudioBitrate)
