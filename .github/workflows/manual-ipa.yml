@@ -32,7 +32,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     name: Archive and package unsigned IPA
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 180
     env:
       BUILD_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
     steps:
@@ -61,8 +61,8 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create VANTAStudio.xcodeproj."; exit 1; }
-          if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
-          pod install --repo-update
+          bash scripts/build-onnxruntime-ios.sh
+          pod install
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create VANTAStudio.xcworkspace."; exit 1; }
 
       - name: Record toolchain
