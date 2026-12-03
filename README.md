@@ -57,7 +57,7 @@ Features are planned until implemented and verified. AI and Cloud Render must no
 - Standard presets.
 - Advertisements.
 - Basic customisation.
-- Standard/free AI models when available.
+- AI enhancement is deferred from the current beta.
 
 **Premium**
 - Ad-free experience.
