@@ -37,6 +37,8 @@ jobs:
             VANTAStudio/Core/Services/BackgroundProcessingCoordinator.swift
             VANTAStudio/Core/Services/EncodingJobRecoveryStore.swift
             VANTAStudio/Core/DesignSystem/VANTABrandMotion.swift
+            VANTAStudio/Core/Engine/FFmpegEngine.swift
+            VANTAStudio/FFmpegBridge.h VANTAStudio/FFmpegBridge.m
             scripts/prepare-assets.py scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
@@ -62,6 +64,7 @@ jobs:
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
+          abort("FFmpeg bridge header is not configured") unless spec.dig("targets", "VANTAStudio", "settings", "base", "SWIFT_OBJC_BRIDGING_HEADER") == "VANTAStudio/FFmpegBridge.h"
           app_sources = spec.dig("targets", "VANTAStudio", "sources") || []
           excludes = app_sources.flat_map { |source| source["excludes"] || [] }
           abort("AI runtime must remain excluded from the app target") unless excludes.include?("Core/Services/AIModelProcessingService.swift")
