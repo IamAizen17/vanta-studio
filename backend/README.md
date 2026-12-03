@@ -8,8 +8,11 @@ This directory is the root of the separate Vercel backend project. Link the repo
 |---|---|---|---|
 | GET | `/api/v1/health` | Public | Liveness check. |
 | GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
+| PATCH | `/api/v1/me` | Supabase bearer token | Updates only the caller's display name and HTTPS avatar URL. |
+| POST | `/api/v1/activity` | Supabase bearer token | Records at most one authenticated active-user event per UTC day. |
 | GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
 | GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, subscription and recorded usage-event metrics for the last 30 days. |
+| GET | `/api/v1/admin/audit` | Supabase bearer token + database admin role | Returns paginated administrative audit records. |
 
 Protected requests use:
 
@@ -23,7 +26,7 @@ Responses use JSON, `Cache-Control: no-store`, and stable error codes. Authentic
 
 ## Supabase schema
 
-The initial migration is in `supabase/migrations/`. It creates:
+The migrations are in `supabase/migrations/`. They create:
 
 - `profiles`: one profile per Auth user; role defaults to `user`.
 - `subscriptions`: one subscription/entitlement record per user, defaulting to the Free plan.
@@ -33,6 +36,9 @@ The initial migration is in `supabase/migrations/`. It creates:
 - Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
 - Auth triggers that provision profiles and Free subscription rows for new accounts, backfill existing Auth users, and keep profile email synchronized.
 - `admin_overview(actor_id)`: aggregate analytics function executable only by the server's `service_role`; it independently verifies the actor's database role.
+- `record_app_activity(actor_id)`: idempotent daily activity event used for active-account analytics; the actor ID is always taken from the verified Supabase session.
+- `admin_audit_page(actor_id, page_size, page_offset)`: bounded, paginated audit read function with an independent SQL admin check.
+- A partial unique index that prevents duplicate daily active-user events.
 
 ### Apply the migration
 
