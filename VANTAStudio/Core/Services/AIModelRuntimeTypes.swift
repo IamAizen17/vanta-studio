@@ -10,6 +10,7 @@ enum AIModelSourceFormat: String, CaseIterable, Sendable {
     case pte
     case pt
     case pth
+    case pytorch
     case safetensors
     case tflite
     case gguf
