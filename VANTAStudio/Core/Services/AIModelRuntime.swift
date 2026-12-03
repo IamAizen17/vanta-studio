@@ -163,7 +163,7 @@ struct CoreMLRuntimeBackend: AIModelRuntimeBackend {
             if FileManager.default.fileExists(atPath: destination.path) {
                 compiledURL = destination
             } else {
-                let temporary = try MLModel.compileModel(at: descriptor.fileURL)
+                let temporary = try await MLModel.compileModel(at: descriptor.fileURL)
                 do {
                     try FileManager.default.moveItem(at: temporary, to: destination)
                     compiledURL = destination
@@ -233,7 +233,7 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
         }
 
         let provider = try MLDictionaryFeatureProvider(dictionary: features)
-        let prediction = try model.prediction(from: provider)
+        let prediction = try await model.prediction(from: provider)
         guard let pixelBuffer = prediction.featureValue(for: imageOutputName)?.imageBufferValue else {
             throw AIModelRuntimeError.incompatibleModelOutput
         }
