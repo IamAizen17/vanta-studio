@@ -96,7 +96,8 @@ jobs:
             echo "Found $file"
           done
           python3 scripts/prepare-assets.py --check
-          python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py\n          bash -n scripts/build-onnxruntime-ios.sh
+          python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py
+          bash -n scripts/build-onnxruntime-ios.sh
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
