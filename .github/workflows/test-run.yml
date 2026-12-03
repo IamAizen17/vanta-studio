@@ -39,6 +39,7 @@ jobs:
             VANTAStudio/Core/DesignSystem/VANTABrandMotion.swift
             VANTAStudio/Core/Engine/FFmpegEngine.swift
             VANTAStudio/FFmpegBridge.h VANTAStudio/FFmpegBridge.m
+            VANTAStudioTests/EncodingRecoveryTests.swift
             scripts/prepare-assets.py scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
