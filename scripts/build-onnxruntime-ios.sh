@@ -10,7 +10,7 @@ if ! command -v cmake >/dev/null 2>&1; then brew install cmake; fi
 if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
 if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
 
-if [[ ! -d "$ORT_SOURCE/.git" ]]; then
+if ! git -C "$ORT_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git clone --recursive --depth 1 --branch "$ORT_TAG" \
     https://github.com/microsoft/onnxruntime.git "$ORT_SOURCE"
 fi
