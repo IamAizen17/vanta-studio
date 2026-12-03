@@ -125,7 +125,7 @@ struct HomeView: View {
             brandGlow = true
         }
         .animation(
-            reduceMotion ? nil : .easeInOut(duration: 2.2).repeatForever(autoreverses: true),
+            reduceMotion ? nil : VANTATheme.motionBrandPulse,
             value: brandGlow
         )
         .accessibilityElement(children: .combine)
