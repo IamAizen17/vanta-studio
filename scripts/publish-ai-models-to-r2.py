@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish validated ORT model files to private R2 and update Supabase catalogue rows."""
+"""Publish validated original ONNX models to private R2 and update Supabase."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import json
 import os
 import pathlib
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import boto3
@@ -24,9 +25,9 @@ def digest(path: pathlib.Path) -> str:
 
 
 def update_catalogue(base_url: str, service_key: str, model_id: str, payload: dict) -> None:
-    url = f"{base_url.rstrip('/')}/rest/v1/ai_models?id=eq.{model_id}"
+    query = urllib.parse.urlencode({"id": f"eq.{model_id}"})
     request = urllib.request.Request(
-        url,
+        f"{base_url.rstrip('/')}/rest/v1/ai_models?{query}",
         data=json.dumps(payload).encode("utf-8"),
         method="PATCH",
         headers={
@@ -51,8 +52,7 @@ def update_catalogue(base_url: str, service_key: str, model_id: str, payload: di
 def main() -> None:
     manifest_path = ROOT / "AIModels/AIModelManifest.json"
     if not manifest_path.is_file():
-        raise SystemExit("AIModelManifest.json is missing. Run the model conversion step first.")
-
+        raise SystemExit("AIModelManifest.json is missing. Run model validation first.")
     required = [
         "R2_ACCOUNT_ID",
         "R2_PUBLISH_ACCESS_KEY_ID",
@@ -72,28 +72,28 @@ def main() -> None:
         aws_secret_access_key=os.environ["R2_PUBLISH_SECRET_ACCESS_KEY"],
         region_name="auto",
     )
-
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     published = 0
     for model in manifest["models"]:
         runtime_file = model.get("runtime_file")
-        if not runtime_file:
-            print(f"Skipping {model['id']}: no ORT runtime file.")
+        if not runtime_file or model.get("runtime_format") != "onnx":
+            print(f"Skipping {model['id']}: no supported ONNX runtime artifact.")
             continue
         path = (manifest_path.parent / runtime_file).resolve()
-        if manifest_path.parent.resolve() not in path.parents or not path.is_file() or path.suffix != ".ort":
-            raise RuntimeError(f"Invalid ORT model path for {model['id']}.")
-
-        file_name = f"{model['id']}.v1.ort"
-        key = f"models/ort/{model['id']}/v1/{file_name}"
+        if manifest_path.parent.resolve() not in path.parents or not path.is_file() or path.suffix != ".onnx":
+            raise RuntimeError(f"Invalid ONNX model path for {model['id']}.")
+        file_name = model["source_file_name"]
+        key = f"models/onnx/{model['id']}/v1/{file_name}"
         size = path.stat().st_size
         checksum = digest(path)
+        if size != model["runtime_size_bytes"] or checksum != model["runtime_sha256"]:
+            raise RuntimeError(f"Model integrity changed after validation: {model['id']}.")
         client.upload_file(
             str(path),
             bucket,
             key,
             ExtraArgs={
-                "ContentType": "application/octet-stream",
+                "ContentType": "application/onnx",
                 "Metadata": {
                     "model-id": model["id"],
                     "model-version": "1",
@@ -107,7 +107,7 @@ def main() -> None:
             model["id"],
             {
                 "file_name": file_name,
-                "format": "ort",
+                "format": "onnx",
                 "version": "1",
                 "storage_bucket": bucket,
                 "storage_key": key,
@@ -120,8 +120,7 @@ def main() -> None:
         )
         published += 1
         print(f"Published {model['id']}: {size} bytes, sha256={checksum}, key={key}")
-
-    print(f"Published and enabled {published} ORT model(s) in the private R2 catalogue.")
+    print(f"Published and enabled {published} original ONNX model(s) in the private R2 catalogue.")
 
 
 if __name__ == "__main__":
