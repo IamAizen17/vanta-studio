@@ -102,7 +102,8 @@ final class AIModelRuntimeRegistry {
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
-        try await backend(for: descriptor).load(descriptor)
+        let selectedBackend = try backend(for: descriptor)
+        return try await selectedBackend.load(descriptor)
     }
 }
 
