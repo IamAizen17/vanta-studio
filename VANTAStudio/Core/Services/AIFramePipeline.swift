@@ -39,7 +39,7 @@ final class AIFramePipeline {
         hasher.update(data: Data((modelID + ":" + version + ":").utf8))
         for frame in frames {
             guard let provider = frame.dataProvider,
-                  let providerData = CGDataProviderCopyData(provider) else {
+                  let providerData = provider.data else {
                 return nil
             }
             hasher.update(data: Data("\(frame.width)x\(frame.height):".utf8))
