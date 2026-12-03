@@ -82,6 +82,7 @@ final class AIModelRuntimeRegistry {
     static let shared = AIModelRuntimeRegistry()
 
     private var backends: [AIModelRuntimeEngine: any AIModelRuntimeBackend] = [:]
+    private var sessions: [String: any AIModelInferenceSession] = [:]
 
     private init() {
         register(CoreMLRuntimeBackend())
@@ -102,8 +103,18 @@ final class AIModelRuntimeRegistry {
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
+        let cacheKey = descriptor.id + ":" + descriptor.version + ":" + descriptor.runtimeEngine.rawValue
+        if let cached = sessions[cacheKey] {
+            return cached
+        }
         let selectedBackend = try backend(for: descriptor)
-        return try await selectedBackend.load(descriptor)
+        let session = try await selectedBackend.load(descriptor)
+        sessions[cacheKey] = session
+        return session
+    }
+
+    func releaseSessions() {
+        sessions.removeAll()
     }
 }
 
