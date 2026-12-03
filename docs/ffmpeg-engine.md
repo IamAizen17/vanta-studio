@@ -6,7 +6,7 @@ Vanta Studio uses FFmpegKitNext v9.0.2 as its native FFmpeg integration. The ups
 
 ## Build configuration
 
-The dedicated workflow runs on GitHub's `macos-26` arm64 image and verifies that Xcode 26 or newer is selected before starting the upstream build. It:
+The dedicated workflow runs on GitHub's `macos-26` arm64 image and verifies that Xcode 26 or newer is selected before starting the upstream build. Nix compilation is limited to four build cores to constrain resource use on the hosted runner. It:
 - builds against the iOS 16.0 deployment target
 - includes arm64 device and arm64 simulator slices
 - enables the iOS VideoToolbox integration
