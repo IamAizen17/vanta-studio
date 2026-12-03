@@ -223,7 +223,7 @@ struct DeveloperToolsView: View {
         List {
             Section("Processing") {
                 LabeledContent("Recoverable jobs", value: recoverableJobCount.formatted())
-                Text("Interrupted jobs are retained in the local recovery journal. The current beta can identify interrupted jobs, but does not yet offer one-tap retry.")
+                Text("Interrupted jobs are retained in the local recovery journal. Open Queue, select Recovery and retry the job from the beginning.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textSecondary)
                 Button("Refresh processing diagnostics") {
