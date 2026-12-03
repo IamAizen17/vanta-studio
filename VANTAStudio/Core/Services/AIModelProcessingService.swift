@@ -15,6 +15,7 @@ struct BundledAIModel: Decodable, Identifiable {
     let runtimeFile: String?
     let conversionStatus: String
     let sourceFormat: String?
+    let runtimeFormat: String?
     let runtimeEngine: String?
     let version: String?
     let inputMetadata: [ModelTensorMetadata]
@@ -79,7 +80,8 @@ final class AIModelProcessingService: ObservableObject {
                     displayName: installed.displayName,
                     runtimeFile: nil,
                     conversionStatus: "downloaded",
-                    sourceFormat: installed.format,
+                    sourceFormat: installed.sourceFormat ?? installed.format,
+                    runtimeFormat: installed.format,
                     runtimeEngine: installed.runtimeEngine,
                     version: installed.version,
                     inputMetadata: bundled?.inputMetadata ?? [],
@@ -136,13 +138,17 @@ final class AIModelProcessingService: ObservableObject {
             } else {
                 throw AIModelProcessingError.modelNotBundled
             }
-            guard let format = AIModelSourceFormat(rawValue: modelURL.pathExtension) else {
+            guard
+                let sourceFormat = descriptor.sourceFormat.flatMap(AIModelSourceFormat.init(rawValue:)),
+                let runtimeFormat = AIModelSourceFormat(rawValue: modelURL.pathExtension)
+            else {
                 throw AIModelProcessingError.unsupportedRuntime
             }
             let runtimeDescriptor = AIModelRuntimeDescriptor(
                 id: descriptor.id,
                 version: descriptor.version ?? "1",
-                sourceFormat: format,
+                sourceFormat: sourceFormat,
+                runtimeFormat: runtimeFormat,
                 runtimeEngine: .coreML,
                 fileURL: modelURL
             )
