@@ -84,6 +84,11 @@ actor FFmpegEngine: EncodingEngine {
         scheduledJobIDs.insert(jobID)
     }
 
+    func discardPreparation(jobID: UUID) {
+        scheduledJobIDs.remove(jobID)
+        cancelledJobIDs.remove(jobID)
+    }
+
     func encode(
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
