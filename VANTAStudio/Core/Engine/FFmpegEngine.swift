@@ -36,6 +36,8 @@ enum FFmpegEngineError: LocalizedError, Sendable {
 actor FFmpegEngine: EncodingEngine {
     private let fileManager = FileManager.default
     private var activeJobIDs = Set<UUID>()
+    private var scheduledJobIDs = Set<UUID>()
+    private var cancelledJobIDs = Set<UUID>()
 
     func capabilities() async throws -> EngineCapabilities {
         guard VANTAFFmpegBridge.isAvailable() else {
@@ -78,6 +80,10 @@ actor FFmpegEngine: EncodingEngine {
         )
     }
 
+    func prepare(jobID: UUID) {
+        scheduledJobIDs.insert(jobID)
+    }
+
     func encode(
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
@@ -86,10 +92,19 @@ actor FFmpegEngine: EncodingEngine {
             throw FFmpegEngineError.runtimeUnavailable
         }
         guard activeJobIDs.isEmpty else {
+            scheduledJobIDs.remove(request.jobID)
             throw FFmpegEngineError.engineBusy
         }
         activeJobIDs.insert(request.jobID)
-        defer { activeJobIDs.remove(request.jobID) }
+        scheduledJobIDs.insert(request.jobID)
+        defer {
+            activeJobIDs.remove(request.jobID)
+            scheduledJobIDs.remove(request.jobID)
+            cancelledJobIDs.remove(request.jobID)
+        }
+        if cancelledJobIDs.remove(request.jobID) != nil {
+            throw CancellationError()
+        }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
               fileManager.fileExists(atPath: request.inputURL.path),
@@ -219,6 +234,8 @@ actor FFmpegEngine: EncodingEngine {
     }
 
     func cancel(jobID: UUID) async {
+        guard scheduledJobIDs.contains(jobID) else { return }
+        cancelledJobIDs.insert(jobID)
         VANTAFFmpegBridge.cancelJob(jobID.uuidString)
     }
 
