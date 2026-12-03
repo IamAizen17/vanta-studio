@@ -98,6 +98,16 @@ struct RootView: View {
                             .accessibilityLabel("Profile and account")
                         }
                     }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink {
+                                ProfileView()
+                            } label: {
+                                ProfileAvatarIcon()
+                            }
+                            .accessibilityLabel("Profile and account")
+                        }
+                    }
                 }
             } else {
                 VStack(spacing: 0) {
