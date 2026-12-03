@@ -88,6 +88,16 @@ struct RootView: View {
                         destination(for: selectedTab)
                     }
                     .id(navigationResetID)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink {
+                                ProfileView()
+                            } label: {
+                                ProfileAvatarIcon()
+                            }
+                            .accessibilityLabel("Profile and account")
+                        }
+                    }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -133,6 +143,40 @@ struct RootView: View {
         case .settings:
             SettingsView()
         }
+    }
+}
+
+private struct ProfileAvatarIcon: View {
+    @ObservedObject private var auth = AuthSessionStore.shared
+    @ObservedObject private var account = BackendAccountStore.shared
+
+    var body: some View {
+        Group {
+            if auth.isSignedIn,
+               let rawURL = account.profile?.avatarURL,
+               let url = URL(string: rawURL),
+               url.scheme == "https" {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: 32, height: 32)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(VANTATheme.border, lineWidth: 1))
+    }
+
+    private var fallback: some View {
+        Image(systemName: auth.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle")
+            .font(.system(size: 27, weight: .regular))
+            .foregroundStyle(VANTATheme.cyan)
+            .frame(width: 32, height: 32)
     }
 }
 
