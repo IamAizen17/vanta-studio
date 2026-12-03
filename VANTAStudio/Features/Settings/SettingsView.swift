@@ -157,7 +157,8 @@ struct SettingsView: View {
 
     private func refreshRecoveryCount() async {
         do {
-            recoverableJobCount = try await EncodingJobRecoveryStore.shared.recoverableJobs().count
+            let records = try await EncodingJobRecoveryStore.shared.recoverableJobs()
+            recoverableJobCount = records.count
         } catch {
             recoveryAlertMessage = "Could not load recovery entries: \(error.localizedDescription)"
         }
