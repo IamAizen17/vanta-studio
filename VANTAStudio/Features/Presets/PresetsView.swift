@@ -28,7 +28,7 @@ struct PresetsView: View {
                 VStack(spacing: 12) {
                     ForEach(visiblePresets) { preset in
                         presetCard(preset)
-                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
             }
