@@ -25,8 +25,8 @@ enum FFmpegEngineError: LocalizedError, Sendable {
             return "The source or destination file location is invalid."
         case .outputAlreadyExists:
             return "A file already exists at the selected export location."
-        case .executionFailed(let detail):
-            return detail.isEmpty ? "The video could not be encoded." : detail
+        case .executionFailed:
+            return "The video could not be encoded. Try another output profile or source file."
         case .outputVerificationFailed:
             return "The export did not pass media verification."
         }
