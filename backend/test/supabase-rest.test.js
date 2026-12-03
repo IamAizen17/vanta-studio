@@ -98,3 +98,35 @@ test("admin RPC uses a server-only service role and JSON POST body", async () =>
     else process.env.SUPABASE_SERVICE_ROLE_KEY = previous;
   }
 });
+
+test("user REST mutations send JSON with the caller's bearer token", async () => {
+  const previousURL = process.env.SUPABASE_URL;
+  const previousAnonKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = "https://project.supabase.co";
+  process.env.SUPABASE_ANON_KEY = "anon-key";
+  try {
+    const result = await supabaseUserRequest(
+      "user-access-token",
+      "profiles",
+      { id: "eq.user-1", select: "id,display_name" },
+      "PATCH",
+      async (url, options) => {
+        assert.equal(new URL(url).pathname, "/rest/v1/profiles");
+        assert.equal(options.method, "PATCH");
+        assert.equal(options.headers.Authorization, "Bearer user-access-token");
+        assert.equal(options.headers.Prefer, "return=representation");
+        assert.equal(options.headers["Content-Type"], "application/json");
+        assert.deepEqual(JSON.parse(options.body), { display_name: "Updated" });
+        return new Response(JSON.stringify([{ id: "user-1", display_name: "Updated" }]), { status: 200 });
+      },
+      { display_name: "Updated" }
+    );
+    assert.equal(result.ok, true);
+    assert.equal(result.data[0].display_name, "Updated");
+  } finally {
+    if (previousURL === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousURL;
+    if (previousAnonKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousAnonKey;
+  }
+});
