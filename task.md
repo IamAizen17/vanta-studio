@@ -568,3 +568,17 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added a paginated admin audit read endpoint. The SQL function independently checks the actor's database admin role and clamps page size/offset.
 - Added migration `202612030002_account_activity.sql` and extended CI to check both migration files, backend route syntax and the test suite.
 - External setup remains intentionally separate: no production Supabase credentials, Vercel deployment, OAuth provider secrets, Resend SMTP, payment provider, storage bucket or worker credentials are present in this repository.
+
+
+
+### 2026-12-03 — Supabase authentication and private AI model downloads
+
+- Added the Supabase Swift client to the iOS target with Keychain-backed session persistence, native Sign in with Apple, Google OAuth, email/password sign-in and signup, email confirmation redirects, password recovery and sign-out.
+- Added the Account screen and Settings account entry. AI Studio now requires an authenticated session; local import, NOVA compression, export and library workflows remain available without login.
+- Added an iOS model catalogue/download manager. It requests an authenticated download authorization from Vercel, downloads the ONNX binary directly from private Cloudflare R2, validates the expected file metadata, byte size and SHA-256 checksum, then installs the verified file in Application Support.
+- Added the initial private model catalogue for `Glide-x2-half.v1.onnx` (frame interpolation, FP16, 2x) and `Compact-general-x4.fp32.onnx` (upscaling, FP32, 4x). Both remain unavailable until the owner uploads the binaries and publishes their exact size and SHA-256 metadata.
+- Added migration `202612030003_ai_models.sql` for the catalogue, download audit and server-only entitlement RPC, plus migration `202612030004_model_integrity.sql` to prevent enabling models without size/checksum metadata.
+- Added five-minute R2 SigV4 signed download URLs. Model authorization and Pro checks are performed by PostgreSQL; service-role and R2 credentials remain server-only.
+- Added the `vanta://auth-callback` redirect and XcodeGen build settings for the Supabase URL, publishable key and Vercel API base URL.
+- Cloud rendering, payment processing and on-device ONNX inference are not part of this implementation. Downloading a model does not enable AI processing until the inference pipeline is separately implemented and validated.
+- External setup remains pending: Supabase project/provider configuration, Vercel deployment and environment variables, private R2 bucket credentials, and the two ONNX binaries. Current-head iOS simulator CI is pending; do not treat the implementation as deployment-ready until CI and live provider configuration are verified.
