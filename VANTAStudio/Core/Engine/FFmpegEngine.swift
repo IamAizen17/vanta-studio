@@ -94,6 +94,8 @@ actor FFmpegEngine: EncodingEngine {
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws -> EncodingOutput {
         guard VANTAFFmpegBridge.isAvailable() else {
+            scheduledJobIDs.remove(request.jobID)
+            cancelledJobIDs.remove(request.jobID)
             throw FFmpegEngineError.runtimeUnavailable
         }
         guard activeJobIDs.isEmpty else {
