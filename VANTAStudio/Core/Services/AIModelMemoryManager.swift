@@ -82,7 +82,7 @@ final class AIModelMemoryManager {
         cache.removeAllObjects()
         setCacheLimit(bytes: 16 * 1024 * 1024)
         Task { @MainActor in
-            AIModelRuntimeRegistry.shared.releaseSessions()
+            await AIModelRuntimeRegistry.shared.releaseSessions()
         }
     }
 
