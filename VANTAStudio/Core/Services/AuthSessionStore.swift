@@ -126,7 +126,7 @@ final class AuthSessionStore: ObservableObject {
 
     func updatePassword(_ password: String) async throws {
         guard let client else { throw AuthSessionError.notConfigured }
-        try await client.auth.updateUser(user: UserAttributes(password: password))
+        try await client.auth.update(user: UserAttributes(password: password))
         UserDefaults.standard.removeObject(forKey: "vanta.auth.passwordRecoveryPending")
         isPasswordRecoveryPending = false
     }
