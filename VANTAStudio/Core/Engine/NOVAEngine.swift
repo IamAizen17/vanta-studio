@@ -142,12 +142,16 @@ actor NOVAEngine: EncodingEngine {
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws -> EncodingOutput {
         guard request.configuration.encoderMode == .automatic else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.unsupportedExecutionMode
         }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
               request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
               request.outputURL.pathExtension.lowercased() == "mp4" else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.invalidInputOrOutputURL
         }
         guard !isEncoding else {
