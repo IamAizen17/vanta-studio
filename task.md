@@ -3,10 +3,10 @@
 This file is the working handoff and progress ledger for humans and AI coding agents.
 
 **Product:** VANTA STUDIO  
-**Target version:** Beta 0.1.0  
-**Current phase:** Core compression stabilization, Supabase Auth and account integration  
-**Working PR:** test flight  
-**Working branch:** `test-flight`
+**Target version:** Beta 0.1.3  
+**Current phase:** UI polish, advanced encoder, FFmpeg Engine A build and local processing recovery  
+**Working PR:** UI and encoder 0.1.3 (PR creation pending)  
+**Working branch:** `ui-encoder-013`
 
 ## Status definitions
 
@@ -18,6 +18,17 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 - **Deferred:** Intentionally moved out of current scope.
 
 Creating files is not sufficient to mark a task Done.
+
+## Current milestone — Beta 0.1.3 UI and encoding
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| UI-013 | Onboarding and brand motion | In Progress | Animated Vanta mark, clearer onboarding copy, shared motion tokens, Reduce Motion support and smoother preset/dock transitions compile and pass current-head simulator tests. |
+| UI-014 | Developer Tools toggle | In Progress | Seven version-row taps show Developer Tools; repeating the same gesture hides them. |
+| ENG-014 | Advanced encoder controls | In Progress | User-selected video bitrate and AAC bitrate/audio inclusion are validated, reflected in estimates and passed to the active engine. |
+| ENG-015 | FFmpeg Engine A | In Progress | Build pinned FFmpegKitNext v9.0.2 iOS XCFrameworks through the manual workflow. Inspect generated package manifest and link into the app only after product names, slices and linker dependencies are verified. Engine B NOVA remains active until Engine A passes device tests. |
+| ENG-016 | Background worker and recovery journal | In Progress | Local encoding runs through a worker, requests are persisted atomically, iOS background execution time is requested, interrupted jobs are detected at launch and can be retried from Queue. Retries restart from the beginning. |
+| QA-013 | Beta 0.1.3 validation | Ready | Validate workflow YAML/Bash, Swift parse, iOS Simulator build/tests, then exercise onboarding, navigation, encoder settings, background interruption and recovery on the iPhone 11. |
 
 ## Initial repository baseline
 
@@ -602,3 +613,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Disabled the AI model-to-IPA workflow job. Model archive inspection remains a separate archival workflow.
 - Updated AI runtime documentation and task status to make the deferral explicit.
 - Verification: GitHub Actions repository/backend validation and iOS Simulator build/test workflow are triggered by the current branch update. No result is claimed until the new run completes. Live Supabase configuration, OAuth provider setup and physical-device authentication/compression tests remain outstanding.
+
+
+### 2026-12-03 — Beta 0.1.3 UI, encoder and recovery work
+
+- Updated the app display name to Vanta Studio and advanced the marketing version/build to 0.1.3 (7).
+- Added a reusable animated brand mark, shared motion tokens, title-case onboarding branding and corrected privacy/backend explanations.
+- Refined navigation and preset transitions, including the bottom dock's removal animation and Reduce Motion handling.
+- Changed the seven-tap version gesture into a reversible Developer Tools show/hide toggle.
+- Added advanced video bitrate and AAC audio controls with recalculated output estimates.
+- Added a persistent local encoding recovery journal, a worker actor, iOS background execution leases and Queue retry-from-start controls.
+- Selected FFmpegKitNext v9.0.2 as Engine A and added a manual iOS XCFramework build workflow. Engine A is not yet linked into the app; NOVA remains Engine B and the active encoder.
+- CI and physical-device verification remain pending on this branch. Do not mark these tasks Done until current-head checks and iPhone testing pass.
