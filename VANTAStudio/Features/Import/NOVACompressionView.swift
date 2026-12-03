@@ -480,13 +480,28 @@ struct NOVACompressionView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 9) {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
             Text("Configure the output, review the estimated size, and keep the original video untouched.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
+            HStack(spacing: 7) {
+                Image(systemName: "cpu")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("ENGINE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(0.8)
+                Text(model.selectedEngine == .ffmpeg ? "FFmpeg" : "NOVA")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(VANTATheme.cyan)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(VANTATheme.cyan.opacity(0.09), in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Encoding engine: \(model.selectedEngine == .ffmpeg ? "FFmpeg" : "NOVA")")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
