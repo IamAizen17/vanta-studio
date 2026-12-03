@@ -100,21 +100,27 @@ actor EncodingJobRecoveryStore {
 
 enum LocalEncodingWorkerError: LocalizedError {
     case unsupportedEngine(String)
+    case workerBusy
 
     var errorDescription: String? {
         switch self {
         case .unsupportedEngine(let identifier):
             return "The saved job references an unsupported encoding engine: \(identifier)."
+        case .workerBusy:
+            return "Another local encoding job is already running."
         }
     }
 }
 
 actor LocalEncodingWorker {
+    static let shared = LocalEncodingWorker()
+
     private let novaEngine = NOVAEngine()
     private let ffmpegEngine = FFmpegEngine()
     private let recoveryStore = EncodingJobRecoveryStore.shared
     private var backgroundInterruptedJobIDs = Set<UUID>()
     private var cancelledJobIDs = Set<UUID>()
+    private var activeJobID: UUID?
 
     func capabilities() async throws -> EngineCapabilities {
         try await novaEngine.capabilities()
@@ -124,6 +130,16 @@ actor LocalEncodingWorker {
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws -> EncodingOutput {
+        guard activeJobID == nil else {
+            throw LocalEncodingWorkerError.workerBusy
+        }
+        activeJobID = request.jobID
+        defer {
+            if activeJobID == request.jobID {
+                activeJobID = nil
+            }
+        }
+
         do {
             try await recoveryStore.save(request)
             if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
@@ -181,7 +197,8 @@ actor LocalEncodingWorker {
         engineIdentifier: String = "nova",
         preserveForRecovery: Bool = false
     ) async {
-        guard engineIdentifier == "ffmpeg" || engineIdentifier == "nova" else { return }
+        guard activeJobID == jobID,
+              engineIdentifier == "ffmpeg" || engineIdentifier == "nova" else { return }
         if preserveForRecovery {
             backgroundInterruptedJobIDs.insert(jobID)
         } else {
