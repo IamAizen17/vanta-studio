@@ -1,10 +1,10 @@
-# VANTA STUDIO
+# Vanta Studio
 
-**Premium iOS video compression and AI enhancement studio.**
+**Local video compression and advanced encoding for iPhone and iPad.**
 
-VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
+Vanta Studio is a native SwiftUI video workspace for local media inspection, compression, advanced encoding and export. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are implemented. NOVA has a native AVAssetReader/AVAssetWriter H.264/HEVC MP4 pipeline with optional AAC, gated by the device's runtime VideoToolbox encoder inventory. The compression planner now uses the measured source video/audio bitrate for Quality First and avoids its former aggressive pixel-rate cap; Balanced and Smaller File retain more aggressive bitrate targets. The app records completed exports in Queue, auto-saves them to Photos when permission is granted, provides ShareLink, and exposes local library/export/Photos deletion through Storage Management. Re-encoding remains lossy and output size can increase. Beta 0.1.2 build 5 passed the GitHub Actions repository validation and iOS Simulator build/XCTest workflow. The build 6 HEVC extension is awaiting its own CI run and physical-device codec validation. ANVIL (HandBrake/libhb) remains blocked pending its separate owner-controlled engine repository and iOS port. NOVA is exposed as an experimental beta workflow only; it is not production-approved until simulator tests and physical-device encode/quality checks pass. ANVIL remains unavailable. AI inference and model downloads are deferred from the app target while Supabase Auth and account integration are stabilized. Cloud rendering remains deferred.
+> **Project status:** Beta 0.1.3 (build 7) is in active development. The app includes adaptive navigation, a local media library, video inspection, a review flow, preset profiles, Queue history and export, and a native NOVA Engine B pipeline using AVFoundation and VideoToolbox. This update adds onboarding and brand motion improvements, a reversible seven-tap Developer Tools toggle, advanced bitrate/audio controls, a background execution lease, a persistent encoding recovery journal and Queue retry/restore actions. FFmpegKitNext v9.0.2 is selected as Engine A; the Swift adapter and Objective-C bridge are present, and a manual iOS XCFramework build workflow is available. Engine A remains unavailable until its native frameworks are built, linked and validated on device. Supabase Auth and backend account foundations are in place but still require live provider configuration and physical-device verification. AI inference/model downloads and cloud rendering remain deferred.
 
 ## Product goals
 
@@ -73,7 +73,7 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 | Area | Planned technology |
 |---|---|
 | App | Swift, SwiftUI |
-| Engine A | ANVIL: HandBrake/libhb port, isolated in a separate owner-controlled repository and pending iOS/licence proof |\n| Engine B | NOVA: independently authored native AVFoundation/VideoToolbox pipeline |\n| Engine selection | User-selectable, capability-validated; no silent engine switching |
+| Engine A | FFmpegKitNext 9.0.2 native iOS libraries, build and app linkage pending |\n| Engine B | NOVA: native AVFoundation/VideoToolbox pipeline, active |\n| Engine selection | User-selectable, capability-validated; no silent engine switching |
 | Apple media APIs | AVFoundation, VideoToolbox, CoreMedia, CoreVideo where appropriate |
 | AI | Core ML, Metal and Core Video, subject to compatibility |
 | Authentication | Supabase Auth |
@@ -87,7 +87,7 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 
 ### Engine and licensing gate
 
-HandBrake is GPL-2.0 licensed. ANVIL must remain isolated while its iOS build and distribution/licensing model are proven. NOVA is a separate implementation and must not copy HandBrake code or link to ANVIL. See [docs/engine.md](docs/engine.md).
+FFmpegKitNext is LGPL-3.0 by default; enabling GPL libraries changes the distribution obligations. The current build workflow leaves GPL and non-free libraries disabled. Engine A is not selectable until its generated native frameworks are linked and validated. NOVA remains the active fallback engine, and the app does not silently switch engines after a failure. See [docs/ffmpeg-engine.md](docs/ffmpeg-engine.md) and [docs/engine.md](docs/engine.md).
 
 ## Architecture overview
 
