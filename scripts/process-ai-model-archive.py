@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely extract ONNX sources, normalize FP16 I/O, and export optimized ORT models."""
+"""Safely extract and validate original ONNX models without rewriting them."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import json
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 import zipfile
 
@@ -38,7 +37,7 @@ def safe_extract(archive: pathlib.Path, destination: pathlib.Path) -> None:
             raise SystemExit(f"Archive contains too many entries: {len(infos)}")
         for info in infos:
             path = pathlib.PurePosixPath(info.filename)
-            if path.is_absolute() or ".." in path.parts or "\\" in info.filename:
+            if path.is_absolute() or ".." in path.parts or "\\" in info.filename or (path.parts and path.parts[0].endswith(":")):
                 raise SystemExit(f"Unsafe archive path: {info.filename}")
             if info.is_dir() or info.filename.startswith("__MACOSX/"):
                 continue
@@ -62,84 +61,36 @@ def identity(path: pathlib.Path) -> tuple[str, str]:
     return normalized[:64] or "unknown_model", path.stem.replace("_", " ").title()
 
 
-def normalize_fp16_io(source: pathlib.Path, destination: pathlib.Path) -> dict:
-    import onnx
-    from onnx import TensorProto, helper
-
-    model = onnx.load(str(source), load_external_data=True)
-    onnx.checker.check_model(model, full_check=True)
-    initializer_names = {item.name for item in model.graph.initializer}
-    input_casts = []
-    normalized_inputs = []
-
-    for value in model.graph.input:
-        if value.name in initializer_names:
-            continue
-        tensor = value.type.tensor_type
-        if tensor.elem_type != TensorProto.FLOAT16:
-            continue
-        original_name = value.name
-        cast_name = f"{original_name}__vanta_fp16"
-        for node in model.graph.node:
-            for index, node_input in enumerate(node.input):
-                if node_input == original_name:
-                    node.input[index] = cast_name
-        input_casts.append(helper.make_node(
-            "Cast", [original_name], [cast_name],
-            to=TensorProto.FLOAT16,
-            name=f"VANTA_InputCast_{len(input_casts)}",
-        ))
-        tensor.elem_type = TensorProto.FLOAT
-        normalized_inputs.append(original_name)
-
-    output_casts = []
-    normalized_outputs = []
-    for value in model.graph.output:
-        tensor = value.type.tensor_type
-        if tensor.elem_type != TensorProto.FLOAT16:
-            continue
-        original_name = value.name
-        cast_name = f"{original_name}__vanta_fp32"
-        output_casts.append(helper.make_node(
-            "Cast", [original_name], [cast_name],
-            to=TensorProto.FLOAT,
-            name=f"VANTA_OutputCast_{len(output_casts)}",
-        ))
-        value.name = cast_name
-        tensor.elem_type = TensorProto.FLOAT
-        normalized_outputs.append(original_name)
-
-    for node in reversed(input_casts):
-        model.graph.node.insert(0, node)
-    model.graph.node.extend(output_casts)
-    onnx.checker.check_model(model, full_check=True)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    onnx.save(model, str(destination))
-    return {"inputs": normalized_inputs, "outputs": normalized_outputs}
-
-
-def shape_for_runtime(shape: list, model_id: str, input_count: int = 1) -> list[int]:
-    result = []
-    for axis, dimension in enumerate(shape):
-        if isinstance(dimension, int) and dimension > 0:
-            value = dimension
+def tensor_metadata(value) -> dict:
+    tensor = value.type.tensor_type
+    dims = []
+    rank = len(tensor.shape.dim)
+    for axis, dimension in enumerate(tensor.shape.dim):
+        if dimension.dim_value > 0:
+            dims.append(int(dimension.dim_value))
         elif axis == 0:
-            value = 1
-        elif axis == 1:
-            value = 6 if model_id == "glide_x2_half" and input_count == 1 else 3
-        elif axis >= len(shape) - 2:
-            value = 256
+            dims.append(1)
+        elif axis >= rank - 2:
+            dims.append(256)
         else:
-            value = 1
-        if value > 4096:
-            raise RuntimeError(f"Input dimension {value} exceeds the mobile processing limit.")
-        result.append(value)
-    return result
+            dims.append(0)
+    types = {
+        1: "tensor(float)", 2: "tensor(uint8)", 3: "tensor(int8)",
+        6: "tensor(int32)", 7: "tensor(int64)", 9: "tensor(bool)",
+        10: "tensor(float16)", 11: "tensor(double)",
+    }
+    return {
+        "name": value.name,
+        "shape": dims,
+        "element_type": types.get(tensor.elem_type, f"tensor(onnx_type_{tensor.elem_type})"),
+    }
 
 
 def main() -> None:
     import numpy as np
+    import onnx
     import onnxruntime as ort
+    from onnx import TensorProto
 
     args = sys.argv[1:]
     archive_arg = pathlib.Path(args[args.index("--archive") + 1]) if "--archive" in args else pathlib.Path("Archive.zip")
@@ -156,14 +107,15 @@ def main() -> None:
     staging = ROOT / "build/model-archive-extracted"
     if staging.exists():
         shutil.rmtree(staging)
-    if output.exists():
-        shutil.rmtree(output)
     safe_extract(archive, staging)
 
     original_dir = output / "Original"
-    converted_dir = output / "Converted"
+    if original_dir.exists():
+        shutil.rmtree(original_dir)
     original_dir.mkdir(parents=True, exist_ok=True)
-    converted_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = output / "AIModelManifest.json"
+    if manifest_path.exists():
+        manifest_path.unlink()
 
     candidates = sorted(
         path for path in staging.rglob("*.onnx")
@@ -173,105 +125,87 @@ def main() -> None:
         raise SystemExit("No ONNX models were found in the supplied archive.")
 
     entries = []
+    seen_ids = set()
     for source in candidates:
         model_id, display_name = identity(source)
-        original_target = original_dir / source.name
-        if original_target.exists():
-            original_target = original_dir / f"{model_id}-{source.name}"
-        shutil.copy2(source, original_target)
+        if model_id in seen_ids:
+            raise RuntimeError(f"Duplicate model identity discovered: {model_id}")
+        seen_ids.add(model_id)
 
-        normalized_onnx = converted_dir / f"{model_id}.onnx"
-        casted = normalize_fp16_io(source, normalized_onnx)
-        subprocess.run([
-            sys.executable,
-            "-m",
-            "onnxruntime.tools.convert_onnx_models_to_ort",
-            "--optimization_style",
-            "Runtime",
-            str(normalized_onnx),
-        ], check=True, cwd=ROOT)
-        runtime_file = normalized_onnx.with_suffix(".ort")
-        if not runtime_file.is_file() or runtime_file.stat().st_size == 0:
-            raise RuntimeError(f"ORT conversion did not produce a runtime file for {source.name}.")
+        model = onnx.load(str(source), load_external_data=True)
+        onnx.checker.check_model(model, full_check=True)
+        if any(item.data_location == TensorProto.EXTERNAL for item in model.graph.initializer):
+            raise RuntimeError(f"{source.name} uses external tensor data. Package external data before bundling.")
 
-        session = ort.InferenceSession(str(runtime_file), providers=["CPUExecutionProvider"])
-        inputs = [{
-            "name": item.name,
-            "shape": shape_for_runtime(item.shape, model_id, len(session.get_inputs())),
-            "element_type": item.type,
-        } for item in session.get_inputs()]
-        outputs = [{
-            "name": item.name,
-            "shape": shape_for_runtime(item.shape, model_id),
-            "element_type": item.type,
-        } for item in session.get_outputs()]
+        target = original_dir / source.name
+        if target.exists():
+            raise RuntimeError(f"Duplicate ONNX filename discovered: {source.name}")
+        shutil.copy2(source, target)
 
-        smoke_status = "session_loaded"
-        smoke_error = None
-        try:
-            feed = {}
-            for item in inputs:
-                dtype = {
-                    "tensor(float)": np.float32,
-                    "tensor(float16)": np.float16,
-                    "tensor(uint8)": np.uint8,
-                    "tensor(int8)": np.int8,
-                    "tensor(int32)": np.int32,
-                    "tensor(int64)": np.int64,
-                    "tensor(bool)": np.bool_,
-                }.get(item["element_type"])
-                if dtype is None:
-                    raise RuntimeError(f"Unsupported smoke-test input type: {item['element_type']}")
-                feed[item["name"]] = np.zeros(item["shape"], dtype=dtype)
-            result = session.run(None, feed)
-            if not result or any(
-                not np.isfinite(value).all()
-                for value in result
-                if value.dtype.kind == "f"
-            ):
-                raise RuntimeError("Model returned an empty or non-finite smoke-test output.")
-            smoke_status = "cpu_inference_passed"
-        except Exception as error:
-            smoke_status = "session_loaded_smoke_test_failed"
-            smoke_error = f"{type(error).__name__}: {error}"
-            print(f"::warning::{model_id} loaded as ORT but smoke inference failed: {smoke_error}", file=sys.stderr)
+        session = ort.InferenceSession(str(target), providers=["CPUExecutionProvider"])
+        initializer_names = {item.name for item in model.graph.initializer}
+        inputs = [tensor_metadata(value) for value in model.graph.input if value.name not in initializer_names]
+        outputs = [tensor_metadata(value) for value in model.graph.output]
+        if not inputs or not outputs:
+            raise RuntimeError(f"{source.name} does not expose model inputs and outputs.")
 
-        entry = {
+        dtype_map = {
+            "tensor(float)": np.float32, "tensor(float16)": np.float16,
+            "tensor(uint8)": np.uint8, "tensor(int8)": np.int8,
+            "tensor(int32)": np.int32, "tensor(int64)": np.int64,
+            "tensor(bool)": np.bool_, "tensor(double)": np.float64,
+        }
+        feed = {}
+        for item in session.get_inputs():
+            shape = [int(value) if isinstance(value, int) and value > 0 else 0 for value in item.shape]
+            if len(shape) == 4:
+                shape[0] = shape[0] or 1
+                shape[1] = shape[1] or (6 if model_id == "glide_x2_half" and len(session.get_inputs()) == 1 else 3)
+                shape[2] = shape[2] or 256
+                shape[3] = shape[3] or 256
+            shape = [value or 1 for value in shape]
+            dtype = dtype_map.get(item.type)
+            if dtype is None:
+                raise RuntimeError(f"Unsupported input type {item.type} in {source.name}.")
+            feed[item.name] = np.zeros(shape, dtype=dtype)
+
+        result = session.run(None, feed)
+        if not result or any(
+            not np.isfinite(value).all()
+            for value in result
+            if hasattr(value, "dtype") and value.dtype.kind == "f"
+        ):
+            raise RuntimeError(f"{source.name} failed its CPU inference smoke test.")
+
+        size = target.stat().st_size
+        checksum = sha256(target)
+        entries.append({
             "id": model_id,
             "display_name": display_name,
             "source_file_name": source.name,
             "source_format": "onnx",
-            "source_size_bytes": source.stat().st_size,
-            "source_sha256": sha256(source),
-            "runtime_file": f"Converted/{runtime_file.name}",
-            "runtime_format": "ort",
-            "runtime_size_bytes": runtime_file.stat().st_size,
-            "runtime_sha256": sha256(runtime_file),
+            "source_size_bytes": size,
+            "source_sha256": checksum,
+            "runtime_file": f"Original/{source.name}",
+            "runtime_format": "onnx",
+            "runtime_size_bytes": size,
+            "runtime_sha256": checksum,
             "runtime_engine": "onnxruntime",
-            "optimization_style": "Fixed",
-            "fp16_inputs_normalized_to_fp32": casted["inputs"],
-            "fp16_outputs_normalized_to_fp32": casted["outputs"],
             "input_metadata": inputs,
             "output_metadata": outputs,
-            "smoke_test_status": smoke_status,
-            "conversion_status": "ort_converted_and_session_loaded",
-        }
-        if smoke_error:
-            entry["notes"] = [smoke_error]
-        entries.append(entry)
-        print(
-            f"{model_id}: {runtime_file.stat().st_size} bytes, "
-            f"sha256={entry['runtime_sha256']}, smoke={smoke_status}"
-        )
+            "smoke_test_status": "cpu_inference_passed",
+            "conversion_status": "validated_original_onnx",
+        })
+        print(f"{model_id}: validated original ONNX, {size} bytes, sha256={checksum}")
 
     manifest = {
-        "schema_version": 2,
+        "schema_version": 3,
         "runtime": "onnxruntime",
         "runtime_version": ort.__version__,
         "models": entries,
     }
     output.mkdir(parents=True, exist_ok=True)
-    (output / "AIModelManifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps({
         "archive": archive.name,
@@ -279,10 +213,10 @@ def main() -> None:
         "runtime": "onnxruntime",
         "runtime_version": ort.__version__,
         "model_count": len(entries),
-        "converted_count": len(entries),
+        "validated_count": len(entries),
         "models": entries,
     }, indent=2) + "\n", encoding="utf-8")
-    print(f"Converted {len(entries)} ONNX model(s) to ORT format and loaded each model.")
+    print(f"Validated {len(entries)} original ONNX model(s); no graph conversion was performed.")
 
 
 if __name__ == "__main__":
