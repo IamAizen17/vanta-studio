@@ -5,6 +5,8 @@ struct AccountView: View {
     @ObservedObject private var auth = AuthSessionStore.shared
     @State private var email = ""
     @State private var password = ""
+    @State private var newPassword = ""
+    @State private var confirmNewPassword = ""
     @State private var isCreatingAccount = false
     @State private var isWorking = false
     @State private var message: String?
@@ -12,7 +14,9 @@ struct AccountView: View {
 
     var body: some View {
         Group {
-            if auth.isSignedIn {
+            if auth.isSignedIn && auth.isPasswordRecoveryPending {
+                passwordRecoveryContent
+            } else if auth.isSignedIn {
                 signedInContent
             } else {
                 signInContent
@@ -151,6 +155,15 @@ struct AccountView: View {
                     .disabled(!auth.isConfigured || isWorking || !isValidEmail || password.count < 8)
                     .buttonStyle(.plain)
 
+                    if !isCreatingAccount {
+                        Button("Forgot password?") {
+                            requestPasswordReset()
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(VANTATheme.textSecondary)
+                        .disabled(!isValidEmail || isWorking)
+                    }
+
                     Button(isCreatingAccount ? "Already have an account? Sign in" : "New to VANTA? Create an account") {
                         isCreatingAccount.toggle()
                         message = nil
@@ -207,9 +220,67 @@ struct AccountView: View {
         }
     }
 
+    private var passwordRecoveryContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Choose a new password")
+                .font(.system(size: 25, weight: .bold, design: .rounded))
+                .foregroundStyle(VANTATheme.textPrimary)
+            Text("Your account recovery session is active. Set a new password to finish the reset.")
+                .font(.system(size: 13))
+                .foregroundStyle(VANTATheme.textSecondary)
+            SecureField("New password", text: $newPassword)
+                .textContentType(.newPassword)
+                .padding(15)
+                .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 13))
+            SecureField("Confirm new password", text: $confirmNewPassword)
+                .textContentType(.newPassword)
+                .padding(15)
+                .background(VANTATheme.surface, in: RoundedRectangle(cornerRadius: 13))
+            Button {
+                Task {
+                    isWorking = true
+                    defer { isWorking = false }
+                    do {
+                        try await auth.updatePassword(newPassword)
+                        newPassword = ""
+                        confirmNewPassword = ""
+                        message = "Your password has been updated."
+                    } catch {
+                        message = error.localizedDescription
+                    }
+                }
+            } label: {
+                HStack {
+                    Spacer()
+                    if isWorking { ProgressView() } else { Text("Update Password").font(.system(size: 14, weight: .bold)) }
+                    Spacer()
+                }
+                .frame(minHeight: 48)
+                .foregroundStyle(VANTATheme.background)
+                .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .disabled(isWorking || newPassword.count < 8 || newPassword != confirmNewPassword)
+            Spacer()
+        }
+    }
+
     private var isValidEmail: Bool {
         let parts = email.split(separator: "@")
         return parts.count == 2 && parts[1].contains(".")
+    }
+
+    private func requestPasswordReset() {
+        Task {
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                try await auth.resetPassword(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
+                message = "If an account exists for that email, a password reset link has been sent."
+            } catch {
+                message = error.localizedDescription
+            }
+        }
     }
 
     private func submitEmail() {
