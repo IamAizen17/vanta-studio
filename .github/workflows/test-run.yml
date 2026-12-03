@@ -307,7 +307,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t swift_sources < <(find VANTAStudio VANTAStudioTests -type f -name '*.swift' -print | sort)
+          swift_sources=( $(find VANTAStudio VANTAStudioTests -type f -name '*.swift' | sort) )
           [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift source files found."; exit 1; }
           xcrun swiftc -frontend -parse "${swift_sources[@]}"
           echo "Parsed ${#swift_sources[@]} Swift source files."
