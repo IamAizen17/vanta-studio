@@ -273,8 +273,10 @@ jobs:
             }
           }
           const ort = fs.readFileSync(files[6], "utf8").toLowerCase();
-          if (!ort.includes("ort")) {
-            throw new Error("ORT catalogue migration is missing its format constraint.");
+          for (const format of ["ort", "mlmodel", "mlpackage", "pte", "safetensors", "tflite", "gguf"]) {
+            if (!ort.includes(format)) {
+              throw new Error("Model catalogue migration is missing format: " + format);
+            }
           }
           console.log("Supabase migration structural checks passed.");
           NODE
