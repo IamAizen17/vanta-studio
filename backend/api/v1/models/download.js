@@ -69,6 +69,7 @@ module.exports = async function downloadModel(request, response) {
         size_bytes: model.size_bytes,
         sha256: model.sha256,
         format: model.format,
+        source_format: model.source_format,
         precision: model.precision,
         runtime_engine: model.runtime_engine
       },
