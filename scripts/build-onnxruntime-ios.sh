@@ -16,7 +16,8 @@ if [[ ! -d "$ORT_SOURCE/.git" ]]; then
 fi
 
 BUILD_SCRIPT="$ORT_SOURCE/tools/ci_build/github/apple/build_and_assemble_apple_pods.py"
-BUILD_SETTINGS="$ORT_SOURCE/tools/ci_build/github/apple/default_full_apple_framework_build_settings.json"
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_SETTINGS="$SCRIPT_ROOT/scripts/onnxruntime-ios-build-settings.json"
 [[ -s "$BUILD_SCRIPT" ]] || { echo "::error::Official ONNX Runtime Apple pod builder is missing."; exit 1; }
 [[ -s "$BUILD_SETTINGS" ]] || { echo "::error::Official ONNX Runtime Apple build settings are missing."; exit 1; }
 
