@@ -142,6 +142,7 @@ begin
   return jsonb_build_object(
     'id', selected_model.id,
     'file_name', selected_model.file_name,
+    'storage_bucket', selected_model.storage_bucket,
     'storage_key', selected_model.storage_key,
     'version', selected_model.version,
     'size_bytes', selected_model.size_bytes,
