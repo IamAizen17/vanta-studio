@@ -104,11 +104,6 @@ struct SettingsView: View {
                 Text("Data")
             }
 
-            Section {
-                Text("AI model access requires a signed-in account. Local media import, compression and export remain available without one.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
         }
         .scrollContentBackground(.hidden)
         .background(VANTATheme.background)
@@ -291,7 +286,7 @@ struct AboutAppView: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(VANTATheme.amber)
-                    Text("VANTA is in beta. Account sign-in and model downloads are available. On-device AI processing and cloud rendering are not enabled in this build.")
+                    Text("VANTA is in beta. Account sign-in and local video compression are being stabilized. Cloud rendering is not enabled in this build.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
@@ -836,7 +831,6 @@ struct LicensesView: View {
         "AVFoundation",
         "AVKit",
         "CoreImage",
-        "CoreML",
         "CoreVideo",
         "Combine",
         "Darwin",
@@ -870,12 +864,7 @@ struct LicensesView: View {
                     FlowLayoutFallback(items: appleFrameworks)
                 }
                 licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
-                    Text("VANTA uses the Supabase Swift SDK for authentication and the official ONNX Runtime iOS CocoaPod for on-device inference. Review the upstream Supabase Swift and ONNX Runtime licenses and third-party notices before redistribution.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(VANTATheme.textSecondary)
-                }
-                licenseCard(title: "Bundled AI models", symbol: "cpu") {
-                    Text("The current beta bundles user-supplied ONNX source files and optimized ONNX Runtime .ort files produced during the iOS build. Individual model-weight licences and redistribution permissions must be verified before public distribution.")
+                    Text("VANTA uses the Supabase Swift SDK for authentication. Review its upstream license and third-party notices before redistribution.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
