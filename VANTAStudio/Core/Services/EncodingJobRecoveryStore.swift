@@ -96,6 +96,17 @@ actor EncodingJobRecoveryStore {
     }
 }
 
+enum LocalEncodingWorkerError: LocalizedError {
+    case unsupportedEngine(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedEngine(let identifier):
+            return "The saved job references an unsupported encoding engine: \(identifier)."
+        }
+    }
+}
+
 actor LocalEncodingWorker {
     private let novaEngine = NOVAEngine()
     private let ffmpegEngine = FFmpegEngine()
@@ -116,8 +127,10 @@ actor LocalEncodingWorker {
             switch request.engineIdentifier {
             case "ffmpeg":
                 output = try await ffmpegEngine.encode(request, onEvent: onEvent)
-            default:
+            case "nova":
                 output = try await novaEngine.encode(request, onEvent: onEvent)
+            default:
+                throw LocalEncodingWorkerError.unsupportedEngine(request.engineIdentifier)
             }
             try await recoveryStore.update(jobID: request.jobID, state: .completed)
             return output
@@ -135,10 +148,13 @@ actor LocalEncodingWorker {
     }
 
     func cancel(jobID: UUID, engineIdentifier: String = "nova") async {
-        if engineIdentifier == "ffmpeg" {
+        switch engineIdentifier {
+        case "ffmpeg":
             await ffmpegEngine.cancel(jobID: jobID)
-        } else {
+        case "nova":
             await novaEngine.cancel(jobID: jobID)
+        default:
+            return
         }
     }
 
