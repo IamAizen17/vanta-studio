@@ -49,12 +49,12 @@ jobs:
         run: |
           set -euo pipefail
           ./nix-ios.sh -p xcode26 -x --spm --disable-arch-arm64e
-          mapfile -t packages < <(find prebuilt -type f -name Package.swift -print)
-          mapfile -t frameworks < <(find prebuilt -type d -name '*.xcframework' -print)
-          [[ ${#packages[@]} -gt 0 ]] || { echo "::error::FFmpegKitNext did not generate a Swift package manifest."; exit 1; }
-          [[ ${#frameworks[@]} -gt 0 ]] || { echo "::error::FFmpegKitNext did not generate XCFrameworks."; exit 1; }
-          printf 'Generated package manifests:\n%s\n' "${packages[@]}"
-          printf 'Generated XCFrameworks:\n%s\n' "${frameworks[@]}"
+          packages="$(find prebuilt -type f -name Package.swift -print)"
+          frameworks="$(find prebuilt -type d -name '*.xcframework' -print)"
+          [[ -n "$packages" ]] || { echo "::error::FFmpegKitNext did not generate a Swift package manifest."; exit 1; }
+          [[ -n "$frameworks" ]] || { echo "::error::FFmpegKitNext did not generate XCFrameworks."; exit 1; }
+          printf 'Generated package manifests:\n%s\n' "$packages"
+          printf 'Generated XCFrameworks:\n%s\n' "$frameworks"
 
       - name: Upload native engine artifact
         uses: actions/upload-artifact@v4
