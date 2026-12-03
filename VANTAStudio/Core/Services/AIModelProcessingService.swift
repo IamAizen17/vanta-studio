@@ -1,7 +1,6 @@
 import Combine
 import CoreGraphics
 import Foundation
-import onnxruntime
 
 struct ModelTensorMetadata: Decodable {
     let name: String

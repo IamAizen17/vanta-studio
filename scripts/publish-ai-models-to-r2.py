@@ -49,7 +49,7 @@ def update_catalogue(base_url: str, service_key: str, model_id: str, payload: di
 
 
 def main() -> None:
-    manifest_path = ROOT / "VANTAStudio/Resources/AIModels/AIModelManifest.json"
+    manifest_path = ROOT / "AIModels/AIModelManifest.json"
     if not manifest_path.is_file():
         raise SystemExit("AIModelManifest.json is missing. Run the model conversion step first.")
 

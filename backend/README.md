@@ -89,7 +89,7 @@ The committed `Archive.zip` was inspected by CI. It contains exactly two model b
 
 The model-processing workflow safely extracts the archive, validates ONNX graphs, normalizes FP16 graph inputs and outputs through explicit Cast nodes, converts compatible graphs to optimized ONNX Runtime `.ort` files using the official ORT conversion tool, loads each optimized file in the CPU runtime, and attempts a sample inference. Both the original ONNX and optimized ORT files plus a manifest are bundled into the IPA.
 
-The app uses Microsoft's ONNX Runtime Swift Package. It enables the Core ML execution provider when available and retains the CPU execution provider as fallback for unsupported operators such as parts of GLIDE's graph. This avoids forcing the graph through an incomplete ONNX-to-Core-ML translator. The AI Playground currently supports image tensors and two-frame interpolation tensors when the model input metadata matches those layouts.
+The app integrates the official ONNX Runtime Objective-C API through the pinned CocoaPods dependency `onnxruntime-objc` and a Swift bridging header. It enables the Core ML execution provider when available and retains the CPU execution provider as fallback for unsupported operators such as parts of GLIDE's graph. This avoids forcing the graph through an incomplete ONNX-to-Core-ML translator. The AI Playground currently supports image tensors and two-frame interpolation tensors when the model input metadata matches those layouts.
 
 The other six named models are catalogue metadata only. Their binaries are not present in `Archive.zip` and are not included in this IPA. They remain unavailable until their actual files are supplied and their runtime input/output contracts are validated.
 

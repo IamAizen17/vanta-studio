@@ -143,7 +143,7 @@ def main() -> None:
 
     args = sys.argv[1:]
     archive_arg = pathlib.Path(args[args.index("--archive") + 1]) if "--archive" in args else pathlib.Path("Archive.zip")
-    output_arg = pathlib.Path(args[args.index("--output") + 1]) if "--output" in args else pathlib.Path("VANTAStudio/Resources/AIModels")
+    output_arg = pathlib.Path(args[args.index("--output") + 1]) if "--output" in args else pathlib.Path("AIModels")
     report_arg = pathlib.Path(args[args.index("--report") + 1]) if "--report" in args else pathlib.Path("build/model-processing-report.json")
     archive = (ROOT / archive_arg).resolve()
     if not archive.is_file() and (ROOT / "archive.zip").is_file():
@@ -248,7 +248,7 @@ def main() -> None:
             "runtime_size_bytes": runtime_file.stat().st_size,
             "runtime_sha256": sha256(runtime_file),
             "runtime_engine": "onnxruntime",
-            "optimization_style": "Runtime",
+            "optimization_style": "Fixed",
             "fp16_inputs_normalized_to_fp32": casted["inputs"],
             "fp16_outputs_normalized_to_fp32": casted["outputs"],
             "input_metadata": inputs,

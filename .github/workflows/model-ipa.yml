@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           python3 scripts/process-ai-model-archive.py \
             --archive "$MODEL_ARCHIVE" \
-            --output VANTAStudio/Resources/AIModels \
+            --output AIModels \
             --report build/model-processing-report.json
           python3 - <<'PY'
           import json, pathlib
@@ -111,7 +111,10 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create the app project."; exit 1; }
-          xcodebuild -project VANTAStudio.xcodeproj -list
+          if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
+          pod install --repo-update
+          [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create the app workspace."; exit 1; }
+          xcodebuild -workspace VANTAStudio.xcworkspace -list
 
       - name: Archive for generic iOS device
         shell: bash
@@ -125,7 +128,7 @@ jobs:
           ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
           set -o pipefail
           xcodebuild archive \
-            -project VANTAStudio.xcodeproj \
+            -workspace VANTAStudio.xcworkspace \
             -scheme VANTAStudio \
             -configuration "$BUILD_CONFIGURATION" \
             -destination 'generic/platform=iOS' \
@@ -201,7 +204,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vanta-studio-ort-models-\${{ github.run_number }}
-          path: VANTAStudio/Resources/AIModels
+          path: AIModels
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

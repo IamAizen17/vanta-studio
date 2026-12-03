@@ -17,9 +17,6 @@ packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift.git
     from: 2.0.0
-  onnxruntime:
-    url: https://github.com/microsoft/onnxruntime-swift-package-manager.git
-    from: 1.24.2
 targets:
   VANTAStudio:
     type: application
@@ -27,13 +24,14 @@ targets:
     dependencies:
       - package: Supabase
         product: Supabase
-      - package: onnxruntime
-        product: onnxruntime
-    resources:
-      - path: VANTAStudio/Resources/AIModels
-        type: folder
     sources:
       - path: VANTAStudio
+      - path: AIModels
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: VANTAStudio/Bridging-Header.h
     info:
       path: build/VANTAStudio-Info.plist
       properties:

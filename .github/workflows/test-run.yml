@@ -50,7 +50,9 @@ jobs:
             VANTAStudio/Core/Services/AIModelProcessingService.swift
             VANTAStudio/Features/Settings/AccountDashboardViews.swift
             VANTAStudio/Features/AIStudio/AIModelPlaygroundView.swift
-            VANTAStudio/Resources/AIModels/.gitkeep
+            AIModels/.gitkeep
+            Podfile
+            VANTAStudio/Bridging-Header.h
             scripts/process-ai-model-archive.py
             scripts/publish-ai-models-to-r2.py
             .github/workflows/model-ipa.yml
@@ -123,7 +125,8 @@ jobs:
           abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
           abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
           abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
-          abort("Missing ONNX Runtime Swift package") unless spec.dig("packages", "onnxruntime", "url") == "https://github.com/microsoft/onnxruntime-swift-package-manager.git"
+          abort("Missing ONNX Runtime CocoaPod") unless File.read("Podfile").include?("onnxruntime-objc")
+          abort("Missing ONNX Runtime bridging header") unless File.read("VANTAStudio/Bridging-Header.h").include?("onnxruntime.h")
           app_target = spec.dig("targets", "VANTAStudio") || {}
           info = app_target["info"] || {}
           properties = info["properties"] || {}
@@ -290,13 +293,16 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not generate the app project."; exit 1; }
+          if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
+          pod install --repo-update
+          [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not generate the app workspace."; exit 1; }
 
       - name: Discover shared scheme and available iPhone simulator
         id: discover
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -project VANTAStudio.xcodeproj -list -json > "$RUNNER_TEMP/xcode-list.json"
+          xcodebuild -workspace VANTAStudio.xcworkspace -list -json > "$RUNNER_TEMP/xcode-list.json"
           SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" python3 - <<'PY'
           import json, os
           with open(os.environ["XCODE_LIST_PATH"], encoding="utf-8") as handle:
@@ -322,7 +328,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild test             -project VANTAStudio.xcodeproj             -scheme "$SCHEME"             -destination "platform=iOS Simulator,id=$DEVICE_ID"             -parallel-testing-enabled NO             -resultBundlePath "$RUNNER_TEMP/VANTA-TestResults.xcresult"             CODE_SIGNING_ALLOWED=NO             | tee "$RUNNER_TEMP/test.log"
+          xcodebuild test             -workspace VANTAStudio.xcworkspace             -scheme "$SCHEME"             -destination "platform=iOS Simulator,id=$DEVICE_ID"             -parallel-testing-enabled NO             -resultBundlePath "$RUNNER_TEMP/VANTA-TestResults.xcresult"             CODE_SIGNING_ALLOWED=NO             | tee "$RUNNER_TEMP/test.log"
 
       - name: Upload simulator test results
         if: always()
