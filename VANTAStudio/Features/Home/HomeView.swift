@@ -101,15 +101,15 @@ struct HomeView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("VANTA")
+                Text("Vanta")
                     .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .tracking(3.2)
+                    .tracking(1.8)
                     .foregroundStyle(VANTATheme.cyan)
                     .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.34 : 0.08), radius: brandGlow ? 16 : 5)
 
-                Text("STUDIO")
+                Text("Studio")
                     .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .tracking(0.5)
+                    .tracking(0.1)
                     .foregroundStyle(VANTATheme.textPrimary)
                     .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.12 : 0.02), radius: brandGlow ? 12 : 2)
 
@@ -129,7 +129,7 @@ struct HomeView: View {
             value: brandGlow
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("VANTA STUDIO. Precision video processing.")
+        .accessibilityLabel("Vanta Studio. Precision video processing.")
     }
 
     private var heroCard: some View {
