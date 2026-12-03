@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 
 actor AIInferenceGate {
@@ -31,6 +32,22 @@ final class AIFramePipeline {
     private let memory = AIModelMemoryManager.shared
 
     private init() {}
+
+    static func makeCacheKey(modelID: String, version: String, frames: [CGImage]) -> String? {
+        guard !frames.isEmpty else { return nil }
+        var hasher = SHA256()
+        hasher.update(data: Data((modelID + ":" + version + ":").utf8))
+        for frame in frames {
+            guard let provider = frame.dataProvider,
+                  let providerData = CGDataProviderCopyData(provider) else {
+                return nil
+            }
+            hasher.update(data: Data("\(frame.width)x\(frame.height):".utf8))
+            hasher.update(data: providerData as Data)
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return "vanta-ai-" + digest
+    }
 
     func process(
         frames: [CGImage],
