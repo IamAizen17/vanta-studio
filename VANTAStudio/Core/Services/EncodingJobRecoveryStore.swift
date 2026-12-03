@@ -97,11 +97,12 @@ actor EncodingJobRecoveryStore {
 }
 
 actor LocalEncodingWorker {
-    private let engine = NOVAEngine()
+    private let novaEngine = NOVAEngine()
+    private let ffmpegEngine = FFmpegEngine()
     private let recoveryStore = EncodingJobRecoveryStore.shared
 
     func capabilities() async throws -> EngineCapabilities {
-        try await engine.capabilities()
+        try await novaEngine.capabilities()
     }
 
     func run(
@@ -111,7 +112,13 @@ actor LocalEncodingWorker {
         try await recoveryStore.save(request)
 
         do {
-            let output = try await engine.encode(request, onEvent: onEvent)
+            let output: EncodingOutput
+            switch request.engineIdentifier {
+            case "ffmpeg":
+                output = try await ffmpegEngine.encode(request, onEvent: onEvent)
+            default:
+                output = try await novaEngine.encode(request, onEvent: onEvent)
+            }
             try await recoveryStore.update(jobID: request.jobID, state: .completed)
             return output
         } catch is CancellationError {
@@ -127,8 +134,12 @@ actor LocalEncodingWorker {
         }
     }
 
-    func cancel(jobID: UUID) async {
-        await engine.cancel(jobID: jobID)
+    func cancel(jobID: UUID, engineIdentifier: String = "nova") async {
+        if engineIdentifier == "ffmpeg" {
+            await ffmpegEngine.cancel(jobID: jobID)
+        } else {
+            await novaEngine.cancel(jobID: jobID)
+        }
     }
 
     func recoverableJobs() async -> [EncodingRecoveryRecord] {
