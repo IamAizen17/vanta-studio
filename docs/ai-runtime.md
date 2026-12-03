@@ -17,8 +17,8 @@ VANTA separates model storage, runtime selection, inference and media transport.
 
 | Source format | Runtime engine | Status |
 | --- | --- | --- |
-| ONNX | ONNX Runtime with Core ML Execution Provider | Active image-tensor backend; runtime ONNX stays ONNX |
-| Core ML .mlmodel / .mlpackage | Core ML | Implemented image-to-image backend |
+| ONNX | ONNX Runtime with Core ML Execution Provider | Deferred; not linked in the current iOS app target |
+| Core ML .mlmodel / .mlpackage | Core ML | Prototype retained; not linked in the current iOS app target |
 | ExecuTorch .pte | ExecuTorch | Registry extension point; framework not linked yet |
 | PyTorch .pth | Convert offline to Core ML or ExecuTorch | Never load a checkpoint directly in the iOS app |
 | SafeTensors | Convert offline to a supported runtime artifact | Never treat the container format as an executable graph |
