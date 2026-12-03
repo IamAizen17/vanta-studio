@@ -81,6 +81,10 @@ final class AIModelProcessingService: ObservableObject {
 
     var availableModelIDs: [String] { availableModels.map(\.id) }
 
+    func releaseSessionsForMemoryPressure() {
+        sessions.removeAll()
+    }
+
     func reloadManifest() {
         guard let url = Bundle.main.url(
             forResource: "AIModelManifest",
