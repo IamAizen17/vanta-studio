@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
@@ -70,7 +71,12 @@ struct RootView: View {
                         }
                     }
                     .listStyle(.sidebar)
-                    .navigationTitle("VANTA STUDIO")
+                    .navigationTitle("Vanta Studio")
+                    .toolbar {
+                        ToolbarItem(placement: .principal) {
+                            VANTABrandWordmark()
+                        }
+                    }
                     .onChange(of: sidebarSelection) { tab in
                         if let tab {
                             selectTab(tab)
@@ -89,24 +95,27 @@ struct RootView: View {
                     }
                     .id(navigationResetID)
                     .onPreferenceChange(RootNavigationDepthKey.self) { depth in
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(reduceMotion ? nil : VANTATheme.motionDock) {
                             navigationDepth = depth
                         }
                     }
 
                     if navigationDepth == 0 {
                         BottomNavigationBar(selection: $selectedTab)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .offset(y: 20).combined(with: .opacity)
+                            ))
                     }
                 }
                 .background(VANTATheme.background)
             }
         }
-        .animation(.easeInOut(duration: 0.28), value: selectedTab)
+        .animation(reduceMotion ? nil : VANTATheme.motionNavigation, value: selectedTab)
     }
 
     private func selectTab(_ tab: AppTab) {
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withAnimation(reduceMotion ? nil : VANTATheme.motionNavigation) {
             selectedTab = tab
             sidebarSelection = tab
             navigationDepth = 0
