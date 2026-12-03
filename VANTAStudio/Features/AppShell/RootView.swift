@@ -117,7 +117,7 @@ struct RootView: View {
     private func destination(for tab: AppTab) -> some View {
         switch tab {
         case .home:
-            HomeView(onSelectTab: selectTab, importModel: importModel)
+            HomeView(importModel: importModel)
         case .queue:
             QueueView()
         case .settings:
