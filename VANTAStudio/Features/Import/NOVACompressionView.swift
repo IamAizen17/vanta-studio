@@ -458,7 +458,7 @@ struct NOVACompressionView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
-                Image(systemName: "waveform.path")
+                Image(systemName: model.selectedEngine == .ffmpeg ? "cpu" : "waveform.path")
                     .foregroundStyle(VANTATheme.cyan)
                 Text("ENGINE \(model.selectedEngine == .ffmpeg ? "A" : "B") · \(model.selectedEngine.title.uppercased()) · ACTIVE")
                     .font(.system(size: 10, weight: .bold))
