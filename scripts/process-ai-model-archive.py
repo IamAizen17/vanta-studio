@@ -61,7 +61,7 @@ def identity(path: pathlib.Path) -> tuple[str, str]:
     return normalized[:64] or "unknown_model", path.stem.replace("_", " ").title()
 
 
-def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) -> list[str]:
+def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) -> dict:
     import onnx
     from onnx import TensorProto, helper
 
@@ -251,8 +251,8 @@ def main() -> None:
             "runtime_size_bytes": runtime_size,
             "runtime_sha256": sha256(runtime_target),
             "runtime_engine": "onnxruntime",
-            "fp16_inputs_normalized_to_fp32": normalized_inputs["inputs"],
-            "fp16_outputs_normalized_to_fp32": normalized_inputs["outputs"],
+            "fp16_inputs_normalized_to_fp32": normalization["inputs"],
+            "fp16_outputs_normalized_to_fp32": normalization["outputs"],
             "input_metadata": inputs,
             "output_metadata": outputs,
             "smoke_test_status": "cpu_inference_passed",
