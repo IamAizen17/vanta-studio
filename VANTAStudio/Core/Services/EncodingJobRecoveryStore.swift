@@ -134,12 +134,14 @@ actor LocalEncodingWorker {
             case "ffmpeg":
                 await ffmpegEngine.prepare(jobID: request.jobID)
                 if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
+                    await ffmpegEngine.discardPreparation(jobID: request.jobID)
                     throw CancellationError()
                 }
                 output = try await ffmpegEngine.encode(request, onEvent: onEvent)
             case "nova":
                 await novaEngine.prepare(jobID: request.jobID)
                 if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
+                    await novaEngine.discardPreparation(jobID: request.jobID)
                     throw CancellationError()
                 }
                 output = try await novaEngine.encode(request, onEvent: onEvent)
