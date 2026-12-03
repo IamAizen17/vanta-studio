@@ -228,12 +228,16 @@ struct DeveloperToolsView: View {
     @State private var isRunningDiagnostics = false
     @State private var diagnosticReport = "Run diagnostics to generate a report."
     @State private var diagnosticSummary = "No diagnostic run yet."
+    @State private var deviceSnapshot = DeviceInformationSnapshot.current()
 
     var body: some View {
         List {
             Section("System") {
                 LabeledContent("App version", value: appVersion)
-                LabeledContent("Device", value: deviceModel)
+                LabeledContent("Device", value: deviceSnapshot.modelName)
+                LabeledContent("Installed RAM", value: deviceSnapshot.physicalMemory)
+                LabeledContent("Available storage", value: deviceSnapshot.availableStorage)
+                LabeledContent("Thermal state", value: deviceSnapshot.thermalState)
                 LabeledContent("iOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
                 LabeledContent("Storage write test", value: storageStatus)
                 LabeledContent("Photos permission", value: photosStatus)
@@ -307,14 +311,6 @@ struct DeveloperToolsView: View {
         return "\(version) (\(build))"
     }
 
-    private var deviceModel: String {
-        #if os(iOS)
-        return UIDevice.current.model
-        #else
-        return "Unknown"
-        #endif
-    }
-
     private func refreshBackendStatus() async {
         guard let base = auth.apiBaseURL,
               let url = URL(string: "/api/v1/health", relativeTo: base) else {
@@ -372,12 +368,16 @@ struct DeveloperToolsView: View {
         await refreshBackendStatus()
         await refreshProcessingStatus()
         refreshPhotosStatus()
+        deviceSnapshot = DeviceInformationSnapshot.current()
 
         var lines = [
             "Vanta Studio Diagnostic Report",
             "Generated: \(ISO8601DateFormatter().string(from: Date()))",
             "App: \(appVersion)",
-            "Device: \(deviceModel)",
+            "Device: \(deviceSnapshot.modelName)",
+            "Installed RAM: \(deviceSnapshot.physicalMemory)",
+            "Available storage: \(deviceSnapshot.availableStorage)",
+            "Thermal state: \(deviceSnapshot.thermalState)",
             "OS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
             "Session: \(auth.isSignedIn ? "Authenticated" : "Signed out")",
             "Account role: \(account.profile?.role ?? "Unknown")",
