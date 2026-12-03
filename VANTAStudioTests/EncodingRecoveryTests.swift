@@ -2,6 +2,42 @@ import XCTest
 @testable import VANTAStudio
 
 final class EncodingRecoveryTests: XCTestCase {
+    func testRecoveryRecordPreservesPhotosAssetIdentifier() throws {
+        let request = EncodingRequest(
+            jobID: UUID(),
+            inputURL: URL(fileURLWithPath: "/tmp/source.mp4"),
+            outputURL: URL(fileURLWithPath: "/tmp/output.mp4"),
+            configuration: EncodingConfiguration(
+                container: .mp4,
+                videoCodec: .hevc,
+                audioMode: .aac,
+                encoderMode: .automatic,
+                averageVideoBitrate: 5_000_000,
+                averageAudioBitrate: 160_000,
+                outputDimensions: VideoDimensions(width: 1_920, height: 1_080),
+                outputFrameRate: VideoFrameRate(numerator: 24, denominator: 1)
+            )
+        )
+        let record = EncodingRecoveryRecord(
+            id: request.jobID,
+            request: request,
+            state: .completed,
+            updatedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            lastError: nil,
+            photosAssetLocalIdentifier: "asset-id"
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(record)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let restored = try decoder.decode(EncodingRecoveryRecord.self, from: data)
+
+        XCTAssertEqual(restored.photosAssetLocalIdentifier, "asset-id")
+        XCTAssertEqual(restored.request.configuration.videoCodec, .hevc)
+        XCTAssertEqual(restored.request.configuration.outputFrameRate?.framesPerSecond, 24)
+    }
+
     func testEncodingRequestCanBePersistedAndRestored() throws {
         let request = EncodingRequest(
             jobID: UUID(),
