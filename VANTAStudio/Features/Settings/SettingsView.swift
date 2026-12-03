@@ -165,7 +165,7 @@ struct SettingsView: View {
             versionTapCount = 0
             developerUnlockMessage = developerToolsUnlocked
                 ? "Developer Tools are now available in Settings."
-                : "Developer Tools have been hidden. Tap the version seven times to show them again."
+                : "Developer Tools have been hidden. Tap the build number seven times to show them again."
         }
     }
 }
