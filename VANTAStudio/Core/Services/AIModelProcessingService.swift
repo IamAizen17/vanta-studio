@@ -51,13 +51,22 @@ final class AIModelProcessingService: ObservableObject {
             return fileManager.fileExists(atPath: bundledModelURL(path).path)
         }
         let downloaded = ModelLibraryStore.shared.models
-            .filter { ModelLibraryStore.shared.isInstalled($0) && ["onnx", "mlmodel", "mlpackage", "mlmodelc"].contains($0.format) }
-            .compactMap { installed -> BundledAIModel? in
+            .filter { model in
+                guard ModelLibraryStore.shared.isInstalled(model) else { return false }
+                switch (model.runtimeEngine, model.format) {
+                case ("onnxruntime", "onnx"), ("onnxruntime", "ort"),
+                     ("coreml", "mlmodel"), ("coreml", "mlpackage"), ("coreml", "mlmodelc"):
+                    return true
+                default:
+                    return false
+                }
+            }
+            .map { installed in
                 let bundled = models.first(where: { $0.id == installed.id })
                 return BundledAIModel(
                     id: installed.id,
                     displayName: installed.displayName,
-                    runtimeFile: bundled?.runtimeFile.flatMap { fileManager.fileExists(atPath: bundledModelURL($0).path) ? $0 : nil },
+                    runtimeFile: nil,
                     conversionStatus: "downloaded",
                     sourceFormat: installed.format,
                     runtimeEngine: installed.runtimeEngine,
@@ -67,7 +76,7 @@ final class AIModelProcessingService: ObservableObject {
                 )
             }
         var seen = Set<String>()
-        return (bundled + downloaded).filter { seen.insert($0.id).inserted }
+        return (downloaded + bundled).filter { seen.insert($0.id).inserted }
     }
 
     var availableModelIDs: [String] { availableModels.map(\.id) }
@@ -148,7 +157,8 @@ final class AIModelProcessingService: ObservableObject {
     }
 
     private func loadSession(for descriptor: BundledAIModel) throws -> ORTSession {
-        if let cached = sessions[descriptor.id] { return cached }
+        let sessionKey = descriptor.id + ":" + (descriptor.version ?? "1")
+        if let cached = sessions[sessionKey] { return cached }
         guard let environment else { throw AIModelProcessingError.runtimeUnavailable }
 
         let modelURL: URL
@@ -174,7 +184,7 @@ final class AIModelProcessingService: ObservableObject {
             ])
         }
         let session = try ORTSession(env: environment, modelPath: modelURL.path, sessionOptions: options)
-        sessions[descriptor.id] = session
+        sessions[sessionKey] = session
         return session
     }
 
