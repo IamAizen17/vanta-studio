@@ -15,7 +15,7 @@ VANTA separates model storage, runtime selection, inference and media transport.
 
 | Source format | Runtime engine | Status |
 | --- | --- | --- |
-| ONNX | ONNX Runtime with Core ML Execution Provider | Existing integration; keep original ONNX source |
+| ONNX | ONNX Runtime with Core ML Execution Provider | Active image-tensor backend; runtime ONNX stays ONNX |
 | Core ML .mlmodel / .mlpackage | Core ML | Implemented image-to-image backend |
 | ExecuTorch .pte | ExecuTorch | Registry extension point; framework not linked yet |
 | PyTorch .pth | Convert offline to Core ML or ExecuTorch | Never load a checkpoint directly in the iOS app |
@@ -23,11 +23,11 @@ VANTA separates model storage, runtime selection, inference and media transport.
 | TFLite | TensorFlow Lite | Future backend |
 | GGUF | llama.cpp | Separate text/multimodal runtime, not a video frame backend |
 
-A source format and runtime format are separate catalogue properties. For example, a PyTorch checkpoint can be the source artifact while a generated .pte or compiled Core ML model is the installed runtime artifact. Conversion must preserve provenance and record the source and runtime checksums independently.
+A source format and runtime format are separate catalogue properties. For example, a PyTorch checkpoint can be the source artifact while a generated .pte or compiled Core ML model is the installed runtime artifact. Conversion must preserve provenance and record the source and runtime checksums independently. The app bundle contains only the verified runtime artifact; the original model archive and source checksums remain outside the app resources to avoid doubling IPA size.
 
 ## Memory and concurrency
 
-The frame cache is cost-limited to 64 MiB by default and holds at most eight frames. Cache limits can be reduced under memory pressure. Inference is serialized by default. This is intentionally conservative for older devices; parallel inference should only be enabled after device benchmarks demonstrate that it improves throughput without increasing memory pressure.
+The frame cache is cost-limited to 64 MiB by default and holds at most eight frames. iOS memory-warning notifications clear it and lower the limit to 16 MiB until reset. Cache limits can be reduced under memory pressure. Inference is serialized by default. This is intentionally conservative for older devices; parallel inference should only be enabled after device benchmarks demonstrate that it improves throughput without increasing memory pressure.
 
 Do not preload an entire video. Keep a small bounded decode queue, feed frames to inference, then hand processed frames to the encoder. Frame timestamps and audio packets remain owned by the media pipeline.
 
