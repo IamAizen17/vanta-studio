@@ -192,7 +192,7 @@ AI enhancement is not complete merely because a model can be downloaded.
 
 ## 9. Backend, accounts, cloud and admin security
 
-Supabase Auth/PostgreSQL and Resend are planned. Cloudflare R2 and persistent workers remain candidates, not final choices. Confirm current repository implementation and approved provider before writing integrations.
+Supabase Auth/PostgreSQL account and backend foundations are implemented in this branch, but live provider configuration, migration application and deployment verification remain outstanding. Resend through Supabase custom SMTP is planned. Cloudflare R2 and persistent workers remain candidates, not final choices. Confirm current repository implementation and approved provider before writing integrations.
 
 - All privileged actions require server-side authorization.
 - Row Level Security must isolate user-owned data. Test both allowed and denied access.
