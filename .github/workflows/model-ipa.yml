@@ -84,7 +84,7 @@ jobs:
               print(f"- {model['id']}: {model['runtime_size_bytes']} bytes, {model['smoke_test_status']}")
           PY
 
-      - name: Publish original ONNX models to private R2 (opt-in)
+      - name: Publish verified ONNX runtime artifacts to private R2 (opt-in)
         shell: bash
         env:
           ENABLE_R2_MODEL_PUBLISH: \${{ secrets.ENABLE_R2_MODEL_PUBLISH }}
