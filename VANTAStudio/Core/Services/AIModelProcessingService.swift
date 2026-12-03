@@ -152,7 +152,7 @@ final class AIModelProcessingService: ObservableObject {
                             outputNames: outputNames,
                             runOptions: nil
                         )
-                        guard let outputName = outputNames.sorted().first,
+                        guard let outputName = descriptor.outputMetadata.first?.name ?? outputNames.sorted().first,
                               let output = outputs[outputName] else {
                             throw AIModelProcessingError.missingOutput
                         }
