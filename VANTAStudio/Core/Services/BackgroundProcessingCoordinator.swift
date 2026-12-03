@@ -8,14 +8,14 @@ final class BackgroundProcessingCoordinator {
 
     private init() {}
 
-    func begin(jobID: UUID, onExpiration: @escaping @MainActor () -> Void) {
+    func begin(jobID: UUID, onExpiration: @escaping @MainActor () async -> Void) {
         guard activeTasks[jobID] == nil else { return }
 
         let identifier = UIApplication.shared.beginBackgroundTask(
             withName: "VantaStudio.Encoding.\(jobID.uuidString)",
             expirationHandler: { [weak self] in
                 Task { @MainActor in
-                    onExpiration()
+                    await onExpiration()
                     self?.end(jobID: jobID)
                 }
             }
