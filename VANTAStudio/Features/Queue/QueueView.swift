@@ -179,7 +179,12 @@ struct QueueView: View {
     }
 
     private func refreshRecoveryJobs() async {
-        recoverableJobs = await EncodingJobRecoveryStore.shared.recoverableJobs()
+        do {
+            recoverableJobs = try await EncodingJobRecoveryStore.shared.recoverableJobs()
+        } catch {
+            recoverableJobs = []
+            recoveryMessage = "Could not load recovery jobs: \(error.localizedDescription)"
+        }
     }
 
     private func retry(_ record: EncodingRecoveryRecord) {
