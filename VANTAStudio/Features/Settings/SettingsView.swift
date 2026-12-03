@@ -71,13 +71,14 @@ struct SettingsView: View {
                 Text("Found a problem? Send a report with reproduction steps and device diagnostics.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
+                LabeledContent("Version", value: "Beta \(AppVersion.marketingVersion)")
                 Button {
                     handleVersionTap()
                 } label: {
-                    LabeledContent("Version", value: AppVersion.display)
+                    LabeledContent("Build Number", value: AppVersion.buildNumber)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Tap seven times to show or hide Developer Tools.")
+                .accessibilityHint("Tap the build number seven times to show or hide Developer Tools.")
                 if developerToolsUnlocked {
                     NavigationLink {
                         DeveloperToolsView()
@@ -361,7 +362,7 @@ private struct ToxxicCreditPanel: View {
                         .tracking(1.4)
                         .foregroundStyle(VANTATheme.cyan)
                     Spacer()
-                    Text("VANTA STUDIO")
+                    Text("Vanta Studio")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(1)
                         .foregroundStyle(VANTATheme.textTertiary)
@@ -785,7 +786,7 @@ struct PatchNotesView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("VANTA STUDIO")
+                        Text("Vanta Studio")
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                             .foregroundStyle(VANTATheme.textPrimary)
                         Text("Beta \(AppVersion.marketingVersion) (\(selectedRelease.id))")
