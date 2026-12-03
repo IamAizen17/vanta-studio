@@ -1,3 +1,4 @@
+import Combine
 import CryptoKit
 import Foundation
 
@@ -130,6 +131,11 @@ final class ModelLibraryStore: ObservableObject {
             let (metadataData, metadataResponse) = try await URLSession.shared.data(for: request)
             try validate(response: metadataResponse, data: metadataData)
             let download = try decoder.decode(ModelDownloadResponse.self, from: metadataData)
+            guard download.model.id == model.id,
+                  download.model.fileName == model.fileName,
+                  download.model.version == model.version else {
+                throw ModelLibraryError.invalidModelMetadata
+            }
 
             guard
                 download.downloadURL.scheme == "https",
@@ -231,6 +237,7 @@ final class ModelLibraryStore: ObservableObject {
 private enum ModelLibraryError: LocalizedError {
     case invalidResponse
     case invalidDownloadURL
+    case invalidModelMetadata
     case missingChecksum
     case downloadFailed
     case sizeMismatch
@@ -244,6 +251,8 @@ private enum ModelLibraryError: LocalizedError {
             return "The model service returned an invalid response."
         case .invalidDownloadURL:
             return "The model service returned an untrusted download address."
+        case .invalidModelMetadata:
+            return "The model service returned metadata for a different model version."
         case .missingChecksum:
             return "This model has no published SHA-256 checksum and cannot be installed safely."
         case .downloadFailed:
