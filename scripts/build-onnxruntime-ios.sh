@@ -34,5 +34,7 @@ python3 "$BUILD_SCRIPT" \
 }
 
 export ONNXRUNTIME_PODS_DIR="$ORT_PODS"
-echo "ONNXRUNTIME_PODS_DIR=$ORT_PODS" >> "${GITHUB_ENV:?GITHUB_ENV must be set by GitHub Actions}"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+  echo "ONNXRUNTIME_PODS_DIR=$ORT_PODS" >> "$GITHUB_ENV"
+fi
 echo "Built ONNX Runtime ${ORT_VERSION} iOS pods from the official Microsoft release source."
