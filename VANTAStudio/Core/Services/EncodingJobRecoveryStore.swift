@@ -14,6 +14,7 @@ struct EncodingRecoveryRecord: Codable, Identifiable, Sendable {
     var state: EncodingRecoveryState
     var updatedAt: Date
     var lastError: String?
+    var photosAssetLocalIdentifier: String? = nil
 }
 
 actor EncodingJobRecoveryStore {
@@ -52,6 +53,15 @@ actor EncodingJobRecoveryStore {
         records[index].state = state
         records[index].updatedAt = Date()
         records[index].lastError = error
+        try persist(records)
+    }
+
+    func updatePhotosAsset(jobID: UUID, identifier: String?, error: String? = nil) throws {
+        var records = try load()
+        guard let index = records.firstIndex(where: { $0.id == jobID }) else { return }
+        records[index].photosAssetLocalIdentifier = identifier
+        records[index].lastError = error
+        records[index].updatedAt = Date()
         try persist(records)
     }
 
