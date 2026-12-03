@@ -56,7 +56,7 @@ struct CoreMLRuntimeBackend: AIModelRuntimeBackend {
 
     func canLoad(_ model: AIModelRuntimeDescriptor) -> Bool {
         model.runtimeEngine == .coreML
-            && [.mlmodel, .mlpackage, .mlmodelc].contains(model.sourceFormat)
+            && [.mlmodel, .mlpackage, .mlmodelc].contains(model.runtimeFormat)
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
