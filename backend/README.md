@@ -79,7 +79,7 @@ The iOS target uses the Supabase Swift SDK for email/password authentication, Go
 
 The app registers `vanta://auth-callback`. Add this exact URL to Supabase Authentication's allowed redirect URLs. Configure Google OAuth credentials in Supabase. For Apple, enable Sign in with Apple for the app's bundle identifier and configure the Apple provider in Supabase. Apple Developer signing and capability configuration are required for device distribution. The Supabase service-role key and R2 credentials must never be embedded in the app.
 
-Supabase Auth handles password verification, email confirmation and recovery. For production email delivery, configure Resend as Supabase Auth's custom SMTP provider, verify the sending domain and configure the sender address. Do not send authentication emails directly from the iOS app.
+Email/password sign-up and sign-in are handled by Supabase Auth. Password-recovery UI is not included in this milestone. For production email confirmation and future recovery messages, configure Resend as Supabase Auth's custom SMTP provider, verify the sending domain and configure the sender address. Do not send authentication emails directly from the iOS app.
 
 ## AI model catalogue and R2 downloads
 
