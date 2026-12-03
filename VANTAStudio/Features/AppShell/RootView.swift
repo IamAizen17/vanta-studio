@@ -11,6 +11,7 @@ struct RootNavigationDepthKey: PreferenceKey {
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
@@ -45,6 +46,10 @@ struct RootView: View {
         }
         .task {
             await AuthSessionStore.shared.refreshSessionState()
+        }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            Task { await AuthSessionStore.shared.refreshSessionState() }
         }
     }
 
