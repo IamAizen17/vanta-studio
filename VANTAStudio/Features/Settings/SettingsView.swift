@@ -5,6 +5,9 @@ import UIKit
 struct SettingsView: View {
     @State private var isClearHistoryConfirmationPresented = false
     @State private var historyAlertMessage: String?
+    @State private var recoverableJobCount = 0
+    @State private var isClearRecoveryConfirmationPresented = false
+    @State private var recoveryAlertMessage: String?
     @State private var versionTapCount = 0
     @State private var versionTapWindowStart = Date()
     @State private var developerUnlockMessage: String?
@@ -67,6 +70,21 @@ struct SettingsView: View {
                 Text("Removes compression history records only. Exported videos and copies saved in Photos are kept.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
+                Button(role: .destructive) {
+                    isClearRecoveryConfirmationPresented = true
+                } label: {
+                    HStack {
+                        Label("Clear Recovery", systemImage: "trash")
+                        Spacer()
+                        Text(String(recoverableJobCount))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                            .monospacedDigit()
+                    }
+                }
+                .disabled(recoverableJobCount == 0)
+                Text("Removes interrupted, failed and completed recovery entries only. Active jobs and video files are kept.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(VANTATheme.textTertiary)
             } header: {
                 Text("Data")
             }
@@ -78,6 +96,7 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await auth.refreshSessionState()
+            await refreshRecoveryCount()
         }
         .alert("Developer Tools", isPresented: Binding(
             get: { developerUnlockMessage != nil },
@@ -114,7 +133,48 @@ struct SettingsView: View {
         } message: {
             Text(historyAlertMessage ?? "")
         }
+        .confirmationDialog(
+            "Clear recovery entries?",
+            isPresented: $isClearRecoveryConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Recovery", role: .destructive) {
+                Task { await clearRecoveryEntries() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes interrupted, failed and completed recovery records only. It does not interrupt active encoding or delete original videos or completed output files.")
+        }
+        .alert("Recovery", isPresented: Binding(
+            get: { recoveryAlertMessage != nil },
+            set: { if !$0 { recoveryAlertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { recoveryAlertMessage = nil }
+        } message: {
+            Text(recoveryAlertMessage ?? "")
+        }
     }
+
+    private func refreshRecoveryCount() async {
+        do {
+            recoverableJobCount = try await EncodingJobRecoveryStore.shared.recoverableJobs().count
+        } catch {
+            recoveryAlertMessage = "Could not load recovery entries: \(error.localizedDescription)"
+        }
+    }
+
+    private func clearRecoveryEntries() async {
+        do {
+            let removedCount = try await EncodingJobRecoveryStore.shared.clearRecoverableJobs()
+            await refreshRecoveryCount()
+            recoveryAlertMessage = removedCount == 0
+                ? "There were no recovery entries to remove."
+                : "Removed \(removedCount) recovery entries. Video files were not deleted."
+        } catch {
+            recoveryAlertMessage = "Could not clear recovery entries: \(error.localizedDescription)"
+        }
+    }
+
     private func handleVersionTap() {
         let now = Date()
         if now.timeIntervalSince(versionTapWindowStart) > 3 {
