@@ -1,3 +1,4 @@
+import CoreMedia
 import Foundation
 
 enum OutputContainer: String, Codable, CaseIterable, Hashable, Sendable {
@@ -60,6 +61,24 @@ struct EncodingConfiguration: Codable, Equatable, Sendable {
     let averageAudioBitrate: Int?
     let outputDimensions: VideoDimensions?
     let outputFrameRate: VideoFrameRate?
+}
+
+enum VideoFrameRateDownsampler {
+    static func shouldAppend(
+        timestamp: CMTime,
+        previousTimestamp: CMTime?,
+        targetFrameRate: VideoFrameRate
+    ) -> Bool {
+        guard targetFrameRate.isValid, timestamp.isValid else { return false }
+        guard let previousTimestamp else { return true }
+        let elapsed = CMTimeSubtract(timestamp, previousTimestamp)
+        guard elapsed.isValid else { return true }
+        let minimumInterval = CMTime(
+            value: Int64(targetFrameRate.denominator),
+            timescale: Int32(targetFrameRate.numerator)
+        )
+        return CMTimeCompare(elapsed, minimumInterval) >= 0
+    }
 }
 
 struct EngineCapabilities: Equatable, Sendable {
