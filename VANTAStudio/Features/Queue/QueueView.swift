@@ -166,7 +166,13 @@ struct QueueView: View {
         recoveryMessage = nil
         let worker = LocalEncodingWorker()
         BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
-            Task { await worker.cancel(jobID: record.id, engineIdentifier: record.request.engineIdentifier) }
+            Task {
+                await worker.cancel(
+                    jobID: record.id,
+                    engineIdentifier: record.request.engineIdentifier,
+                    preserveForRecovery: true
+                )
+            }
         }
 
         Task {
