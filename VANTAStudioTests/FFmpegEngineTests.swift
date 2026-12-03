@@ -1,5 +1,6 @@
 import XCTest
 import VideoToolbox
+import VideoToolbox
 @testable import VANTAStudio
 
 final class FFmpegEngineTests: XCTestCase {
@@ -79,12 +80,8 @@ final class FFmpegEngineTests: XCTestCase {
         XCTAssertTrue(capabilities.supportedAudioModes.contains(.none))
         XCTAssertTrue(capabilities.supportedAudioModes.contains(.passthrough))
         XCTAssertTrue(capabilities.supportedAudioModes.contains(.aac))
-        if !VTIsHardwareEncodeSupported(kCMVideoCodecType_H264) {
-            XCTAssertFalse(capabilities.hardwareVideoCodecs.contains(.h264))
-        }
-        if !VTIsHardwareEncodeSupported(kCMVideoCodecType_HEVC) {
-            XCTAssertFalse(capabilities.hardwareVideoCodecs.contains(.hevc))
-        }
+        let videoToolboxHardwareCodecs = VideoToolboxHardwareEncoderInventory.supportedCodecs()
+        XCTAssertTrue(capabilities.hardwareVideoCodecs.isSubset(of: videoToolboxHardwareCodecs))
     }
 
     private func makeRequest(
