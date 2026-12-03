@@ -181,6 +181,7 @@ final class NOVACompressionViewModel: ObservableObject {
             profile: profile,
             resolution: resolution,
             videoCodec: videoCodec,
+            outputFrameRate: selectedOutputFrameRate?.framesPerSecond,
             sourceVideoBitrate: inspection.estimatedVideoBitrate,
             sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
             audioChannelCount: inspection.audioTracks.first?.channelCount,
