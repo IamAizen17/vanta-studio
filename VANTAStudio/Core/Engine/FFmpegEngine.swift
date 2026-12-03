@@ -179,6 +179,9 @@ actor FFmpegEngine: EncodingEngine {
                 throw FFmpegEngineError.unsupportedConfiguration
             }
         }
+        if cancelledJobIDs.remove(request.jobID) != nil {
+            throw CancellationError()
+        }
 
         let encoderName = try selectedEncoder(for: configuration, capabilities: capabilities)
         let outputDirectory = request.outputURL.deletingLastPathComponent()
