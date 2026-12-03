@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   process-and-build:
-    name: Convert ONNX models and build unsigned IPA
+    name: Validate ONNX models and build unsigned IPA
     runs-on: macos-15
     timeout-minutes: 120
     env:
@@ -60,14 +60,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install pinned ONNX processing dependencies
+      - name: Install pinned ONNX validation dependencies
         shell: bash
         run: |
           set -euo pipefail
           python3 -m pip install --upgrade pip
           python3 -m pip install "numpy<2" "onnx==1.17.0" "onnxruntime==1.24.2"
 
-      - name: Extract, validate and convert models to ORT format
+      - name: Extract and validate original ONNX models
         shell: bash
         run: |
           set -euo pipefail
@@ -79,7 +79,7 @@ jobs:
           import json, pathlib
           report = json.loads(pathlib.Path("build/model-processing-report.json").read_text())
           print(f"Models discovered: {report['model_count']}")
-          print(f"ORT models created: {report['converted_count']}")
+          print(f"Validated original ONNX models: {report['validated_count']}")
           for model in report["models"]:
               print(f"- {model['id']}: {model['runtime_size_bytes']} bytes, {model['smoke_test_status']}")
           PY
@@ -165,7 +165,7 @@ jobs:
             exit 1
           }
           MODEL_COUNT="$(find "$MODEL_BUNDLE/Converted" -maxdepth 1 -type f -name '*.ort' | wc -l | tr -d ' ')"
-          [[ "$MODEL_COUNT" -gt 0 ]] || { echo "::error::No optimized ORT model files were bundled."; exit 1; }
+          [[ "$MODEL_COUNT" -gt 0 ]] || { echo "::error::No validated original ONNX model files were bundled."; exit 1; }
 
           PACKAGE_DIR="$RUNNER_TEMP/ipa-payload"
           mkdir -p "$PACKAGE_DIR/Payload"
@@ -182,7 +182,7 @@ jobs:
             echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
             echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
             echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST")"
-            echo "Bundled ORT models: $MODEL_COUNT"
+            echo "Bundled original ONNX models: $MODEL_COUNT"
             echo "Signing: Unsigned, suitable for local sideload/re-signing"
             cat "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
           } > "$GITHUB_WORKSPACE/VANTA-STUDIO-build-info.txt"
@@ -203,7 +203,7 @@ jobs:
       - name: Upload extracted model files for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: vanta-studio-ort-models-\${{ github.run_number }}
+          name: vanta-studio-onnx-models-\${{ github.run_number }}
           path: AIModels
           if-no-files-found: error
           compression-level: 0
