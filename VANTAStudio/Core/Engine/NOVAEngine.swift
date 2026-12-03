@@ -26,9 +26,9 @@ enum NOVAEngineError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .engineBusy:
-            return "NOVA is already processing another job. Wait for it to finish or cancel it."
+            return "Another video is already being processed. Wait for it to finish or cancel it."
         case .unsupportedExecutionMode:
-            return "NOVA currently selects the system encoder automatically. Explicit software or hardware selection is not available yet."
+            return "The selected processing mode is not available. Choose Automatic."
         case .unsupportedFrameRateConversion:
             return "The requested frame rate is invalid or higher than the source. Choose the source frame rate or a lower rate."
         case .invalidInputOrOutputURL:
@@ -40,23 +40,23 @@ enum NOVAEngineError: LocalizedError, Sendable {
         case .noVideoTrack:
             return "The selected file does not contain a readable video track."
         case .unsupportedVideoConfiguration:
-            return "NOVA currently supports one video track per source file."
+            return "This video contains an unsupported number of video tracks."
         case .readerCreationFailed:
-            return "NOVA could not prepare the source video for reading."
+            return "The source video could not be prepared for reading."
         case .writerCreationFailed:
-            return "NOVA could not prepare the MP4 output."
+            return "The MP4 output could not be prepared."
         case .unsupportedVideoEncoder:
             return "This device does not currently expose the selected video encoder."
         case .unsupportedAudioConfiguration:
-            return "The selected audio configuration is not supported by NOVA."
+            return "The selected audio configuration is not supported."
         case .mediaReadFailed:
-            return "NOVA encountered an error while reading the source media."
+            return "An error occurred while reading the source media."
         case .mediaWriteFailed:
-            return "NOVA encountered an error while writing the output."
+            return "An error occurred while writing the output."
         case .outputVerificationFailed:
             return "The exported file did not pass media verification."
         case .invalidOutputDimensions:
-            return "NOVA requires even output dimensions of at least 32 pixels for 4:2:0 video encoding."
+            return "The selected output dimensions are not supported. Choose an even width and height of at least 32 pixels."
         }
     }
 }
