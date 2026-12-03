@@ -302,6 +302,20 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not generate the app project."; exit 1; }
+
+      - name: Parse all Swift sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t swift_sources < <(find VANTAStudio VANTAStudioTests -type f -name '*.swift' -print | sort)
+          [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift source files found."; exit 1; }
+          xcrun swiftc -frontend -parse "${swift_sources[@]}"
+          echo "Parsed ${#swift_sources[@]} Swift source files."
+
+      - name: Install CocoaPods dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
           if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
           pod install --repo-update
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not generate the app workspace."; exit 1; }
