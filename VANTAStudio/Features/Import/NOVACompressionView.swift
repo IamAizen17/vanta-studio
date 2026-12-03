@@ -16,6 +16,7 @@ final class NOVACompressionViewModel: ObservableObject {
     @Published var videoCodec: EngineVideoCodec
     @Published private(set) var selectedPresetID: String
     @Published var selectedEngine: CompressionEngineChoice = .nova
+    @Published var encoderMode: EncoderExecutionMode = .automatic
     @Published private(set) var ffmpegCapabilities: EngineCapabilities?
     @Published private(set) var ffmpegStatus = "Checking native runtime"
     @Published var isAdvancedExpanded = false
@@ -73,6 +74,13 @@ final class NOVACompressionViewModel: ObservableObject {
         ffmpegCapabilities?.supportedVideoCodecs.isEmpty == false
     }
 
+    var availableExecutionModes: [EncoderExecutionMode] {
+        let supported = selectedEngine == .ffmpeg
+            ? ffmpegCapabilities?.supportedExecutionModes ?? []
+            : Set([EncoderExecutionMode.automatic])
+        return EncoderExecutionMode.allCases.filter { supported.contains($0) }
+    }
+
     func refreshFFmpegCapabilities() async {
         do {
             let capabilities = try await ffmpegEngine.capabilities()
@@ -93,6 +101,9 @@ final class NOVACompressionViewModel: ObservableObject {
         if !availableVideoCodecsForSelectedPreset.contains(videoCodec),
            let first = availableVideoCodecsForSelectedPreset.first {
             videoCodec = first
+        }
+        if !availableExecutionModes.contains(encoderMode) {
+            encoderMode = .automatic
         }
     }
 
@@ -230,7 +241,7 @@ final class NOVACompressionViewModel: ObservableObject {
                     container: .mp4,
                     videoCodec: videoCodec,
                     audioMode: plan.audioBitrate == nil ? .none : .aac,
-                    encoderMode: .automatic,
+                    encoderMode: encoderMode,
                     averageVideoBitrate: plan.videoBitrate,
                     averageAudioBitrate: plan.audioBitrate,
                     outputDimensions: plan.dimensions,
@@ -275,7 +286,7 @@ final class NOVACompressionViewModel: ObservableObject {
                 )
                 do {
                     try await historyStore.add(record)
-                    try await EncodingJobRecoveryStore.shared.remove(jobID: jobID)
+                    try? await EncodingJobRecoveryStore.shared.remove(jobID: jobID)
                 } catch {
                     photosSaveStatus = "Export complete, but history could not be saved: \(error.localizedDescription)"
                 }
@@ -665,6 +676,14 @@ struct NOVACompressionView: View {
         VANTACard {
             DisclosureGroup(isExpanded: $model.isAdvancedExpanded) {
                 VStack(alignment: .leading, spacing: 14) {
+                    Picker("Encoder mode", selection: $model.encoderMode) {
+                        ForEach(model.availableExecutionModes, id: \.self) { mode in
+                            Text(mode.rawValue.capitalized).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(model.isRunning || model.availableExecutionModes.count < 2)
+
                     Toggle("Override video bitrate", isOn: $model.useCustomVideoBitrate)
                         .font(.system(size: 12, weight: .medium))
                         .disabled(model.isRunning)
