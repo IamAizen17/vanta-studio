@@ -51,6 +51,16 @@ jobs:
           esac
           [[ -s project.yml ]] || { echo "::error::project.yml is missing."; exit 1; }
 
+      - name: Checkout official ONNX Runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/onnxruntime
+          ref: v1.24.2
+          path: .ort-source
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Install XcodeGen and generate project
         shell: bash
         run: |
@@ -61,6 +71,7 @@ jobs:
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create VANTAStudio.xcodeproj."; exit 1; }
+          export ORT_SOURCE="$GITHUB_WORKSPACE/.ort-source"
           source scripts/build-onnxruntime-ios.sh
           pod install
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create VANTAStudio.xcworkspace."; exit 1; }
