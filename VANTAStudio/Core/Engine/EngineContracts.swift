@@ -245,7 +245,7 @@ enum EncodingJobState: String, Codable, CaseIterable, Sendable {
     }
 }
 
-struct EncodingRequest: Sendable {
+struct EncodingRequest: Codable, Sendable {
     let jobID: UUID
     let inputURL: URL
     let outputURL: URL
