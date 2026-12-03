@@ -1,6 +1,6 @@
-# VANTA STUDIO Design System and Product UI Specification
+# Vanta Studio Design System and Product UI Specification
 
-**Status:** Baseline concept, pending product-owner corrections  
+**Status:** Updated for beta 0.1.3; implementation validation pending  
 **Product version target:** Beta 0.1.3  
 **Platforms:** iPhone and iPad  
 **Minimum deployment target:** iOS 16.0  
@@ -10,7 +10,7 @@ This is the source of truth for the visual language, navigation, screen composit
 
 ## 1. Product identity
 
-VANTA STUDIO is a premium-feeling video processing workspace for creators. Its core experience is reliable local video compression and encoding. AI enhancement and cloud rendering extend the product without making basic local processing dependent on network access.
+Vanta Studio is a premium-feeling video processing workspace for creators. Its core experience is reliable local video compression and encoding. AI enhancement and cloud rendering extend the product without making basic local processing dependent on network access.
 
 Brand attributes: precise, capable, modern, creator-focused, premium without being intimidating, colourful without being childish, technical without exposing implementation complexity.
 
