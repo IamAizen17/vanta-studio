@@ -1,6 +1,7 @@
 import Combine
 import CoreGraphics
 import Foundation
+import UIKit
 
 struct ModelTensorMetadata: Decodable {
     let name: String
