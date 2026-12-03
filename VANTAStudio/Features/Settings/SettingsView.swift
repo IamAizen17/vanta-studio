@@ -270,7 +270,7 @@ struct AboutAppView: View {
                     Text("A focused home for your video workflow.")
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("VANTA STUDIO brings video inspection, a private on-device media library, encoding profiles and NOVA compression into one native iOS workspace.")
+                    Text("Vanta Studio brings video inspection, a private on-device media library, encoding profiles and video compression into one native iOS workspace.")
                         .font(.system(size: 13))
                         .foregroundStyle(VANTATheme.textSecondary)
                     Text("Your imported originals remain separate from VANTA exports. Compression creates a new output file and does not overwrite the source.")
@@ -282,7 +282,7 @@ struct AboutAppView: View {
 
                 HStack(alignment: .top, spacing: 12) {
                     aboutCapability("On-device library", detail: "Local media management", symbol: "externaldrive")
-                    aboutCapability("NOVA engine", detail: "Native video encoding", symbol: "waveform.path")
+                    aboutCapability("Video compression", detail: "Local video processing", symbol: "waveform.path")
                 }
 
                 HStack(alignment: .top, spacing: 12) {
@@ -678,7 +678,7 @@ struct PatchNotesView: View {
             PatchNoteEntry(id: "b7-improved-motion", category: .improved, title: "Refined app transitions", detail: "Navigation, preset selection and the bottom dock use a shared motion curve with Reduce Motion support."),
         ]),
         PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
-            PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
+            PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "HEVC output is available on supported devices. H.264 remains available for broad playback compatibility."),
             PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
             PatchNoteEntry(id: "b6-improved-device", category: .improved, title: "Device Information redesign", detail: "Device Information now uses the same grouped information cards and visual language as About the App and Licenses.")
         ]),
@@ -710,7 +710,7 @@ struct PatchNotesView: View {
         PatchNoteRelease(id: "2", title: "0.1.2 (2)", entries: [
             PatchNoteEntry(id: "b2-new-library", category: .new, title: "Private local media library", detail: "Imported videos are stored in VANTA while the original Files or Photos media remains untouched."),
             PatchNoteEntry(id: "b2-new-inspection", category: .new, title: "Video inspection", detail: "View duration, display resolution, nominal frame rate, video codec and audio-track details."),
-            PatchNoteEntry(id: "b2-new-history", category: .new, title: "Compression history", detail: "Completed NOVA exports are saved locally with original/output sizes and Photos save status."),
+            PatchNoteEntry(id: "b2-new-history", category: .new, title: "Compression history", detail: "Completed exports are saved locally with original/output sizes and Photos save status."),
             PatchNoteEntry(id: "b2-new-storage", category: .new, title: "Storage management", detail: "Review and delete imported VANTA copies, local exports and VANTA-created Photos videos separately."),
             PatchNoteEntry(id: "b2-new-queue-library", category: .new, title: "Queue workspace", detail: "Queue has dedicated History and Library sections for completed exports and imported media."),
             PatchNoteEntry(id: "b2-new-review", category: .new, title: "Automatic media review", detail: "Newly imported videos open directly in the Review Media workflow."),
@@ -877,8 +877,8 @@ struct LicensesView: View {
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                licenseCard(title: "NOVA encoding", symbol: "waveform.path") {
-                    Text("NOVA is the app's native encoding workflow. HandBrake and libhb are not bundled or linked by this build, so no HandBrake GPL component is included in the current app.")
+                licenseCard(title: "Video processing", symbol: "waveform.path") {
+                    Text("Video processing is performed locally on your device. Your original media is kept separate from the exported file.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
