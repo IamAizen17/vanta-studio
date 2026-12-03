@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import Foundation
+import VideoToolbox
 
 enum FFmpegEngineError: LocalizedError, Sendable {
     case runtimeUnavailable
@@ -49,8 +50,14 @@ actor FFmpegEngine: EncodingEngine {
         var hardware = Set<EngineVideoCodec>()
         var software = Set<EngineVideoCodec>()
 
-        if encoders.contains("h264_videotoolbox") { hardware.insert(.h264) }
-        if encoders.contains("hevc_videotoolbox") { hardware.insert(.hevc) }
+        if encoders.contains("h264_videotoolbox"),
+           VTIsHardwareEncodeSupported(kCMVideoCodecType_H264) {
+            hardware.insert(.h264)
+        }
+        if encoders.contains("hevc_videotoolbox"),
+           VTIsHardwareEncodeSupported(kCMVideoCodecType_HEVC) {
+            hardware.insert(.hevc)
+        }
         if encoders.contains("libx264") { software.insert(.h264) }
         if encoders.contains("libx265") { software.insert(.hevc) }
 
@@ -279,6 +286,15 @@ actor FFmpegEngine: EncodingEngine {
                 let displaySize = naturalSize.applying(transform)
                 guard Int(abs(displaySize.width).rounded()) == expectedDimensions.width,
                       Int(abs(displaySize.height).rounded()) == expectedDimensions.height else {
+                    throw FFmpegEngineError.outputVerificationFailed
+                }
+            }
+            if let requestedFrameRate = configuration.outputFrameRate {
+                let actualFrameRate = Double(try await outputTrack.load(.nominalFrameRate))
+                let tolerance = max(0.25, requestedFrameRate.framesPerSecond * 0.02)
+                guard actualFrameRate.isFinite,
+                      actualFrameRate > 0,
+                      abs(actualFrameRate - requestedFrameRate.framesPerSecond) <= tolerance else {
                     throw FFmpegEngineError.outputVerificationFailed
                 }
             }

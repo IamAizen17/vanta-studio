@@ -34,7 +34,7 @@ The regular XcodeGen target remains buildable without generated native binaries.
 
 FFmpegEngine implements the shared EncodingEngine contract. FFmpegBridge.m owns the Objective-C API boundary and provides asynchronous argument-array execution, encoder inventory probing, session-scoped cancellation and per-session progress callbacks.
 
-The adapter validates local input/output URLs, supported codecs and execution modes, bitrate ranges, source track counts and frame-rate constraints. It writes to a unique temporary MP4 and verifies the video codec, requested dimensions, audio mode, duration and non-zero output size before moving the result to its final path.
+The adapter validates local input/output URLs, supported codecs and execution modes, bitrate ranges, source track counts and frame-rate constraints. Hardware codec availability requires both a compiled FFmpeg VideoToolbox encoder and a positive VideoToolbox hardware-encode capability query. It writes to a unique temporary MP4 and verifies the video codec, requested dimensions, requested frame rate, audio mode, duration and non-zero output size before moving the result to its final path.
 
 Commands are passed as argument arrays rather than shell strings. HEVC output uses the hvc1 MP4 sample-entry tag. AAC and audio passthrough are separate modes; passthrough is accepted only when the output retains the source audio codec.
 
