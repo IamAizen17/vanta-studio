@@ -46,7 +46,18 @@ module.exports = async function downloadModel(request, response) {
     }
 
     const model = result.data;
-    if (!model || typeof model.storage_key !== "string" || typeof model.file_name !== "string") {
+    const supportedRuntimeArtifacts = new Set([
+      "onnxruntime:onnx",
+      "onnxruntime:ort",
+      "coreml:mlmodel"
+    ]);
+    if (!model || !supportedRuntimeArtifacts.has(`${model.runtime_engine}:${model.format}`)) {
+      sendJson(response, 409, {
+        error: { code: "MODEL_RUNTIME_UNSUPPORTED", message: "This model format is not supported by the installed VANTA runtime." }
+      });
+      return;
+    }
+    if (typeof model.storage_key !== "string" || typeof model.file_name !== "string") {
       sendJson(response, 409, {
         error: { code: "MODEL_NOT_AVAILABLE", message: "This model has not been uploaded yet." }
       });
