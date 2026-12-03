@@ -179,19 +179,24 @@ struct QueueView: View {
         retryingJobID = record.id
         recoveryMessage = nil
         let worker = LocalEncodingWorker()
-        BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
-            Task {
-                await worker.cancel(
-                    jobID: record.id,
-                    engineIdentifier: record.request.engineIdentifier,
-                    preserveForRecovery: true
-                )
+        let outputAlreadyExists = FileManager.default.fileExists(atPath: record.request.outputURL.path)
+        if !outputAlreadyExists {
+            BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
+                Task {
+                    await worker.cancel(
+                        jobID: record.id,
+                        engineIdentifier: record.request.engineIdentifier,
+                        preserveForRecovery: true
+                    )
+                }
             }
         }
 
         Task {
             defer {
-                BackgroundProcessingCoordinator.shared.end(jobID: record.id)
+                if !outputAlreadyExists {
+                    BackgroundProcessingCoordinator.shared.end(jobID: record.id)
+                }
                 retryingJobID = nil
             }
             do {
