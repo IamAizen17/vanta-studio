@@ -111,24 +111,7 @@ actor LocalEncodingWorker {
         try await recoveryStore.save(request)
 
         do {
-            let output = try await engine.encode(request) { event in
-                if case .stateChanged(let state) = event {
-                    let recoveryState: EncodingRecoveryState
-                    switch state {
-                    case .completed: recoveryState = .completed
-                    case .failed: recoveryState = .failed
-                    case .cancelled: recoveryState = .cancelled
-                    default: recoveryState = .running
-                    }
-                    Task {
-                        try? await EncodingJobRecoveryStore.shared.update(
-                            jobID: request.jobID,
-                            state: recoveryState
-                        )
-                    }
-                }
-                onEvent(event)
-            }
+            let output = try await engine.encode(request, onEvent: onEvent)
             try await recoveryStore.update(jobID: request.jobID, state: .completed)
             return output
         } catch is CancellationError {
