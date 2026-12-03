@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely extract and validate original ONNX models without rewriting them."""
+"""Safely extract ONNX sources and prepare ONNX Runtime-compatible ONNX artifacts."""
 
 from __future__ import annotations
 
@@ -61,6 +61,41 @@ def identity(path: pathlib.Path) -> tuple[str, str]:
     return normalized[:64] or "unknown_model", path.stem.replace("_", " ").title()
 
 
+def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) -> list[str]:
+    import onnx
+    from onnx import TensorProto, helper
+
+    model = onnx.load(str(source), load_external_data=True)
+    onnx.checker.check_model(model, full_check=True)
+    initializer_names = {item.name for item in model.graph.initializer}
+    casts = []
+    normalized = []
+    for value in model.graph.input:
+        if value.name in initializer_names or value.type.tensor_type.elem_type != TensorProto.FLOAT16:
+            continue
+        original_name = value.name
+        cast_name = f"{original_name}__vanta_fp16"
+        for node in model.graph.node:
+            for index, input_name in enumerate(node.input):
+                if input_name == original_name:
+                    node.input[index] = cast_name
+        casts.append(helper.make_node(
+            "Cast",
+            [original_name],
+            [cast_name],
+            to=TensorProto.FLOAT16,
+            name=f"VANTA_InputCast_{len(casts)}",
+        ))
+        value.type.tensor_type.elem_type = TensorProto.FLOAT
+        normalized.append(original_name)
+    for node in reversed(casts):
+        model.graph.node.insert(0, node)
+    onnx.checker.check_model(model, full_check=True)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    onnx.save(model, str(destination))
+    return normalized
+
+
 def tensor_metadata(value) -> dict:
     tensor = value.type.tensor_type
     dims = []
@@ -110,9 +145,11 @@ def main() -> None:
     safe_extract(archive, staging)
 
     original_dir = output / "Original"
-    if original_dir.exists():
-        shutil.rmtree(original_dir)
-    original_dir.mkdir(parents=True, exist_ok=True)
+    runtime_dir = output / "Runtime"
+    for directory in (original_dir, runtime_dir):
+        if directory.exists():
+            shutil.rmtree(directory)
+        directory.mkdir(parents=True, exist_ok=True)
     manifest_path = output / "AIModelManifest.json"
     if manifest_path.exists():
         manifest_path.unlink()
@@ -132,20 +169,20 @@ def main() -> None:
             raise RuntimeError(f"Duplicate model identity discovered: {model_id}")
         seen_ids.add(model_id)
 
-        model = onnx.load(str(source), load_external_data=True)
-        onnx.checker.check_model(model, full_check=True)
-        if any(item.data_location == TensorProto.EXTERNAL for item in model.graph.initializer):
+        source_model = onnx.load(str(source), load_external_data=True)
+        onnx.checker.check_model(source_model, full_check=True)
+        if any(item.data_location == TensorProto.EXTERNAL for item in source_model.graph.initializer):
             raise RuntimeError(f"{source.name} uses external tensor data. Package external data before bundling.")
 
-        target = original_dir / source.name
-        if target.exists():
-            raise RuntimeError(f"Duplicate ONNX filename discovered: {source.name}")
-        shutil.copy2(source, target)
+        original_target = original_dir / source.name
+        runtime_target = runtime_dir / source.name
+        shutil.copy2(source, original_target)
+        normalized_inputs = normalize_runtime_inputs(source, runtime_target)
 
-        session = ort.InferenceSession(str(target), providers=["CPUExecutionProvider"])
-        initializer_names = {item.name for item in model.graph.initializer}
-        inputs = [tensor_metadata(value) for value in model.graph.input if value.name not in initializer_names]
-        outputs = [tensor_metadata(value) for value in model.graph.output]
+        session = ort.InferenceSession(str(runtime_target), providers=["CPUExecutionProvider"])
+        initializer_names = {item.name for item in source_model.graph.initializer}
+        inputs = [tensor_metadata(value) for value in onnx.load(str(runtime_target)).graph.input if value.name not in initializer_names]
+        outputs = [tensor_metadata(value) for value in onnx.load(str(runtime_target)).graph.output]
         if not inputs or not outputs:
             raise RuntimeError(f"{source.name} does not expose model inputs and outputs.")
 
@@ -177,26 +214,27 @@ def main() -> None:
         ):
             raise RuntimeError(f"{source.name} failed its CPU inference smoke test.")
 
-        size = target.stat().st_size
-        checksum = sha256(target)
+        source_size = original_target.stat().st_size
+        runtime_size = runtime_target.stat().st_size
         entries.append({
             "id": model_id,
             "display_name": display_name,
             "source_file_name": source.name,
             "source_format": "onnx",
-            "source_size_bytes": size,
-            "source_sha256": checksum,
-            "runtime_file": f"Original/{source.name}",
+            "source_size_bytes": source_size,
+            "source_sha256": sha256(original_target),
+            "runtime_file": f"Runtime/{source.name}",
             "runtime_format": "onnx",
-            "runtime_size_bytes": size,
-            "runtime_sha256": checksum,
+            "runtime_size_bytes": runtime_size,
+            "runtime_sha256": sha256(runtime_target),
             "runtime_engine": "onnxruntime",
+            "fp16_inputs_normalized_to_fp32": normalized_inputs,
             "input_metadata": inputs,
             "output_metadata": outputs,
             "smoke_test_status": "cpu_inference_passed",
-            "conversion_status": "validated_original_onnx",
+            "conversion_status": "onnx_runtime_compatible",
         })
-        print(f"{model_id}: validated original ONNX, {size} bytes, sha256={checksum}")
+        print(f"{model_id}: validated ONNX runtime artifact, {runtime_size} bytes, sha256={sha256(runtime_target)}")
 
     manifest = {
         "schema_version": 3,
@@ -216,7 +254,7 @@ def main() -> None:
         "validated_count": len(entries),
         "models": entries,
     }, indent=2) + "\n", encoding="utf-8")
-    print(f"Validated {len(entries)} original ONNX model(s); no graph conversion was performed.")
+    print(f"Validated {len(entries)} ONNX model(s); preserved source files and produced ONNX runtime-compatible files.")
 
 
 if __name__ == "__main__":
