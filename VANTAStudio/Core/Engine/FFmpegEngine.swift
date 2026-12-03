@@ -3,6 +3,7 @@ import Foundation
 
 enum FFmpegEngineError: LocalizedError, Sendable {
     case runtimeUnavailable
+    case engineBusy
     case noCompatibleVideoEncoder
     case unsupportedConfiguration
     case invalidInputOrOutput
@@ -14,6 +15,8 @@ enum FFmpegEngineError: LocalizedError, Sendable {
         switch self {
         case .runtimeUnavailable:
             return "FFmpeg Engine A is not linked into this app build."
+        case .engineBusy:
+            return "FFmpeg Engine A is already processing another job."
         case .noCompatibleVideoEncoder:
             return "FFmpeg does not expose a compatible H.264 or HEVC encoder on this build."
         case .unsupportedConfiguration:
@@ -32,6 +35,7 @@ enum FFmpegEngineError: LocalizedError, Sendable {
 
 actor FFmpegEngine: EncodingEngine {
     private let fileManager = FileManager.default
+    private var activeJobIDs = Set<UUID>()
 
     func capabilities() async throws -> EngineCapabilities {
         guard VANTAFFmpegBridge.isAvailable() else {
@@ -81,6 +85,11 @@ actor FFmpegEngine: EncodingEngine {
         guard VANTAFFmpegBridge.isAvailable() else {
             throw FFmpegEngineError.runtimeUnavailable
         }
+        guard activeJobIDs.insert(request.jobID).inserted, activeJobIDs.count == 1 else {
+            activeJobIDs.remove(request.jobID)
+            throw FFmpegEngineError.engineBusy
+        }
+        defer { activeJobIDs.remove(request.jobID) }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
               request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
