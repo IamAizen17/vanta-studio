@@ -24,9 +24,9 @@ Run the **Build FFmpeg Engine A** workflow manually from the `ui-encoder-013` br
 ./nix-ios.sh -p xcode26 -x --spm --disable-arch-arm64e
 ```
 
-The output is under `ffmpeg-kit-next/prebuilt/`. The workflow verifies that both a local `Package.swift` and XCFrameworks were generated before uploading the artifact.
+The output is under `ffmpeg-kit-next/prebuilt/`. The workflow verifies the generated `Package.swift`, expected `ffmpeg-kit` product, XCFramework metadata, iOS device arm64 slice and iOS Simulator slice before uploading the artifact.
 
-The generated Swift package must be inspected before adding it to `project.yml`. Its product names, framework dependencies, supported simulator slices and linker settings must be verified against the generated manifest. Do not copy generated framework binaries into the app source tree or commit unverified archives.
+The generated Swift package must be inspected before adding it to `project.yml`. Its `ffmpeg-kit` product, `ffmpegkit` module, framework dependencies, device/simulator slices and linker settings must be verified against the generated manifest. Do not copy generated framework binaries into the app source tree or commit unverified archives.
 
 ## Encoder requirements
 
