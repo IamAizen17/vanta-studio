@@ -98,6 +98,7 @@ jobs:
           python3 scripts/prepare-assets.py --check
           python3 -m py_compile scripts/process-ai-model-archive.py scripts/publish-ai-models-to-r2.py
           bash -n scripts/build-onnxruntime-ios.sh
+          python3 -m json.tool scripts/onnxruntime-ios-build-settings.json >/dev/null
 
       - name: Validate workflow YAML, embedded Bash and XcodeGen spec
         shell: bash
