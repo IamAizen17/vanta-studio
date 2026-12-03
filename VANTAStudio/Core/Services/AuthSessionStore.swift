@@ -14,6 +14,7 @@ final class AuthSessionStore: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var isConfigured = false
     @Published private(set) var configurationMessage: String?
+    @Published private(set) var isPasswordRecoveryPending = UserDefaults.standard.bool(forKey: "vanta.auth.passwordRecoveryPending")
 
     private let client: SupabaseClient?
 
@@ -81,7 +82,7 @@ final class AuthSessionStore: ObservableObject {
 
     func signUp(email: String, password: String) async throws {
         guard let client else { throw AuthSessionError.notConfigured }
-        try await client.auth.signUp(email: email, password: password)
+        try await client.auth.signUp(email: email, password: password, redirectTo: Self.callbackURL)
         await refreshSessionState()
     }
 
@@ -116,11 +117,27 @@ final class AuthSessionStore: ObservableObject {
         }
     }
 
+    func resetPassword(email: String) async throws {
+        guard let client else { throw AuthSessionError.notConfigured }
+        try await client.auth.resetPasswordForEmail(email, redirectTo: Self.callbackURL)
+        UserDefaults.standard.set(true, forKey: "vanta.auth.passwordRecoveryPending")
+        isPasswordRecoveryPending = true
+    }
+
+    func updatePassword(_ password: String) async throws {
+        guard let client else { throw AuthSessionError.notConfigured }
+        try await client.auth.updateUser(user: UserAttributes(password: password))
+        UserDefaults.standard.removeObject(forKey: "vanta.auth.passwordRecoveryPending")
+        isPasswordRecoveryPending = false
+    }
+
     func signOut() async throws {
         guard let client else { throw AuthSessionError.notConfigured }
         try await client.auth.signOut()
         isSignedIn = false
         email = nil
+        UserDefaults.standard.removeObject(forKey: "vanta.auth.passwordRecoveryPending")
+        isPasswordRecoveryPending = false
     }
 
     static func makeNonce(length: Int = 32) -> String {
