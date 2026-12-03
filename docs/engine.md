@@ -2,6 +2,13 @@
 
 **Status:** Proposed architecture; iOS build feasibility not yet verified.
 
+## Current beta engine map (2026-12-03)
+
+- **Engine A: FFmpegKitNext.** Selected native FFmpeg integration. The source is pinned to upstream tag `v9.0.2`. A manual GitHub Actions workflow builds iOS XCFrameworks and a local Swift Package manifest using the upstream Nix-based iOS build script. Native app linkage and on-device encode validation are still pending.
+- **Engine B: NOVA.** The active local implementation uses AVFoundation, AVAssetReader/AVAssetWriter and VideoToolbox. It remains the working engine while Engine A is built and validated.
+- The app must not silently fall back between engines. A selected engine must expose runtime capabilities and validate the complete request before processing.
+- HandBrake/libhb research below is retained as historical feasibility work. It is not the selected Engine A implementation and must not be added to the active iOS target.
+
 ## 1. Goals
 
 Provide reliable local transcoding, advanced settings constrained by real capabilities, low peak memory, cancellation/recovery, clear local/cloud separation and a modular engine boundary. Do not claim features until a real device test proves them.
