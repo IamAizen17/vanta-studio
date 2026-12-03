@@ -119,6 +119,7 @@ enum NOVAEncoderInventory {
 
 actor NOVAEngine: EncodingEngine {
     private var activeOperations: [UUID: NOVAEncodingOperation] = [:]
+    private var scheduledJobs = Set<UUID>()
     private var preparingJobs = Set<UUID>()
     private var cancelledJobs = Set<UUID>()
     private var isEncoding = false
@@ -128,7 +129,12 @@ actor NOVAEngine: EncodingEngine {
     }
 
     func prepare(jobID: UUID) {
-        preparingJobs.insert(jobID)
+        scheduledJobs.insert(jobID)
+    }
+
+    func discardPreparation(jobID: UUID) {
+        scheduledJobs.remove(jobID)
+        cancelledJobs.remove(jobID)
     }
 
     func encode(
@@ -145,10 +151,13 @@ actor NOVAEngine: EncodingEngine {
             throw NOVAEngineError.invalidInputOrOutputURL
         }
         guard !isEncoding else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.engineBusy
         }
 
         isEncoding = true
+        scheduledJobs.remove(request.jobID)
         preparingJobs.insert(request.jobID)
         let inputAccess = request.inputURL.startAccessingSecurityScopedResource()
         let outputAccess = request.outputURL.startAccessingSecurityScopedResource()
@@ -166,6 +175,9 @@ actor NOVAEngine: EncodingEngine {
         }
 
         try Task.checkCancellation()
+        guard !cancelledJobs.contains(request.jobID) else {
+            throw CancellationError()
+        }
         let currentCapabilities = NOVAEncoderInventory.capabilities()
         let attributes = try FileManager.default.attributesOfItem(atPath: request.inputURL.path)
         let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
@@ -218,7 +230,7 @@ actor NOVAEngine: EncodingEngine {
     func cancel(jobID: UUID) async {
         if let operation = activeOperations[jobID] {
             operation.cancel()
-        } else if preparingJobs.contains(jobID) {
+        } else if preparingJobs.contains(jobID) || scheduledJobs.contains(jobID) {
             cancelledJobs.insert(jobID)
         }
     }
