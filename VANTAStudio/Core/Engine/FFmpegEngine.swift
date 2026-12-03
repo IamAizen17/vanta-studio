@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import Foundation
+import VideoToolbox
 
 enum FFmpegEngineError: LocalizedError, Sendable {
     case runtimeUnavailable
@@ -34,6 +35,35 @@ enum FFmpegEngineError: LocalizedError, Sendable {
     }
 }
 
+enum VideoToolboxHardwareEncoderInventory {
+    static func supportedCodecs() -> Set<EngineVideoCodec> {
+        var encoderList: CFArray?
+        guard VTCopyVideoEncoderList(nil, &encoderList) == 0,
+              let encoderList else {
+            return []
+        }
+
+        var supported = Set<EngineVideoCodec>()
+        for case let encoder as NSDictionary in encoderList as NSArray {
+            guard let codecNumber = encoder.object(forKey: kVTVideoEncoderList_CodecType) as? NSNumber,
+                  let hardwareFlag = encoder.object(forKey: kVTVideoEncoderList_IsHardwareAccelerated) as? NSNumber,
+                  hardwareFlag.boolValue else {
+                continue
+            }
+
+            switch codecNumber.uint32Value {
+            case kCMVideoCodecType_H264:
+                supported.insert(.h264)
+            case kCMVideoCodecType_HEVC:
+                supported.insert(.hevc)
+            default:
+                continue
+            }
+        }
+        return supported
+    }
+}
+
 actor FFmpegEngine: EncodingEngine {
     private let fileManager = FileManager.default
     private var activeJobIDs = Set<UUID>()
@@ -49,8 +79,13 @@ actor FFmpegEngine: EncodingEngine {
         var hardware = Set<EngineVideoCodec>()
         var software = Set<EngineVideoCodec>()
 
-        if encoders.contains("h264_videotoolbox") { hardware.insert(.h264) }
-        if encoders.contains("hevc_videotoolbox") { hardware.insert(.hevc) }
+        let videoToolboxHardwareCodecs = VideoToolboxHardwareEncoderInventory.supportedCodecs()
+        if encoders.contains("h264_videotoolbox"), videoToolboxHardwareCodecs.contains(.h264) {
+            hardware.insert(.h264)
+        }
+        if encoders.contains("hevc_videotoolbox"), videoToolboxHardwareCodecs.contains(.hevc) {
+            hardware.insert(.hevc)
+        }
         if encoders.contains("libx264") { software.insert(.h264) }
         if encoders.contains("libx265") { software.insert(.hevc) }
 
@@ -279,6 +314,15 @@ actor FFmpegEngine: EncodingEngine {
                 let displaySize = naturalSize.applying(transform)
                 guard Int(abs(displaySize.width).rounded()) == expectedDimensions.width,
                       Int(abs(displaySize.height).rounded()) == expectedDimensions.height else {
+                    throw FFmpegEngineError.outputVerificationFailed
+                }
+            }
+            if let requestedFrameRate = configuration.outputFrameRate {
+                let actualFrameRate = Double(try await outputTrack.load(.nominalFrameRate))
+                let tolerance = max(0.25, requestedFrameRate.framesPerSecond * 0.02)
+                guard actualFrameRate.isFinite,
+                      actualFrameRate > 0,
+                      abs(actualFrameRate - requestedFrameRate.framesPerSecond) <= tolerance else {
                     throw FFmpegEngineError.outputVerificationFailed
                 }
             }

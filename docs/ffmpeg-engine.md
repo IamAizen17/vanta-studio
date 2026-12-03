@@ -6,7 +6,7 @@ Vanta Studio uses FFmpegKitNext v9.0.2 as its native FFmpeg integration. The ups
 
 ## Build configuration
 
-The dedicated workflow:
+The dedicated workflow runs on GitHub's `macos-26` arm64 image and verifies that Xcode 26 or newer is selected before starting the upstream build. Nix compilation is limited to four build cores to constrain resource use on the hosted runner. It:
 - builds against the iOS 16.0 deployment target
 - includes arm64 device and arm64 simulator slices
 - enables the iOS VideoToolbox integration
@@ -34,7 +34,7 @@ The regular XcodeGen target remains buildable without generated native binaries.
 
 FFmpegEngine implements the shared EncodingEngine contract. FFmpegBridge.m owns the Objective-C API boundary and provides asynchronous argument-array execution, encoder inventory probing, session-scoped cancellation and per-session progress callbacks.
 
-The adapter validates local input/output URLs, supported codecs and execution modes, bitrate ranges, source track counts and frame-rate constraints. It writes to a unique temporary MP4 and verifies the video codec, requested dimensions, audio mode, duration and non-zero output size before moving the result to its final path.
+The adapter validates local input/output URLs, supported codecs and execution modes, bitrate ranges, source track counts and frame-rate constraints. Hardware codec availability requires both a compiled FFmpeg VideoToolbox encoder and a matching hardware-accelerated entry in VideoToolbox's encoder inventory. It writes to a unique temporary MP4 and verifies the video codec, requested dimensions, requested frame rate, audio mode, duration and non-zero output size before moving the result to its final path.
 
 Commands are passed as argument arrays rather than shell strings. HEVC output uses the hvc1 MP4 sample-entry tag. AAC and audio passthrough are separate modes; passthrough is accepted only when the output retains the source audio codec.
 

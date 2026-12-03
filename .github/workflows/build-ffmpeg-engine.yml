@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-ios-frameworks:
     name: Build and link FFmpegKitNext for iOS
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 240
     steps:
       - name: Checkout Vanta Studio
@@ -45,6 +45,14 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
+          xcode_version="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
+          xcode_major="${xcode_version%%.*}"
+          [[ "$xcode_major" -ge 26 ]] || {
+            echo "::error::FFmpegKitNext xcode26 profile requires Xcode 26 or newer; found $xcode_version."
+            exit 1
+          }
+          echo "Validated Xcode $xcode_version for FFmpegKitNext profile xcode26."
+          df -h .
           xcrun --sdk iphoneos --show-sdk-version
           git -C ffmpeg-kit-next describe --tags --exact-match
 
