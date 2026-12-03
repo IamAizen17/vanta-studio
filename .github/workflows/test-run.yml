@@ -44,6 +44,10 @@ jobs:
             scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
+            VANTAStudio/VANTAStudio.entitlements
+            VANTAStudio/Core/Services/AuthSessionStore.swift
+            VANTAStudio/Core/Services/ModelLibraryStore.swift
+            VANTAStudio/Features/Settings/AccountView.swift
             backend/package.json
             backend/README.md
             backend/supabase/config.toml
@@ -57,6 +61,7 @@ jobs:
             backend/test/profile-validation.test.js
             backend/supabase/migrations/202612030002_account_activity.sql
             backend/supabase/migrations/202612030003_ai_models.sql
+            backend/supabase/migrations/202612030004_model_integrity.sql
             backend/api/v1/models.js
             backend/api/v1/models/download.js
             backend/lib/r2-presign.js
@@ -152,7 +157,8 @@ jobs:
           const files = [
             "supabase/migrations/202612030001_initial_schema.sql",
             "supabase/migrations/202612030002_account_activity.sql",
-            "supabase/migrations/202612030003_ai_models.sql"
+            "supabase/migrations/202612030003_ai_models.sql",
+            "supabase/migrations/202612030004_model_integrity.sql"
           ];
           for (const file of files) {
             const sql = fs.readFileSync(file, "utf8");
@@ -194,6 +200,16 @@ jobs:
           ]) {
             if (!models.includes(required)) {
               throw new Error("AI model migration is missing required security/catalogue element: " + required);
+            }
+          }
+          const integrity = fs.readFileSync(files[3], "utf8").toLowerCase();
+          for (const required of [
+            "ai_models_available_metadata",
+            "size_bytes is not null",
+            "sha256 is not null"
+          ]) {
+            if (!integrity.includes(required)) {
+              throw new Error("Model integrity migration is missing required constraint: " + required);
             }
           }
           console.log("Supabase migration structural checks passed.");
