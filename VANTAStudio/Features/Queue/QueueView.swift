@@ -166,7 +166,7 @@ struct QueueView: View {
         recoveryMessage = nil
         let worker = LocalEncodingWorker()
         BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
-            Task { await worker.cancel(jobID: record.id) }
+            Task { await worker.cancel(jobID: record.id, engineIdentifier: record.request.engineIdentifier) }
         }
 
         Task {
@@ -233,7 +233,7 @@ struct QueueView: View {
                             Text("No compression history")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(VANTATheme.textPrimary)
-                            Text("Videos compressed with NOVA will appear here with their original and exported sizes.")
+                            Text("Videos compressed with Vanta Studio will appear here with their original and exported sizes.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(VANTATheme.textSecondary)
                                 .multilineTextAlignment(.center)
