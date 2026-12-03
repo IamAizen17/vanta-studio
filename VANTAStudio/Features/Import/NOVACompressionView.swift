@@ -38,7 +38,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
     let media: ImportedMedia
     let inspection: MediaInspection
-    private let worker = LocalEncodingWorker()
+    private let worker = LocalEncodingWorker.shared
     private let ffmpegEngine = FFmpegEngine()
     private let historyStore = NOVAExportHistoryStore.shared
     private var backgroundExpirationRequested = false
