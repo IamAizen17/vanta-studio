@@ -77,7 +77,7 @@ struct WelcomeFlowView: View {
                     .frame(maxWidth: 560)
                     .padding(.horizontal, 28)
                     .id(currentStep)
-                    .transition(.asymmetric(
+                    .transition(reduceMotion ? .identity : .asymmetric(
                         insertion: .move(edge: .trailing).combined(with: .opacity),
                         removal: .move(edge: .leading).combined(with: .opacity)
                     ))
@@ -105,7 +105,7 @@ struct WelcomeFlowView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint(currentStep == steps.count - 1 ? "Opens the VANTA STUDIO workspace." : "Moves to the next introduction page.")
+                    .accessibilityHint(currentStep == steps.count - 1 ? "Opens the Vanta Studio workspace." : "Moves to the next introduction page.")
 
                     if !isLandscape {
                         Text("You can review app information and privacy details later in About.")
@@ -122,7 +122,6 @@ struct WelcomeFlowView: View {
             .background(VANTATheme.background.ignoresSafeArea())
         }
         .onAppear {
-            guard !reduceMotion else { return }
             isArtworkVisible = true
         }
     }
@@ -171,7 +170,7 @@ struct WelcomeFlowView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: isLandscape ? 116 : 210)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 2.8).repeatForever(autoreverses: true), value: isArtworkVisible)
+            .animation(reduceMotion ? nil : VANTATheme.motionBrandPulse, value: isArtworkVisible)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(steps[currentStep].eyebrow)
