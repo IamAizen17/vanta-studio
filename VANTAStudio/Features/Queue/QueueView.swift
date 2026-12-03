@@ -114,7 +114,7 @@ struct QueueView: View {
                     .tracking(1)
                     .foregroundStyle(VANTATheme.textTertiary)
                 Spacer()
-                Text("\\(recoverableJobs.count) recoverable")
+                Text("\(recoverableJobs.count) recoverable")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
@@ -200,7 +200,7 @@ struct QueueView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(VANTATheme.textPrimary)
                     .lineLimit(1)
-                Text("\\(status) · \\(record.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("\(status) · \(record.updatedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(VANTATheme.textTertiary)
                     .lineLimit(1)
@@ -248,7 +248,7 @@ struct QueueView: View {
             recoverableJobs.removeAll { $0.id == record.id }
             recoveryMessage = "Recovery entry removed. Video files were not deleted."
         } catch {
-            recoveryMessage = "Could not remove recovery entry: \\(error.localizedDescription)"
+            recoveryMessage = "Could not remove recovery entry: \(error.localizedDescription)"
         }
     }
 
