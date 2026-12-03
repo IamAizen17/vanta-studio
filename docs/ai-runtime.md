@@ -1,4 +1,6 @@
-# VANTA AI Runtime
+# VANTA AI Runtime (Deferred)
+
+> Deferred from the active iOS app target while VANTA prioritizes authentication, account data and core compression stability. The runtime source, model archive and backend catalogue are retained for a later implementation milestone. No AI inference or model-download UI is included in the current app build.
 
 ## Architecture
 
@@ -47,8 +49,6 @@ The Core ML backend currently accepts models with one or more image inputs and a
 ## Security
 
 Only load model artifacts from the app bundle or VANTA's verified Application Support model directory. Never load a model from an arbitrary URL or unverified temporary download. Keep licence checks in front of session creation and inference.
-## Runtime packaging in CI
+## Runtime packaging (archived)
 
-The iOS workflows pin ONNX Runtime to the official `v1.24.2` release tag and build the Objective-C/C CocoaPods packages from Microsoft's source using `build_and_assemble_apple_pods.py`, with Core ML and XNNPACK enabled. The build script accepts an existing `ORT_SOURCE` checkout or clones the official source and its ONNX submodule. GitHub Actions can use an optional `ONNXRUNTIME_SOURCE_TOKEN` repository secret with read-only access to the public upstream repository when anonymous Git transport is unavailable.
-
-The current runner could not retrieve the public upstream source anonymously, while the prebuilt pod archive host also failed TLS certificate validation. Therefore, the source-build route is implemented but not yet verified end-to-end, and the IPA is not built. TLS verification is never disabled and no third-party binary mirror is used. Local development can run `source scripts/build-onnxruntime-ios.sh` before `pod install`.
+The former ONNX Runtime packaging workflow is intentionally disabled. The current app target excludes AI inference sources and does not resolve ONNX Runtime or CocoaPods. The old build script and model validation tooling are retained as research assets; they are not part of normal app builds. Reintroducing inference requires an isolated runtime proof-of-concept, verified binary provenance, model compatibility tests and a separate approved CI workflow.
