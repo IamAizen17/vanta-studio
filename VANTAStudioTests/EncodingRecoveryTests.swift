@@ -39,6 +39,7 @@ final class EncodingRecoveryTests: XCTestCase {
         XCTAssertEqual(restored.request.inputURL, request.inputURL)
         XCTAssertEqual(restored.request.outputURL, request.outputURL)
         XCTAssertEqual(restored.request.configuration, request.configuration)
+        XCTAssertEqual(restored.request.engineIdentifier, "nova")
         XCTAssertEqual(restored.state, .interrupted)
         XCTAssertEqual(restored.lastError, "App was terminated")
     }
