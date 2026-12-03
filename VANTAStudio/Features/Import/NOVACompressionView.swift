@@ -25,7 +25,7 @@ final class NOVACompressionViewModel: ObservableObject {
 
     let media: ImportedMedia
     let inspection: MediaInspection
-    private let engine = NOVAEngine()
+    private let worker = LocalEncodingWorker()
     private let historyStore = NOVAExportHistoryStore.shared
     private var activeJobID: UUID?
     private var completedJobID: UUID?
@@ -150,6 +150,9 @@ final class NOVACompressionViewModel: ObservableObject {
 
         let jobID = UUID()
         activeJobID = jobID
+        BackgroundProcessingCoordinator.shared.begin(jobID: jobID) { [weak self] in
+            self?.cancel()
+        }
 
         Task {
             do {
@@ -192,13 +195,14 @@ final class NOVACompressionViewModel: ObservableObject {
                     configuration: configuration
                 )
 
-                let result = try await engine.encode(request) { [weak self] event in
+                let result = try await worker.run(request) { [weak self] event in
                     Task { @MainActor in
                         self?.consume(event)
                     }
                 }
                 let attributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
                 let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
                 outputURL = result.outputURL
                 outputSize = size
                 progress = 1
@@ -227,10 +231,12 @@ final class NOVACompressionViewModel: ObservableObject {
                 }
                 await saveCompletedExportToPhotos(result.outputURL)
             } catch is CancellationError {
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
                 status = "Compression cancelled"
                 isRunning = false
                 activeJobID = nil
             } catch {
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
                 errorMessage = error.localizedDescription
                 status = "Compression failed"
                 isRunning = false
@@ -271,7 +277,7 @@ final class NOVACompressionViewModel: ObservableObject {
     func cancel() {
         guard let activeJobID else { return }
         Task {
-            await engine.cancel(jobID: activeJobID)
+            await worker.cancel(jobID: activeJobID)
         }
     }
 
@@ -281,7 +287,7 @@ final class NOVACompressionViewModel: ObservableObject {
             switch state {
             case .preparing: status = "Preparing media"
             case .scanning: status = "Scanning video"
-            case .encoding: status = "Encoding with NOVA"
+            case .encoding: status = "Encoding video"
             case .finalizing: status = "Finalizing MP4"
             case .verifying: status = "Verifying output"
             case .completed: status = "Compression complete"
