@@ -25,6 +25,7 @@ final class NOVACompressionViewModel: ObservableObject {
     @Published var includeAudio = true
     @Published var useCustomAudioBitrate = false
     @Published var audioBitrateKbps = 192.0
+    @Published var outputFrameRate = 0
     let availableVideoCodecs: [EngineVideoCodec]
     @Published private(set) var progress = 0.0
     @Published private(set) var status = "Ready to compress"
@@ -62,6 +63,19 @@ final class NOVACompressionViewModel: ObservableObject {
 
     var selectedPreset: EncodingPreset {
         EncodingPresetCatalog.preset(for: selectedPresetID)
+    }
+
+    var availableOutputFrameRates: [Int] {
+        guard let sourceFrameRate = inspection.frameRate,
+              sourceFrameRate.isFinite,
+              sourceFrameRate > 0 else { return [] }
+        return [24, 25, 30, 50, 60].filter { Double($0) < sourceFrameRate - 0.02 }
+    }
+
+    var selectedOutputFrameRate: VideoFrameRate? {
+        guard outputFrameRate > 0,
+              availableOutputFrameRates.contains(outputFrameRate) else { return nil }
+        return VideoFrameRate(numerator: outputFrameRate, denominator: 1)
     }
 
     var availableVideoCodecsForSelectedPreset: [EngineVideoCodec] {
@@ -167,6 +181,7 @@ final class NOVACompressionViewModel: ObservableObject {
             audioTrackCount: inspection.audioTracks.count,
             profile: profile,
             resolution: resolution,
+            videoCodec: videoCodec,
             sourceVideoBitrate: inspection.estimatedVideoBitrate,
             sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
             audioChannelCount: inspection.audioTracks.first?.channelCount,
@@ -223,7 +238,7 @@ final class NOVACompressionViewModel: ObservableObject {
         photosSaveStatus = "Waiting to save to Photos"
         didSaveToPhotos = false
         progress = 0
-        status = "Preparing \(selectedEngine.title)"
+        status = "Preparing video"
 
         let jobID = UUID()
         activeJobID = jobID
@@ -263,7 +278,7 @@ final class NOVACompressionViewModel: ObservableObject {
                     averageVideoBitrate: plan.videoBitrate,
                     averageAudioBitrate: plan.audioBitrate,
                     outputDimensions: plan.dimensions,
-                    outputFrameRate: nil
+                    outputFrameRate: selectedOutputFrameRate
                 )
                 let request = EncodingRequest(
                     jobID: jobID,
@@ -297,7 +312,7 @@ final class NOVACompressionViewModel: ObservableObject {
                     sourceBytes: media.fileSize,
                     outputBytes: size,
                     createdAt: Date(),
-                    profile: "\(selectedEngine.title) · \(selectedPreset.title) · \(profile.title)",
+                    profile: "\(selectedPreset.title) · \(profile.title)",
                     resolution: resolution.title,
                     photosAssetLocalIdentifier: nil,
                     photosSaveError: nil
@@ -396,7 +411,6 @@ final class NOVACompressionViewModel: ObservableObject {
 }
 
 struct NOVACompressionView: View {
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var model: NOVACompressionViewModel
     @State private var isExportPresented = false
 
@@ -420,7 +434,6 @@ struct NOVACompressionView: View {
                         }
                         HStack(alignment: .top, spacing: 16) {
                             VStack(spacing: 16) {
-                                engineCard
                                 presetCard
                                 qualityCard
                             }
@@ -437,7 +450,6 @@ struct NOVACompressionView: View {
                     } else {
                         header
                         sourceCard
-                        engineCard
                         presetCard
                         qualityCard
                         codecCard
@@ -455,12 +467,6 @@ struct NOVACompressionView: View {
         }
         .navigationTitle("Video Encoder")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button("Back") { dismiss() }
-                    .disabled(model.isRunning)
-            }
-        }
         .interactiveDismissDisabled(model.isRunning)
         .navigationDestination(isPresented: $isExportPresented) {
             if model.outputURL != nil {
@@ -487,66 +493,11 @@ struct NOVACompressionView: View {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("\(model.selectedEngine.title) re-encodes to MP4 using an encoder reported by its runtime. The original video is never overwritten.")
+            Text("Configure the output, review the estimated size, and keep the original video untouched.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var engineCard: some View {
-        VANTACard {
-            VStack(alignment: .leading, spacing: 10) {
-                Button {
-                    model.selectEngine(.ffmpeg)
-                } label: {
-                    HStack(spacing: 8) {
-                        Label("ENGINE A · FFMPEG", systemImage: "cpu")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(model.selectedEngine == .ffmpeg ? VANTATheme.cyan : VANTATheme.textPrimary)
-                        Spacer()
-                        Text(model.canSelectFFmpeg ? "READY" : "NOT LINKED")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(model.canSelectFFmpeg ? VANTATheme.teal : VANTATheme.amber)
-                        Image(systemName: model.selectedEngine == .ffmpeg ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(model.selectedEngine == .ffmpeg ? VANTATheme.cyan : VANTATheme.textTertiary)
-                    }
-                    .contentShape(Rectangle())
-                    .frame(minHeight: 36)
-                }
-                .buttonStyle(.plain)
-                .disabled(!model.canSelectFFmpeg || model.isRunning)
-                Text(model.ffmpegStatus)
-                    .font(.system(size: 10))
-                    .foregroundStyle(VANTATheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Divider().overlay(VANTATheme.border)
-
-                Button {
-                    model.selectEngine(.nova)
-                } label: {
-                    HStack(spacing: 8) {
-                        Label("ENGINE B · NOVA", systemImage: "waveform.path")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(model.selectedEngine == .nova ? VANTATheme.cyan : VANTATheme.textPrimary)
-                        Spacer()
-                        Text("AVAILABLE")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(VANTATheme.teal)
-                        Image(systemName: model.selectedEngine == .nova ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(model.selectedEngine == .nova ? VANTATheme.cyan : VANTATheme.textTertiary)
-                    }
-                    .contentShape(Rectangle())
-                    .frame(minHeight: 36)
-                }
-                .buttonStyle(.plain)
-                .disabled(model.isRunning)
-                Text("AVFoundation and VideoToolbox provide the active local MP4 encoding path.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
-        }
     }
 
     private var sourceCard: some View {
@@ -664,8 +615,8 @@ struct NOVACompressionView: View {
                     .pickerStyle(.menu)
                     .disabled(model.isRunning || model.availableVideoCodecsForSelectedPreset.count < 2)
                     Text(model.videoCodec == .hevc
-                         ? "HEVC is a newer codec with different compression characteristics. Playback support varies across apps and devices."
-                         : "H.264 offers broad playback compatibility across devices and platforms.")
+                         ? "HEVC usually reaches similar visual quality at a lower bitrate, which can reduce file size. Results depend on the source video and playback support."
+                         : "H.264 offers broad playback compatibility. HEVC can reduce file size at comparable visual quality on supported devices.")
                         .font(.system(size: 11))
                         .foregroundStyle(VANTATheme.textTertiary)
                 }
@@ -684,7 +635,7 @@ struct NOVACompressionView: View {
                 }
                 .pickerStyle(.menu)
                 .disabled(model.isRunning)
-                Text("Resolution is never increased above the source. The original frame rate is preserved. Higher output sizes require compatible source dimensions and encoder support.")
+                Text("Resolution is never increased above the source. Frame-rate conversion is configured separately in Advanced Settings.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
             }
@@ -693,98 +644,100 @@ struct NOVACompressionView: View {
 
     private var advancedEncoderCard: some View {
         VANTACard {
-            DisclosureGroup(isExpanded: $model.isAdvancedExpanded) {
-                VStack(alignment: .leading, spacing: 14) {
-                    if model.availableExecutionModes.count > 1 {
-                        Picker("Encoder mode", selection: $model.encoderMode) {
-                            ForEach(model.availableExecutionModes, id: \.self) { mode in
-                                Text(mode.rawValue.capitalized).tag(mode)
+            VStack(alignment: .leading, spacing: 14) {
+                DisclosureGroup(isExpanded: $model.isAdvancedExpanded) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            sectionTitle("VIDEO")
+                            Picker("Output frame rate", selection: $model.outputFrameRate) {
+                                Text("Source (Original)").tag(0)
+                                ForEach(model.availableOutputFrameRates, id: \.self) { rate in
+                                    Text("\(rate) FPS").tag(rate)
+                                }
                             }
-                        }
-                        .pickerStyle(.menu)
-                        .disabled(model.isRunning)
-                    } else {
-                        LabeledContent("Encoder mode", value: model.encoderMode.rawValue.capitalized)
-                    }
+                            .pickerStyle(.menu)
+                            .disabled(model.isRunning || model.availableOutputFrameRates.isEmpty)
 
-                    Toggle("Override video bitrate", isOn: $model.useCustomVideoBitrate)
-                        .font(.system(size: 12, weight: .medium))
-                        .disabled(model.isRunning)
-
-                    if model.useCustomVideoBitrate {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("Video bitrate")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(VANTATheme.textSecondary)
-                                Spacer()
-                                Text(String(format: "%.2f Mbps", model.customVideoBitrateMbps))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(VANTATheme.cyan)
-                            }
-                            Slider(value: $model.customVideoBitrateMbps, in: 0.25...80, step: 0.25)
-                                .tint(VANTATheme.cyan)
+                            Toggle("Custom video bitrate", isOn: $model.useCustomVideoBitrate)
+                                .font(.system(size: 12, weight: .medium))
                                 .disabled(model.isRunning)
+
+                            if model.useCustomVideoBitrate {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text("Target bitrate")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(VANTATheme.textSecondary)
+                                        Spacer()
+                                        Text(String(format: "%.2f Mbps", model.customVideoBitrateMbps))
+                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(VANTATheme.cyan)
+                                    }
+                                    Slider(value: $model.customVideoBitrateMbps, in: 0.25...80, step: 0.25)
+                                        .tint(VANTATheme.cyan)
+                                        .disabled(model.isRunning)
+                                }
+                            }
                         }
-                    }
 
-                    Toggle("Include source audio", isOn: $model.includeAudio)
-                        .font(.system(size: 12, weight: .medium))
-                        .disabled(
-                            model.isRunning ||
-                            !model.canIncludeAudio
-                        )
+                        Divider().overlay(VANTATheme.border)
 
-                    if model.inspection.audioTracks.count > 1 {
-                        Text("This source has multiple audio tracks. The current engines support one track per export, so audio is disabled for this job.")
+                        VStack(alignment: .leading, spacing: 9) {
+                            sectionTitle("AUDIO")
+                            Toggle("Include source audio", isOn: $model.includeAudio)
+                                .font(.system(size: 12, weight: .medium))
+                                .disabled(model.isRunning || !model.canIncludeAudio)
+
+                            if model.inspection.audioTracks.count > 1 {
+                                Text("This source has multiple audio tracks. Audio export is unavailable for this file.")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                            }
+
+                            if model.includeAudio && model.canIncludeAudio {
+                                Toggle("Custom AAC bitrate", isOn: $model.useCustomAudioBitrate)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .disabled(model.isRunning)
+                            }
+
+                            if model.includeAudio && model.useCustomAudioBitrate && model.canIncludeAudio {
+                                HStack {
+                                    Text("Audio bitrate")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(VANTATheme.textSecondary)
+                                    Spacer()
+                                    Text("\(Int(model.audioBitrateKbps)) kbps")
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(VANTATheme.cyan)
+                                }
+                                Slider(value: $model.audioBitrateKbps, in: 64...320, step: 16)
+                                    .tint(VANTATheme.cyan)
+                                    .disabled(model.isRunning)
+                            }
+                        }
+
+                        Text("Frame-rate conversion currently supports reducing the source frame rate. Increasing FPS would require frame interpolation and is not enabled here.")
                             .font(.system(size: 10))
                             .foregroundStyle(VANTATheme.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    if model.includeAudio && model.canIncludeAudio {
-                        Toggle("Override AAC audio bitrate", isOn: $model.useCustomAudioBitrate)
-                            .font(.system(size: 12, weight: .medium))
-                            .disabled(model.isRunning)
+                    .padding(.top, 12)
+                } label: {
+                    HStack {
+                        Label("ADVANCED SETTINGS", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1)
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Spacer()
+                        Text("FPS · VIDEO · AUDIO")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(VANTATheme.textTertiary)
                     }
-
-                    if model.includeAudio && model.useCustomAudioBitrate && model.canIncludeAudio {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("AAC audio bitrate")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(VANTATheme.textSecondary)
-                                Spacer()
-                                Text("\(Int(model.audioBitrateKbps)) kbps")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(VANTATheme.cyan)
-                            }
-                            Slider(value: $model.audioBitrateKbps, in: 64...320, step: 16)
-                                .tint(VANTATheme.cyan)
-                                .disabled(model.isRunning)
-                        }
-                    }
-
-                    Text("Advanced values override the selected profile's bitrate targets. The source frame rate is preserved. Unsupported settings are rejected instead of silently changed.")
-                        .font(.system(size: 10))
-                        .foregroundStyle(VANTATheme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .contentShape(Rectangle())
                 }
-                .padding(.top, 12)
-            } label: {
-                HStack {
-                    Label("ADVANCED ENCODER", systemImage: "slider.horizontal.3")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1)
-                        .foregroundStyle(VANTATheme.textPrimary)
-                    Spacer()
-                    Text("BITRATE · AUDIO")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(VANTATheme.textTertiary)
-                }
-                .contentShape(Rectangle())
+                .tint(VANTATheme.cyan)
+                .disabled(model.isRunning)
             }
-            .tint(VANTATheme.cyan)
-            .disabled(model.isRunning)
         }
     }
 
