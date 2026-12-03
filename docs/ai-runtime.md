@@ -5,9 +5,9 @@
 VANTA separates model storage, runtime selection, inference and media transport.
 
 - Model Library verifies downloaded model identity, size and SHA-256 before installation.
-- AIModelRuntimeRegistry selects a backend from explicit catalogue metadata. It does not infer execution support from a filename extension alone.
+- AIModelProcessingService retains ONNX Runtime sessions; AIModelRuntimeRegistry resolves and caches Core ML sessions from explicit catalogue metadata. Runtime selection never relies on a filename extension alone.
 - AIModelInferenceSession represents a loaded model session.
-- AIModelMemoryManager provides a bounded decoded-frame/output cache.
+- AIModelMemoryManager provides a bounded output cache keyed by model identity, model version and source-frame content hash.
 - AIFramePipeline serializes inference by default to prevent multiple large image tensors from exhausting device memory.
 - FFmpeg or AVFoundation owns media demuxing, decoding, timestamps, audio handling and encoding. The frame pipeline receives decoded image buffers and returns processed frames.
 
@@ -27,7 +27,7 @@ A source format and runtime format are separate catalogue properties. For exampl
 
 ## Memory and concurrency
 
-The frame cache is cost-limited to 64 MiB by default and holds at most eight frames. iOS memory-warning notifications clear it and lower the limit to 16 MiB until reset. Cache limits can be reduced under memory pressure. Inference is serialized by default. This is intentionally conservative for older devices; parallel inference should only be enabled after device benchmarks demonstrate that it improves throughput without increasing memory pressure.
+The frame cache is cost-limited to 64 MiB by default and holds at most eight frames. iOS memory-warning notifications clear it and lower the limit to 16 MiB until reset. Cache limits can be reduced under memory pressure. Model sessions are released when iOS reports memory pressure and reloaded on demand. Inference is serialized by default. This is intentionally conservative for older devices; parallel inference should only be enabled after device benchmarks demonstrate that it improves throughput without increasing memory pressure.
 
 Do not preload an entire video. Keep a small bounded decode queue, feed frames to inference, then hand processed frames to the encoder. Frame timestamps and audio packets remain owned by the media pipeline.
 
@@ -42,7 +42,7 @@ Each published model must declare:
 - Required preprocessing, normalization, color space and output interpretation.
 - SHA-256 and byte size for both source and runtime artifacts.
 
-The Core ML backend currently accepts models with one or more image inputs and at least one image output. Tensor-only Core ML graphs and custom model-specific preprocessing require a dedicated adapter. ExecuTorch, TFLite and llama.cpp must be registered as separate backends before their formats are advertised as runnable.
+The Core ML backend currently accepts models with one or more image inputs and at least one image output. Downloaded Core ML artifacts are currently limited to single-file .mlmodel files; bundled .mlpackage and .mlmodelc resources can also be loaded. Tensor-only Core ML graphs and custom model-specific preprocessing require a dedicated adapter. ExecuTorch, TFLite and llama.cpp must be registered as separate backends before their formats are advertised as runnable.
 
 ## Security
 
