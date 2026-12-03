@@ -96,7 +96,7 @@ def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) ->
     return normalized
 
 
-def tensor_metadata(value) -> dict:
+def tensor_metadata(value, model_id: str, input_count: int = 1) -> dict:
     tensor = value.type.tensor_type
     dims = []
     rank = len(tensor.shape.dim)
@@ -105,6 +105,8 @@ def tensor_metadata(value) -> dict:
             dims.append(int(dimension.dim_value))
         elif axis == 0:
             dims.append(1)
+        elif rank == 4 and axis == 1:
+            dims.append(6 if model_id == "glide_x2_half" and input_count == 1 else 3)
         elif axis >= rank - 2:
             dims.append(256)
         else:
@@ -181,8 +183,9 @@ def main() -> None:
 
         session = ort.InferenceSession(str(runtime_target), providers=["CPUExecutionProvider"])
         initializer_names = {item.name for item in source_model.graph.initializer}
-        inputs = [tensor_metadata(value) for value in onnx.load(str(runtime_target)).graph.input if value.name not in initializer_names]
-        outputs = [tensor_metadata(value) for value in onnx.load(str(runtime_target)).graph.output]
+        runtime_model = onnx.load(str(runtime_target))
+        inputs = [tensor_metadata(value, model_id, len(session.get_inputs())) for value in runtime_model.graph.input if value.name not in initializer_names]
+        outputs = [tensor_metadata(value, model_id) for value in runtime_model.graph.output]
         if not inputs or not outputs:
             raise RuntimeError(f"{source.name} does not expose model inputs and outputs.")
 
