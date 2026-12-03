@@ -143,19 +143,37 @@ jobs:
           done < <(find api lib test -type f -name '*.js' -print0)
           node - <<'NODE'
           const fs = require("node:fs");
-          const sql = fs.readFileSync("supabase/migrations/202612030001_initial_schema.sql", "utf8");
-          const delimiters = sql.match(/\$\$/g) || [];
-          if (delimiters.length === 0 || delimiters.length % 2 !== 0) {
-            throw new Error("Supabase migration has unbalanced dollar-quoted function bodies.");
+          const files = [
+            "supabase/migrations/202612030001_initial_schema.sql",
+            "supabase/migrations/202612030002_account_activity.sql"
+          ];
+          for (const file of files) {
+            const sql = fs.readFileSync(file, "utf8");
+            const delimiters = sql.match(/\$\$/g) || [];
+            if (delimiters.length % 2 !== 0) {
+              throw new Error(file + " has unbalanced dollar-quoted function bodies.");
+            }
           }
+          const initial = fs.readFileSync(files[0], "utf8").toLowerCase();
+          const activity = fs.readFileSync(files[1], "utf8").toLowerCase();
           for (const required of [
             "enable row level security",
             "handle_new_user",
             "admin_overview",
             "revoke all on function public.admin_overview"
           ]) {
-            if (!sql.toLowerCase().includes(required.toLowerCase())) {
-              throw new Error("Supabase migration is missing required security element: " + required);
+            if (!initial.includes(required)) {
+              throw new Error("Initial migration is missing required security element: " + required);
+            }
+          }
+          for (const required of [
+            "record_app_activity",
+            "admin_audit_page",
+            "create unique index",
+            "revoke all on function public.admin_audit_page"
+          ]) {
+            if (!activity.includes(required)) {
+              throw new Error("Account activity migration is missing required security element: " + required);
             }
           }
           console.log("Supabase migration structural checks passed.");
