@@ -3,7 +3,6 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct HomeView: View {
-    let onSelectTab: (AppTab) -> Void
     @ObservedObject var importModel: MediaImportViewModel
 
     @State private var selectedPhoto: PhotosPickerItem?
