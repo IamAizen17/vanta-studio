@@ -385,6 +385,42 @@ enum FFmpegCommandBuilder {
         encoderName: String,
         temporaryURL: URL
     ) -> [String] {
+        let configuration = request.configuration
+        var arguments = [
+            "-hide_banner",
+            "-y",
+            "-i", request.inputURL.path,
+            "-map", "0:v:0",
+            "-c:v", encoderName,
+            "-b:v", String(configuration.averageVideoBitrate),
+            "-pix_fmt", "yuv420p"
+        ]
 
+        var videoFilters: [String] = []
+        if let dimensions = configuration.outputDimensions {
+            videoFilters.append("scale=\\(dimensions.width):\\(dimensions.height):flags=lanczos")
+        }
+        if let frameRate = configuration.outputFrameRate {
+            videoFilters.append("fps=\\(frameRate.numerator)/\\(frameRate.denominator)")
+        }
+        if !videoFilters.isEmpty {
+            arguments += ["-vf", videoFilters.joined(separator: ",")]
+        }
+
+        switch configuration.audioMode {
+        case .none:
+            arguments.append("-an")
+        case .aac:
+            arguments += [
+                "-map", "0:a:0?",
+                "-c:a", "aac",
+                "-b:a", String(configuration.averageAudioBitrate ?? 192_000)
+            ]
+        case .passthrough:
+            arguments += ["-map", "0:a:0?", "-c:a", "copy"]
+        }
+
+        arguments += ["-movflags", "+faststart", "-f", "mp4", temporaryURL.path]
+        return arguments
     }
 }
