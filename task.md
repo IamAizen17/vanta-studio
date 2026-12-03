@@ -3,10 +3,10 @@
 This file is the working handoff and progress ledger for humans and AI coding agents.
 
 **Product:** VANTA STUDIO  
-**Target version:** Beta 0.1.0  
-**Current phase:** UI refinement and NOVA codec validation  
-**Working PR:** test flight  
-**Working branch:** `test-flight`
+**Target version:** Beta 0.1.3  
+**Current phase:** UI polish, advanced encoder, FFmpeg Engine A build and local processing recovery  
+**Working PR:** UI and encoder 0.1.3 (PR #3; owner has explicitly requested integration into `main`, pending CI and mergeability checks)  
+**Working branch:** `ui-encoder-013`
 
 ## Status definitions
 
@@ -18,6 +18,17 @@ This file is the working handoff and progress ledger for humans and AI coding ag
 - **Deferred:** Intentionally moved out of current scope.
 
 Creating files is not sufficient to mark a task Done.
+
+## Current milestone — Beta 0.1.3 UI and encoding
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| UI-013 | Onboarding and brand motion | In Progress | Animated Vanta mark, clearer onboarding copy, shared motion tokens, Reduce Motion support and smoother preset/dock transitions compile and pass current-head simulator tests. |
+| UI-014 | Developer Tools toggle | In Progress | Seven version-row taps show Developer Tools; repeating the same gesture hides them. |
+| ENG-014 | Advanced encoder controls | In Progress | User-selected video bitrate and AAC bitrate/audio inclusion are validated, reflected in estimates and passed to the active engine. |
+| ENG-015 | FFmpeg Engine A | In Progress | Build pinned FFmpegKitNext v9.0.2 for iOS 16.0 arm64 device and simulator with VideoToolbox enabled and GPL/non-free libraries disabled. Inject the generated local package into a temporary XcodeGen spec, pass simulator tests and archive an unsigned device IPA. Physical-device encoding remains required. |
+| ENG-016 | Background worker and recovery journal | In Progress | Local encoding runs through a worker, requests are persisted atomically, iOS background execution time is requested, interrupted jobs are detected at launch and can be retried from Queue. Retries restart from the beginning. |
+| QA-013 | Beta 0.1.3 validation | Ready | Validate workflow YAML/Bash, Swift parse, iOS Simulator build/tests, then exercise onboarding, navigation, encoder settings, background interruption and recovery on the iPhone 11. |
 
 ## Initial repository baseline
 
@@ -34,7 +45,7 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | FND-005 | Validate CI YAML and scripts | In Progress | The asset-generation workflow and Python/Swift scripts are added; run Test Run on the updated head to verify YAML, scripts, asset generation and Xcode compilation. |
 | FND-006 | Mandatory agent operating contract | Done | Root AGENTS.md defines mandatory context loading, engineering standards, safety, verification, task tracking and handoff. |
 
-## Current milestone — Device diagnostics and codec validation
+## Previous milestone — Device diagnostics and codec validation
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
@@ -42,6 +53,15 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ENG-013 | Expose additional NOVA output codecs | In Progress | H.264 and HEVC are exposed only when VideoToolbox reports a compatible encoder. UI selection, AVAssetWriter settings, capability validation and independent output codec verification must agree. Add regression tests for codec mapping and unavailable-codec rejection. |
 | QA-006 | Validate build 6 | Ready | Run repository validation, XcodeGen, simulator build and XCTest. Then test H.264/HEVC exports, playback, size/quality, cancellation and thermal behaviour on the owner's iPhone. |
 | BE-002 | Supabase authentication planning | Backlog | After UI and codec verification, prepare Supabase Auth with Apple, Google OAuth and email; no auth implementation before the owner approves the architecture. |
+
+## Current milestone — Authentication and account stabilization
+
+| ID | Task | Status | Acceptance criteria |
+|---|---|---|---|
+| AUTH-001 | Stabilize Supabase iOS authentication | In Progress | Email/password, Google OAuth, Apple sign-in, persisted sessions, callback handling, password recovery and sign-out compile and pass simulator tests. Live provider configuration and device verification remain. |
+| AUTH-002 | Verify account/profile API integration | In Progress | Authenticated profile reads/updates, account activity and admin authorization pass backend tests and are verified against a configured Supabase/Vercel deployment. |
+| CORE-001 | Re-establish clean iOS build baseline | In Progress | Normal simulator and unsigned IPA workflows build without AI runtime or CocoaPods dependencies; NOVA compression regression tests pass. |
+| CORE-002 | Preserve AI implementation for later | Deferred | AI sources, model binaries, checksums, catalogue, licensing code and research scripts remain preserved but are excluded from the current app target. |
 
 ## Phase 1 — Project and design
 
@@ -61,28 +81,18 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
 | BE-001 | Supabase schema and migrations | In Progress | Initial migration creates profiles, subscriptions, UTC usage counters, usage events, admin audit records, signup/email triggers, RLS and a restricted admin analytics RPC. Backfill included for existing Auth users. Must be applied and verified against the actual Supabase project before Done. |
-| BE-002 | Supabase Auth | Backlog | Session, sign-in/up, recovery and sign-out work. |
+| BE-002 | Supabase Auth | In Progress | API validates Supabase access tokens and supports self-service profile updates under RLS. iOS sign-in UI/session persistence, Apple/Google provider dashboard setup, recovery and sign-out integration remain. |
 | BE-003 | Resend integration | Ready | Supabase Auth custom SMTP is the selected path for confirmation and recovery email. Provider setup, verified sender domain, templates and production delivery tests require owner credentials and dashboard access. |
-| BE-004 | Admin role model | In Progress | Database role defaults to user, clients cannot update role, and the admin analytics RPC verifies the actor in SQL before returning aggregate data. Initial admin promotion is a manual SQL-owner action. Audit-write workflows remain. |
-| BE-005 | Aggregate analytics | In Progress | Protected SQL RPC returns exact total/new users, users with recorded usage events, active subscriptions, plan counts and 30-day event counts. Usage-event ingestion and dashboard integration remain. |
-| BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 22 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
+| BE-004 | Admin role model | In Progress | Database role defaults to user, clients cannot update role, analytics and audit-read RPCs independently verify admin role, and audit pagination is bounded. Initial admin promotion remains a manual SQL-owner action; audited admin mutations remain. |
+| BE-005 | Aggregate analytics | In Progress | Protected SQL RPC returns total/new users, active subscriptions, plan counts and 30-day events. Authenticated activity endpoint records one active event per user per UTC day with a database uniqueness guarantee. Dashboard integration remains. |
+| BE-006 | Vercel trusted API foundation | In Progress | Node.js 22 API provides health, verified account/profile GET/PATCH, usage, daily activity and admin analytics/audit routes. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
 
 ## Phase 3 — Encoding engine
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| ENG-001 | Pin/audit HandBrake source | In Progress | HandBrake 1.11.2 signed tag/checksum and libhb lifecycle API recorded. Source audit confirmed Darwin-only platform source selection, macOS IOKit power calls, macOS availability checks and a broad default contrib graph. Complete retained dependency/licence inventory and iOS feature matrix in the owner-controlled engine repo. |
-| ENG-002 | Decide GPL/distribution model | In Progress | Owner agrees to the GPL-compatible HandBrake direction and separate owner-controlled engine source management. Still obtain qualified review of the exact iOS linkage/distribution model, notices and corresponding-source obligations before bundling. |
-| ENG-003 | Build libhb for iOS arm64 | Blocked | Requires an owner-controlled engine repository and a patched build driver: upstream 1.11.2 has no iOS target, its Darwin flags assume macOS, and its Darwin module graph includes macOS-only platform sources. Build static arm64 dependencies/libhb with an iPhoneOS SDK, then link and transcode on a physical device. |
-| ENG-004 | Swift bridge proof of concept | Blocked | Wait for reproducible iOS arm64 libhb archive and qualified GPL linkage review; then prove scan, encode, cancellation, teardown and AVFoundation output verification in a minimal host app. |
-| ENG-005 | Hardware acceleration validation | Backlog | Real-device capability and encode evidence. |
-| ENG-006 | Engine abstraction/capability model | In Progress | Shared engine contracts, runtime capability snapshots, configuration validation, progress events and legal job-state transitions are implemented. 24 original contract tests passed in a standalone SwiftPM harness; the new execution-mode contract test and two NOVA capability tests await iOS CI. Full app compilation and a verified adapter remain pending. |
-| ENG-007 | Local job lifecycle/recovery | Backlog | Queue, cancellation, output verification and recovery tested. |
-| ENG-008 | ANVIL VideoToolbox encoder port | Blocked | For ANVIL only: implement an iOS-specific VideoToolbox backend after the software-only libhb iOS arm64 proof; hardware H.264/HEVC must be runtime-verified and benchmarked on device. NOVA's independent VideoToolbox path is tracked under ENG-011. |
-| ENG-009 | iOS background execution/recovery | Backlog | Availability-gated continuous processing on supported iOS versions; foreground and interruption recovery on older versions. |
-| ENG-010 | ANVIL HandBrake engine proof | Blocked | Separate owner-controlled engine repository; reproducible iOS arm64 build, physical-device scan/encode/cancel/verify, dependency SBOM and qualified GPL distribution review. |
-| ENG-011 | NOVA native engine prototype | In Progress | Added an independent AVAssetReader/AVAssetWriter H.264/AAC MP4 pipeline with runtime VideoToolbox encoder inventory, bounded sample pumping, cancellation, temporary output and independent verification. Await Xcode compilation, simulator tests and physical-device transcode proof. No HandBrake-derived code or ANVIL runtime dependency. |
-| ENG-012 | Dual-engine selection and parity | Backlog | Persist user preference, expose only verified capabilities, preserve engine identity per job, reject unsupported requests without silent fallback, and compare both engines on identical fixtures. |
+| ENG-011 | NOVA native engine | In Progress | Native AVAssetReader/AVAssetWriter H.264/AAC MP4 pipeline with runtime VideoToolbox inventory, bounded sample pumping, cancellation, temporary output and independent verification. Current-head build, tests and physical-device transcode proof remain required. |
+| ENG-012 | Dual-engine selection and parity | Backlog | Persist explicit engine preference, expose only verified capabilities, preserve engine identity per job, reject unsupported requests without silent fallback, and compare both engines on identical fixtures. |
 
 ## Phase 4 — Core media features
 
@@ -122,11 +132,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
-| AI-001 | Model catalogue/licence metadata | Backlog | Version, checksum, licence, size and device requirements. |
-| AI-002 | Secure model downloads | Backlog | Resume, checksum, storage checks and rollback. |
-| AI-003 | Model compatibility | Backlog | Unsupported model/device rejected clearly. |
-| AI-004 | First AI enhancement | Backlog | Verified output on supported hardware. |
-| AI-005 | Premium model entitlements | Backlog | Premium access enforced outside client trust boundary. |
+| AI-001 | Model catalogue/licence metadata | Deferred | Existing catalogue, model binaries and licence infrastructure are retained but excluded from the active app milestone. |
+| AI-002 | Secure model downloads | Deferred | Revisit after the account and core app milestones are stable. |
+| AI-003 | Model compatibility | Deferred | Revisit with a separately validated runtime proof of concept. |
+| AI-004 | First AI enhancement | Deferred | Requires a proven native runtime and physical-device verification. |
+| AI-005 | Premium model entitlements | Deferred | Retained backend implementation is not exposed in the current iOS app. |
 
 ## Phase 8 — Admin and release
 
@@ -147,18 +157,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - The repository's Xcode test target automatically includes the new engine source and tests through the existing directory-based XcodeGen source entries, but this has not yet been verified by XcodeGen or xcodebuild.
 
 
-### 2026-12-02 — HandBrake iOS source audit and app-side contracts
-
-- Inspected HandBrake 1.11.2 `main.defs`, `libhb/module.defs`, `ports.c`, `work.c`, `encvt.c`, `vt_common.c`, `encca_aac.c`, `gcc.defs`, `configure.py` and FFmpeg module configuration.
-- Confirmed no first-class iOS build target exists in this tag. Darwin build selection compiles the macOS platform source set and Metal shaders; default Darwin compiler flags use `-mmacosx-version-min`; configure describes sysroot as macOS-only.
-- Identified concrete port work: isolate macOS IOPM/CoreServices calls, split Apple encoder registration from macOS platform source selection, replace macOS availability checks with iOS availability, exclude Metal and desktop-only modules, prune the broad contrib graph and select an iOS-compatible AAC path.
-- Added `VANTAStudio/Core/Engine/EngineContracts.swift`: immutable encode configuration/request types, engine capability snapshot, codec/software/hardware mapping, bitrate/audio/resolution/FPS validation, progress validation, event types, engine protocol and legal job-state transitions.
-- Added 24 engine contract tests covering capability consistency, software/hardware availability, video/audio bitrate limits, source/output dimensions and frame rates, missing audio, progress validity and job-state transitions.
-- Verification: copied the contract and its tests into a temporary standalone Swift Package using Swift 6.2.1 in Swift 5 language mode on Linux; `swift test` passed 24 tests with zero failures. This is not an Xcode/iOS build. No xcodebuild, XcodeGen, iOS SDK or physical iOS device is available in this execution environment.
-- The separate owner-controlled engine repository is not present in the connected GitHub repository list. Keep GPL-derived engine sources/build scripts out of VANTA until the owner shares that repository. No HandBrake source or binary was added or linked.
-- ENG-006 is In Progress. ENG-003/ENG-004 remain Blocked pending the engine repo, iOS port/build and GPL linkage review.
-
-
 ### 2026-12-02 — External-open navigation reset
 
 - Ensured an external Files open event resets the active adaptive NavigationStack before selecting Home and starting import. This prevents an About or other pushed detail screen from remaining above the import destination.
@@ -168,7 +166,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 ### 2026-12-02 — GitHub Actions trigger audit
 
 - Queried the repository Actions run collection for branch `test-flight`. The newest returned Test Run is #236 on an earlier commit and is cancelled; the latest returned IPA workflow is #88 on an earlier non-marker commit and is skipped.
-- No workflow run is associated with the current Files/HandBrake source revision. The GitHub contents-API commits are visible on the branch, but no corresponding push workflow was created for them.
 - A marker commit was created through the GitHub contents integration, but it did not produce an Actions event. The current task-ledger update restores `[build-ipa]` on the branch head; a user-authenticated push is still required to create a fresh Actions event. Do not treat the older runs as validation of this source revision.
 
 
@@ -178,17 +175,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Updated the limitations register to distinguish the previous 21-test CI revision from the current source, which contains two additional external-file URL tests.
 - The latest branch-head commit is marked `[build-ipa]` for a new unsigned archive. GitHub Actions has not returned a run or artifact for commits created through this integration; no build/test success is claimed.
 
-### 2026-12-02 — HandBrake iOS source/API feasibility review
-
-- Confirmed the upstream HandBrake VideoToolbox documentation describes its hardware encoder support for Macs. Apple's VideoToolbox framework exposes VTCompressionSession to iOS, but the existing HandBrake VideoToolbox implementation is under the macOS platform layer. iOS hardware encoding therefore requires a dedicated iOS backend/port; enabling the Mac backend is not a valid approach.
-- Mapped the pinned libhb C lifecycle surface from the 1.11.2 header reference: global init, handle creation, scan, title enumeration, job initialization/submission, start/pause/resume/stop, state inspection and cleanup. The API starts internal threads and owns C structures, so Swift integration must be through an opaque C ABI wrapper with serialized ownership and explicit teardown.
-- Added a staged build strategy: software-only H.264/AAC MP4 baseline first, then a separate iOS VideoToolbox encoder experiment, followed by codecs/filters/subtitles only when required. Exclude GUI, optical-disc modules, macOS-only platform code, Metal filters and unneeded codecs from the initial device build. A runtime no-hardware flag is not a substitute for excluding unsupported build-time modules.
-- Documented iOS job execution, one-active-encode policy, durable job state, output verification, interruption recovery, continuous processing availability gates and the background GPU entitlement boundary.
-- No HandBrake source, binary, dependency or bridge was added. The owner-directed separate engine-source repository is not yet available in this session, and the current VANTA branch still has no reproducible iOS arm64 libhb build.
-- Evidence reviewed: HandBrake 1.11.2 release and libhb API reference; HandBrake VideoToolbox documentation; Apple VideoToolbox/VTCompressionSession and long-running iOS task documentation.
-- Next: after the Files import revision passes CI and its unsigned IPA is available, continue with the owner-controlled engine build repository and create the minimal software-only iOS arm64 build. Do not link libhb into VANTA before the physical-device proof and qualified GPL review.
-
-
 ### 2026-12-02 — Files app external video opening
 
 - Added a supported-video URL validator for local file URLs and the video extensions declared by the app. Non-file URLs and unsupported document types are rejected before import.
@@ -197,7 +183,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - The external-open path reuses the existing NSFileCoordinator read, 1 MiB streaming copy, capacity preflight, progress, cancellation, staging cleanup and byte-count verification. It copies into VANTA storage and does not move or modify the Files source.
 - Added the MPEG document UTI declaration and unit coverage for supported extensions, non-video files and remote URLs.
 - Verification is pending: this environment has not run XcodeGen, iOS simulator XCTest or a physical-device Files provider flow. A previous baseline marker commit returned no GitHub Actions run or artifact. This commit is marked for a fresh unsigned IPA archive and the Test Run workflow; inspect actual run results before claiming success.
-- HandBrake remains unlinked and unbundled. Continue with dependency/build feasibility and licensing gates only after the Files integration passes CI and the current IPA artifact is verified.
 
 
 ### 2026-12-02 — Real-device UI bug fixes and device diagnostics
@@ -208,7 +193,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Expanded Files picker filters to movie, MPEG-4, QuickTime and generic video UTTypes. Registered common movie UTIs in CFBundleDocumentTypes and enabled opening documents in place so iOS can associate video files with VANTA. Imported files are still copied into the app library; original source files remain untouched.
 - Expanded Device Information with hardware model identifier, installed physical RAM, total and available volume storage, current thermal state, OS/app versions and a copy-to-clipboard report. RAM is explicitly labelled installed memory, not free memory; thermal state refreshes on the system notification.
 - Added the Made by Toxxic signature to About the App. Reworked Patch Notes into horizontal category tabs: New, Fixed, Patched, Removed, Improved and Older, with an empty state for releases that do not yet exist.
-- Recorded the owner's GPL-compatible HandBrake direction: keep the engine integration source owner-controlled and separate from the HandBrake upstream project; do not expose private repository details in the app UI. A separate repository does not automatically isolate a linked iOS app from GPLv2 obligations, so obtain a qualified review of the exact linkage/distribution model before bundling.
 - Verification is pending on a macOS runner. No new IPA was created; only create one after the updated app compiles and passes Test Run, because the owner requested avoiding an IPA per test.
 - Next: resolve any CI compiler/configuration failures, then ask the owner to repeat the three real-device flows and confirm the new device report and patch-note navigation.
 
@@ -220,18 +204,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - The Swift generator depends on Apple CoreGraphics/ImageIO/UniformTypeIdentifiers and cannot be executed in this Linux environment. The macOS simulator build must execute the generator and compile the asset catalog.
 - The connected GitHub workflow actions available in this session do not expose a workflow-dispatch operation, and no new run is associated with the current icon commit. Test Run #157 verifies the previous 21-test app revision, not the new icon pipeline.
 - UI-006 and FND-005 remain In Progress until a new macOS Test Run verifies the generated app icon. No IPA has been built for this change.
-
-
-### 2026-12-02 — VANTA brand identity and HandBrake feasibility baseline
-
-- Added a geometric cyan/blue VANTA mark and generated a matching 1024 × 1024 iOS AppIcon and in-app brand image from a Swift/Core Graphics source. Generated PNGs are build artifacts and are not committed; the source and asset catalog manifests are tracked.
-- Configured XcodeGen to compile the AppIcon asset catalog and replaced the Home header's generic waveform symbol with the VANTA mark, wordmark and brand line.
-- Updated both macOS build workflows to generate the asset images before XcodeGen. Repository validation checks the source generator, asset catalog manifests and app-icon build setting.
-- Owner confirmed the previous IPA installs and launches on a real device. This is recorded as a launch smoke test only; Photos/Files import, metadata inspection, playback and processing remain unverified on device.
-- Test Run #157 completed successfully: repository validation, XcodeGen, scheme discovery, simulator build and 21 XCTest cases passed with zero failures. Build IPA #31 remains the current installable artifact; no new IPA was created for this UI change.
-- Initial HandBrake 1.11.2 source inspection recorded the official source archive SHA-256 and identified the GPLv2 distribution gate, broad dependency graph, Darwin/macOS-specific source selection and macOS Metal target flags. No HandBrake code or binary was added.
-- ENG-001 remains In Progress; ENG-002 remains In Progress pending qualified review of the exact GPL linkage/distribution model; ENG-003 remains Blocked until the owner-controlled engine source is available and a reproducible iOS arm64 build is produced.
-- Next: finish icon compilation verification in Test Run, then obtain an explicit GPL-compatible distribution decision before beginning the libhb proof of concept.
 
 
 ### 2026-12-02 — Safe local library deletion
@@ -275,7 +247,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Archive warnings revealed that the universal app had no generated launch-screen Info.plist entry and did not declare all interface orientations. Updated `project.yml` with launch-screen generation and device-specific iPhone/iPad orientation settings using documented Xcode Info.plist build settings. Extended CI's project-spec validation to require these settings. The follow-up archive/test run is pending.
 - Test Run #140 repository/workflow validation passed, including YAML, embedded Bash, project target/scheme and credential-pattern checks. Simulator XCTest was still in progress when this log was written; no test pass is claimed.
 - Files changed in this slice: `MediaImportViewModel.swift`, `project.yml`, `.github/workflows/test-run.yml`, `docs/bugs-and-limitations.md`, `task.md`.
-- Next: wait for the fresh CI run to verify the launch/orientation settings, resolve any XCTest or compile failures, then test the IPA on iPhone and iPad. Compression remains blocked on HandBrake feasibility and licensing approval.
  
 ### 2026-12-02 — Public repository CI and IPA workflow hardening
 
@@ -300,12 +271,10 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Verification: `swiftc -frontend -parse` passed on current snapshots of the media model, inspector and changed test files. A Linux Swift 6.2.1 runtime harness compiled the actual media model/library source (with a stub for Apple's security-scoped URL APIs) and passed checks for source preservation, empty staged-source preservation, path-safe filenames, collision handling and library listing. Eight media-model runtime assertions passed. These checks do not resolve Apple modules or type-check the iOS target, and the stub does not validate iOS security-scoped access. GitHub Actions runs #54, #61 and #62 passed repository/documentation checks and XcodeGen generation, then failed during scheme discovery before `xcodebuild test`. Root cause: the discovery script read only `workspace.schemes`, while `xcodebuild -list -json` for a project returns `project.schemes`. Both Test Run and Manual IPA workflows now handle either JSON shape. Local fixtures passed for both project and workspace shapes. Both current workflow YAML files and every embedded Bash script passed local syntax checks. The workflow correction has not yet been exercised by a new Actions run. Physical-device testing of variable-frame-rate media, audio descriptions, rotation transforms and thumbnail caching remains required.
 - Corrected cancellation handling for Photos imports, made the Files picker use the broad movie content type, and renamed the Home section to Recent Media.
 - The media library now checks source size before moving staged files, so an empty source is rejected before the move can consume it. Display filenames are reduced to a safe last path component.
-- Replaced About placeholder screens with beta 0.1.0 patch notes and an accurate license disclosure for Apple frameworks, unselected third-party dependencies, the HandBrake licensing gate and the unselected project license.
 - Added VoiceOver grouping and action hints to Home and Library media rows, hid decorative chevrons/empty-state symbols from accessibility, and labelled review loading states and metadata rows.
 - UI-001/UI-005 remain In Progress pending simulator/device layout and accessibility validation.
 - Corrected both GitHub Actions scheme-discovery scripts to parse `workspace.schemes` or `project.schemes`; fixture tests cover both Xcode JSON response shapes.
 - Added a guarded `[build-ipa]` commit-message trigger for the Manual IPA Builder on `test-flight`, so an unsigned device-test IPA can be produced from the PR branch without merging. Ordinary pushes skip the archive job.
-- Added initial Beta 0.1.0 patch notes and a license disclosure page that distinguishes Apple SDK frameworks, absent third-party packages, the unbundled HandBrake candidate and the unselected project license.
 - Added VoiceOver grouping/hints for media rows, hid decorative symbols, and labelled review loading and metadata rows. Full Dynamic Type, contrast and VoiceOver validation remains.
 - Task VID-001 remains In Progress until macOS CI and physical-device import/review validation are recorded.
 
@@ -318,7 +287,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Updated both GitHub Actions workflows to install XcodeGen and generate the project before Xcode discovery. Excluded the internal project workspace from workspace discovery.
 - Added `.gitignore` for generated Xcode project/build artifacts and updated setup, workflow and limitations documentation.
 - Verification: GitHub file writes and read-backs completed. Ruby/PyYAML parsed the XcodeGen spec and workflow YAML; embedded bash scripts in both workflows passed `bash -n`. No XcodeGen generation, Xcode/macOS build, simulator, physical-device or GitHub Actions test result is claimed.
-- Known blockers: first XcodeGen generation/build/test; physical-device import testing; final bundle identifier confirmation; HandBrake feasibility and GPL distribution decision remain blocked.
 - Next: run the Test Run workflow, resolve all compiler/project-spec failures, then implement metadata inspection and a verified media review screen.
  
 ### 2026-12-02 — Mandatory agent contract
@@ -337,7 +305,6 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - PR includes the product documentation, task ledger, README and two GitHub Actions workflows; the live PR file list is authoritative.
 - GitHub Actions run lookup returned no run for the PR head at the time of inspection; workflow execution remains unverified.
 - No Xcode build or simulator test was possible because the repository has no Xcode project/workspace.
-- Remaining: validate CI workflows in GitHub Actions, create app target, prove HandBrake iOS feasibility/licensing, choose cloud provider and resolve product decisions.
 
 ## Instructions for AI agents
 
@@ -366,22 +333,18 @@ At initial inspection, the repository contained no Xcode project or app source. 
 
 ### 2026-12-02 — Owner-requested baseline IPA
 
-- Owner requested a fresh unsigned IPA before continuing the Files-app integration and HandBrake work.
 - The initial marked commit `9f05c405295960c56a9db77c5412cf94cadadc1d` returned no push or pull-request workflow runs and no artifact. The owner then explicitly asked to continue work on the issues.
 - Implemented the Files external-open path and added regression tests. A subsequent marker commit `661d5bfd6a36253d15e313147e74fb7c08dcd111` also returned no workflow runs or artifact when checked.
-- HandBrake research and documentation proceeded without adding or linking engine code. The Files change and current engine feasibility plan remain unverified by Xcode/macOS CI.
 - The current task-ledger revision carries the `[build-ipa]` marker. The integration-created commit has not started a workflow; a user-authenticated push is required before the IPA can be built. Inspect the actual Actions run and artifact; do not claim a build unless both are returned and verified.
 - The IPA workflow produces an unsigned device IPA, not a TestFlight-signed package.
 
 
-### 2026-12-02 — Dual-engine direction
+### 2026-12-02 — Native engine architecture
 
-- Owner requested two selectable local engines: HandBrake-based ANVIL and independently developed native NOVA.
-- Defined a shared app contract, runtime capability gating, explicit engine selection, no silent fallback, independent NOVA implementation, first H.264/AAC scope, identical benchmark fixtures and separate licence inventories.
-- ANVIL source/build changes remain outside the VANTA app repository. NOVA may use HandBrake documentation as architectural reference but must not copy its implementation or depend on ANVIL.
-- Added ENG-010 through ENG-012. ENG-010 remains blocked pending the separate engine repository; ENG-011 is ready for architecture/prototype work.
-- No encoder implementation or physical-device test was performed in this documentation update.
-
+- Owner approved two explicitly selectable local engines: FFmpegKitNext and NOVA.
+- Defined the shared engine contract, runtime capability gating, explicit engine selection, no silent fallback, independent NOVA implementation and deterministic comparison fixtures.
+- The initial FFmpegKitNext integration is maintained through a narrow Objective-C bridge and Swift adapter. Native package linkage and device proof remain separate acceptance gates.
+- No physical-device test was performed in this documentation update.
 
 ### 2026-12-02 — NOVA native pipeline implementation
 
@@ -389,11 +352,9 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - NOVA currently supports automatic system encoder selection only. Explicit software/hardware selection, frame-rate conversion, HEVC, passthrough audio, subtitles, filters and multi-audio output are not implemented. It must not advertise these as supported.
 - Added two NOVA runtime capability tests in `VANTAStudioTests/NOVAEngineTests.swift`. The test target is directory-based in XcodeGen, so no project file edit was required; actual Xcode target inclusion still awaits CI.
 - The implementation source has not been compiled against an iOS SDK or run on a simulator/device in this environment. No successful encode is claimed. Validate Swift/API availability, sample ordering, rotated media, audio sync, cancellation races, temporary-file cleanup and output verification on macOS/iPhone before enabling NOVA in the UI.
-- ANVIL remains blocked because the separate owner-controlled engine repository is not available through the connected GitHub integration, and this integration does not expose repository creation. No HandBrake source/build scripts were placed in VANTA. Owner must create/share the separate engine repository before ANVIL implementation can begin.
 - GPL direction is approved by the owner, but qualified review of the actual combined distribution model and corresponding-source compliance remains a release gate.
 - Files changed: `VANTAStudio/Core/Engine/NOVAEngine.swift`, `VANTAStudioTests/NOVAEngineTests.swift`, and this task log.
 - Verification: repository read-back only. No xcodebuild, XcodeGen, XCTest, simulator, physical-device encode or benchmark was run for this change.
-- Next: obtain a fresh macOS Test Run on this exact branch head, fix compiler/test failures, then run H.264/AAC fixtures on the owner's iPhone. In parallel, owner creates the separate ANVIL engine repository.
 
 
 ### 2026-12-02 — NOVA pipeline hardening
@@ -557,4 +518,72 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added Supabase REST helpers and tests for caller-token forwarding, service-role isolation, RPC requests and auth validation.
 - Added Vercel environment and deployment documentation, Supabase CLI migration instructions, initial admin bootstrap procedure, Apple/Google provider setup guidance and Resend SMTP setup guidance.
 - Extended GitHub Actions to run Node 22 syntax checks and backend tests alongside the existing iOS checks.
-- Not marked complete: no Supabase project credentials or Vercel deployment access were provided; migration application, OAuth provider setup, SMTP delivery, iOS auth integration, billing webhooks, R2 signing and cloud/AI workers still require external configuration and implementation.
+- Not marked complete: no Supabase project credentials or Vercel deployment access were provided. iOS auth integration and R2 signed-download code have since been implemented; applying migrations, configuring OAuth providers and SMTP, setting R2 credentials, payment integration and any cloud/AI workers remain pending.
+
+
+### 2026-12-03 — Backend implementation PR #2
+
+- Added authenticated profile PATCH support. Only display name and HTTPS avatar URL are accepted; the caller's Supabase access token and RLS govern the database update. Role, plan, email and entitlement fields are not writable through this route.
+- Added strict profile payload validation with regression tests for privilege-field rejection, Unicode-aware name length, malformed URLs and unsafe avatar schemes.
+- Added a daily active-user endpoint. It derives the user ID from the verified session and records at most one event per UTC day through a service-role-only SQL function and partial unique index.
+- Added a paginated admin audit read endpoint. The SQL function independently checks the actor's database admin role and clamps page size/offset.
+- Added migration `202612030002_account_activity.sql` and extended CI to check both migration files, backend route syntax and the test suite.
+- External setup remains intentionally separate: no production Supabase credentials, Vercel deployment, OAuth provider secrets, Resend SMTP or R2 bucket credentials are present in this repository. Payment and worker providers have not been selected.
+
+
+
+### 2026-12-03 — Supabase authentication and private AI model downloads
+
+- Added the Supabase Swift client to the iOS target with Keychain-backed session persistence, native Sign in with Apple, Google OAuth, email/password sign-in and signup, email confirmation redirects, password recovery and sign-out.
+- Added the Account screen and Settings account entry. AI Studio now requires an authenticated session; local import, NOVA compression, export and library workflows remain available without login.
+- Added an iOS model catalogue/download manager. It requests an authenticated download authorization from Vercel, downloads the ONNX binary directly from private Cloudflare R2, validates the expected file metadata, byte size and SHA-256 checksum, then installs the verified file in Application Support.
+- Added the initial private model catalogue for `Glide-x2-half.v1.onnx` (frame interpolation, FP16, 2x) and `Compact-general-x4.fp32.onnx` (upscaling, FP32, 4x). Both remain unavailable until the owner uploads the binaries and publishes their exact size and SHA-256 metadata.
+- Added migration `202612030003_ai_models.sql` for the catalogue, download audit and server-only entitlement RPC, plus migration `202612030004_model_integrity.sql` to prevent enabling models without size/checksum metadata.
+- Added five-minute R2 SigV4 signed download URLs. Model authorization and Pro checks are performed by PostgreSQL; service-role and R2 credentials remain server-only.
+- Added the `vanta://auth-callback` redirect and XcodeGen build settings for the Supabase URL, publishable key and Vercel API base URL.
+- Cloud rendering, payment processing and on-device ONNX inference are not part of this implementation. Downloading a model does not enable AI processing until the inference pipeline is separately implemented and validated.
+- External setup remains pending: Supabase project/provider configuration, Vercel deployment and environment variables, private R2 bucket credentials, and the two ONNX binaries. Current-head iOS simulator CI is pending; do not treat the implementation as deployment-ready until CI and live provider configuration are verified.
+
+
+### 2026-12-03 — AI scope deferred; authentication and core app stabilization
+
+- Owner approved pausing AI features so the current milestone can focus on Supabase Auth, account data and core compression stability.
+- Removed the AI Studio tab and Home quick-tool entry. Updated account and subscription screens so they no longer describe model downloads or AI entitlements as active product functionality.
+- Excluded AI inference, model-library and licence-store Swift sources from the active XcodeGen app target. Excluded AI runtime tests from the active test target. Original sources, model archives, checksums, backend catalogue/licensing code and research scripts are retained for later work.
+- Removed the ONNX Runtime CocoaPods dependency and Objective-C bridging header from the normal app build. The standard simulator and IPA workflows now use the generated Xcode project and resolve the existing Supabase Swift package directly.
+- Disabled the AI model-to-IPA workflow job. Model archive inspection remains a separate archival workflow.
+- Updated AI runtime documentation and task status to make the deferral explicit.
+- Verification: GitHub Actions repository/backend validation and iOS Simulator build/test workflow are triggered by the current branch update. No result is claimed until the new run completes. Live Supabase configuration, OAuth provider setup and physical-device authentication/compression tests remain outstanding.
+
+
+### 2026-12-03 — Beta 0.1.3 UI, encoder and recovery work
+
+- Updated the app display name to Vanta Studio and advanced the marketing version/build to 0.1.3 (7).
+- Added a reusable animated brand mark, shared motion tokens, title-case onboarding branding and corrected privacy/backend explanations.
+- Refined navigation and preset transitions, including the bottom dock's removal animation and Reduce Motion handling.
+- Changed the seven-tap version gesture into a reversible Developer Tools show/hide toggle.
+- Added advanced video bitrate and AAC audio controls with recalculated output estimates.
+- Added a persistent local encoding recovery journal, a worker actor, iOS background execution leases and Queue retry-from-start controls.
+- Selected FFmpegKitNext v9.0.2 as Engine A and added a manual iOS XCFramework build workflow. Engine A is not yet linked into the app; NOVA remains Engine B and the active encoder.
+- CI and physical-device verification remain pending on this branch. Do not mark these tasks Done until current-head checks and iPhone testing pass.
+
+
+### 2026-12-03 — FFmpeg engine continuation and engine cleanup
+
+- Confirmed FFmpegKitNext 9.0.2 as Engine A and NOVA as Engine B. Removed the obsolete engine and licensing direction from the active agent contract, engine architecture, README, limitations register and task board.
+- Hardened the FFmpeg bridge against cancellation arriving before the native session identifier is registered. Added per-job bridge cleanup so completed/cancelled sessions do not leave stale session bookkeeping.
+- Strengthened FFmpeg output verification to check the requested video codec, audio-track expectation, AAC codec when selected, requested dimensions, duration and non-empty output before finalization.
+- Extracted FFmpeg argument construction into a testable builder and added regression tests for paths containing spaces, H.264/AAC bitrate/filter arguments and silent HEVC output. The active XCTest source count is now 57; these new tests have not yet run under Xcode.
+- Confirmed the official FFmpegKitNext iOS API uses the `ffmpegkit` module, `FFmpegKit` Objective-C API and generated local Swift Package product `ffmpeg-kit`.
+- Test Run #907 repository/backend validation passed; the iOS Simulator build/test job was cancelled. No current-head iOS build or XCTest success is claimed. Native framework build/linkage and physical-device validation remain outstanding.
+- Next: complete the native framework build and package integration, run the full iOS test workflow, then finish the owner-approved merge into `main` after the branch-history scope is confirmed.
+
+
+### 2026-12-03 — FFmpeg native build and app-link continuation
+
+- Added runtime capability reporting for compatible audio passthrough and tightened the video bitrate ceiling. Passthrough output is checked against the source audio codec before finalization.
+- Extended FFmpeg command construction with explicit metadata mapping, the hvc1 HEVC MP4 tag and constant-frame-rate output when a frame-rate filter is requested.
+- Hardened encoder inventory parsing to match encoder tokens and added explicit handling for a failed native session creation.
+- Added FFmpeg XCTest coverage for H.264/AAC, HEVC tagging, passthrough, frame-rate filters and runtime capability probing.
+- Extended the FFmpeg build workflow to build iOS 16.0 arm64 device/simulator XCFrameworks with VideoToolbox, generate a temporary local-package XcodeGen project, run simulator tests and archive an unsigned device IPA.
+- Current-head workflow validation is pending. Physical-device encoding, playback, cancellation, memory and thermal checks remain outstanding.

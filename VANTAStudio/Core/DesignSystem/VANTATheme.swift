@@ -18,6 +18,14 @@ enum VANTATheme {
 
     static let pageInset: CGFloat = 20
     static let cardRadius: CGFloat = 20
+
+    static let motionNavigation = Animation.spring(response: 0.36, dampingFraction: 0.92)
+    static let motionDock = Animation.spring(response: 0.38, dampingFraction: 0.9)
+    static let motionOnboarding = Animation.spring(response: 0.46, dampingFraction: 0.9)
+    static let motionQuick = Animation.easeOut(duration: 0.2)
+    static let motionBrandPulse = Animation.easeInOut(duration: 3.2).repeatForever(autoreverses: true)
+    static let motionLogoOrbit = Animation.linear(duration: 14).repeatForever(autoreverses: false)
+    static let motionAmbient = Animation.linear(duration: 18).repeatForever(autoreverses: false)
 }
 
 struct VANTACard<Content: View>: View {

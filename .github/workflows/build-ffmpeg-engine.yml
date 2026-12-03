@@ -1,0 +1,237 @@
+name: Build FFmpeg Engine A
+
+on:
+  push:
+    branches: [main, ui-encoder-013]
+    paths:
+      - ".github/workflows/build-ffmpeg-engine.yml"
+      - "VANTAStudio/Core/Engine/FFmpegEngine.swift"
+      - "VANTAStudio/FFmpegBridge.h"
+      - "VANTAStudio/FFmpegBridge.m"
+      - "VANTAStudioTests/FFmpegEngineTests.swift"
+      - "scripts/prepare-ffmpeg-xcodegen.rb"
+      - "project.yml"
+      - "docs/ffmpeg-engine.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-engine-a-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios-frameworks:
+    name: Build and link FFmpegKitNext for iOS
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - name: Checkout Vanta Studio
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout pinned FFmpegKitNext source
+        uses: actions/checkout@v4
+        with:
+          repository: arthenica/ffmpeg-kit-next
+          ref: v9.0.2
+          path: ffmpeg-kit-next
+          persist-credentials: false
+
+      - name: Verify Apple toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          git -C ffmpeg-kit-next describe --tags --exact-match
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            cores = 4
+
+      - name: Build iOS XCFrameworks and local Swift package
+        working-directory: ffmpeg-kit-next
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./nix-ios.sh \
+            -p xcode26 \
+            -x \
+            --spm \
+            --target=16.0 \
+            --enable-lib-ios-videotoolbox \
+            --disable-arch-arm64e \
+            --disable-arch-arm64-mac-catalyst \
+            --disable-arch-x86-64 \
+            --disable-arch-x86-64-mac-catalyst
+          manifest_count="$(find prebuilt -type f -name Package.swift | wc -l | tr -d '[:space:]')"
+          [[ "$manifest_count" == "1" ]] || {
+            echo "::error::Expected exactly one generated local Swift package manifest."
+            exit 1
+          }
+          package_manifest="$(find prebuilt -type f -name Package.swift -print -quit)"
+          package_dir="$(dirname "$package_manifest")"
+          [[ -d "$package_dir/ffmpegkit.xcframework" ]] || {
+            echo "::error::The generated FFmpegKitNext wrapper XCFramework is missing."
+            exit 1
+          }
+          [[ -d "$package_dir/libavcodec.xcframework" ]] || {
+            echo "::error::The generated FFmpeg codec XCFramework is missing."
+            exit 1
+          }
+          grep -q "ffmpeg-kit" "$package_manifest" || {
+            echo "::error::The generated Swift package does not expose the expected ffmpeg-kit product."
+            exit 1
+          }
+          swift package dump-package --package-path "$package_dir" > "$RUNNER_TEMP/ffmpeg-package.json"
+          echo "FFmpegKitNext package: $package_dir"
+          find "$package_dir" -maxdepth 1 -type d -name "*.xcframework" -print | sort
+
+      - name: Inspect package products and iOS XCFramework slices
+        working-directory: ffmpeg-kit-next
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(find prebuilt -type f -name Package.swift -print -quit)"
+          python3 - "$package" <<'PY'
+          import pathlib
+          import plistlib
+          import sys
+
+          package = pathlib.Path(sys.argv[1])
+          manifest = package.read_text(encoding="utf-8")
+          if "ffmpeg-kit" not in manifest:
+              raise SystemExit("Generated package does not declare the expected ffmpeg-kit product.")
+          frameworks = list(package.parent.rglob("*.xcframework"))
+          if not frameworks:
+              raise SystemExit("No XCFrameworks were found beside the generated package.")
+
+          has_device_arm64 = False
+          has_simulator_arm64 = False
+          for framework in frameworks:
+              info_path = framework / "Info.plist"
+              if not info_path.is_file():
+                  raise SystemExit(f"Missing XCFramework metadata: {info_path}")
+              info = plistlib.loads(info_path.read_bytes())
+              for library in info.get("AvailableLibraries", []):
+                  if library.get("SupportedPlatform") != "ios":
+                      continue
+                  architectures = set(library.get("SupportedArchitectures", []))
+                  variant = library.get("SupportedPlatformVariant")
+                  if variant == "simulator" and "arm64" in architectures:
+                      has_simulator_arm64 = True
+                  elif variant is None and "arm64" in architectures:
+                      has_device_arm64 = True
+              print(f"Inspected {framework}: {len(info.get('AvailableLibraries', []))} slices")
+
+          if not has_device_arm64:
+              raise SystemExit("No iOS device arm64 XCFramework slice was generated.")
+          if not has_simulator_arm64:
+              raise SystemExit("No arm64 iOS Simulator XCFramework slice was generated.")
+          print("Generated package product and iOS device/simulator slices verified.")
+          PY
+
+      - name: Generate an FFmpeg-enabled Xcode project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          package_manifest="$(find ffmpeg-kit-next/prebuilt -type f -name Package.swift -print -quit)"
+          [[ -n "$package_manifest" ]] || { echo "::error::Generated package manifest was not found."; exit 1; }
+          package_dir="$(dirname "$package_manifest")"
+          ruby scripts/prepare-ffmpeg-xcodegen.rb project.yml "$package_dir" project.ffmpeg.yml
+          python3 scripts/prepare-assets.py
+          xcodegen generate --spec project.ffmpeg.yml
+          rm project.ffmpeg.yml
+          [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not generate the FFmpeg-enabled project."; exit 1; }
+          xcodebuild -resolvePackageDependencies -project VANTAStudio.xcodeproj -scheme VANTAStudio
+
+      - name: Parse Swift sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift_sources=()
+          while IFS= read -r source; do
+            swift_sources+=("$source")
+          done < <(find VANTAStudio VANTAStudioTests -type f -name "*.swift" | sort)
+          [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift sources found."; exit 1; }
+          xcrun swiftc -frontend -parse "${swift_sources[@]}"
+
+      - name: Discover iPhone simulator
+        id: discover
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          [[ -n "$DEVICE_ID" ]] || { echo "::error::No available iPhone simulator."; exit 1; }
+          echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available
+
+      - name: Build and run FFmpeg-enabled simulator tests
+        env:
+          DEVICE_ID: ${{ steps.discover.outputs.device_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project VANTAStudio.xcodeproj \
+            -scheme VANTAStudio \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/VANTA-FFmpeg-TestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/ffmpeg-test.log"
+
+      - name: Archive FFmpeg-enabled iOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project VANTAStudio.xcodeproj \
+            -scheme VANTAStudio \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/VANTAStudio-FFmpeg.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/ffmpeg-archive.log"
+          app_path="$RUNNER_TEMP/VANTAStudio-FFmpeg.xcarchive/Products/Applications/VANTAStudio.app"
+          [[ -d "$app_path" ]] || { echo "::error::FFmpeg-enabled app archive is missing."; exit 1; }
+          ipa_root="$RUNNER_TEMP/ffmpeg-ipa"
+          mkdir -p "$ipa_root/Payload"
+          cp -R "$app_path" "$ipa_root/Payload/"
+          (cd "$ipa_root" && ditto -c -k --sequesterRsrc Payload "$RUNNER_TEMP/VANTAStudio-FFmpeg-unsigned.ipa")
+          unzip -t "$RUNNER_TEMP/VANTAStudio-FFmpeg-unsigned.ipa"
+          unzip -l "$RUNNER_TEMP/VANTAStudio-FFmpeg-unsigned.ipa" | grep -q "Payload/VANTAStudio.app/Info.plist"
+
+      - name: Upload native engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-engine-a-ios-9.0.2
+          path: ffmpeg-kit-next/prebuilt/**
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload FFmpeg-enabled unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-ffmpeg-unsigned-ipa
+          path: ${{ runner.temp }}/VANTAStudio-FFmpeg-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload FFmpeg simulator test results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-ffmpeg-test-results-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/VANTA-FFmpeg-TestResults.xcresult
+            ${{ runner.temp }}/ffmpeg-test.log
+            ${{ runner.temp }}/ffmpeg-archive.log
+          if-no-files-found: ignore
+          retention-days: 14

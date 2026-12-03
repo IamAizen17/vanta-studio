@@ -3,7 +3,6 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct HomeView: View {
-    let onSelectTab: (AppTab) -> Void
     @ObservedObject var importModel: MediaImportViewModel
 
     @State private var selectedPhoto: PhotosPickerItem?
@@ -12,8 +11,6 @@ struct HomeView: View {
     @State private var activeSheet: HomeSheet?
     @State private var isPresetsPresented = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var brandGlow = false
 
     private var columns: [GridItem] {
         let count = verticalSizeClass == .compact ? 4 : 2
@@ -88,49 +85,10 @@ struct HomeView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Image("VANTABrandMark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(VANTATheme.cyan.opacity(0.22), lineWidth: 1)
-                }
-                .shadow(color: VANTATheme.cyan.opacity(0.16), radius: 14, y: 0)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("VANTA")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .tracking(3.2)
-                    .foregroundStyle(VANTATheme.cyan)
-                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.34 : 0.08), radius: brandGlow ? 16 : 5)
-
-                Text("STUDIO")
-                    .font(.system(size: 23, weight: .bold, design: .rounded))
-                    .tracking(0.5)
-                    .foregroundStyle(VANTATheme.textPrimary)
-                    .shadow(color: VANTATheme.cyan.opacity(brandGlow ? 0.12 : 0.02), radius: brandGlow ? 12 : 2)
-
-                Text("Precision video processing")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(VANTATheme.textTertiary)
-            }
-
+        HStack {
+            VANTABrandTitle()
             Spacer(minLength: 0)
         }
-        .onAppear {
-            guard !reduceMotion else { return }
-            brandGlow = true
-        }
-        .animation(
-            reduceMotion ? nil : .easeInOut(duration: 2.2).repeatForever(autoreverses: true),
-            value: brandGlow
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("VANTA STUDIO. Precision video processing.")
     }
 
     private var heroCard: some View {
@@ -143,7 +101,7 @@ struct HomeView: View {
 
                 Spacer()
 
-                Text("BETA 0.1")
+                Text("BETA 0.1.3")
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.85))
@@ -256,14 +214,10 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(HomeTool.allCases) { tool in
                     Button {
-                        if tool == .aiStudio {
-                            onSelectTab(.aiStudio)
-                        } else if tool == .compressor {
+                        if tool == .compressor {
                             isPhotosPickerPresented = true
                         } else if tool == .presets {
                             isPresetsPresented = true
-                        } else {
-                            activeSheet = .tool(tool)
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 15) {
@@ -371,8 +325,6 @@ private enum HomeSheet: Identifiable {
 
 private enum HomeTool: String, CaseIterable, Identifiable {
     case compressor
-    case aiStudio
-    case advancedEncoder
     case presets
 
     var id: String { rawValue }
@@ -380,8 +332,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .compressor: return "Compressor"
-        case .aiStudio: return "AI Studio"
-        case .advancedEncoder: return "Advanced Encoder"
         case .presets: return "Presets"
         }
     }
@@ -389,8 +339,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .compressor: return "Reduce video size"
-        case .aiStudio: return "Enhance every frame"
-        case .advancedEncoder: return "Fine-tune output"
         case .presets: return "Your encoding profiles"
         }
     }
@@ -398,8 +346,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .compressor: return "arrow.down.right.and.arrow.up.left"
-        case .aiStudio: return "sparkles"
-        case .advancedEncoder: return "slider.horizontal.3"
         case .presets: return "square.stack.3d.up"
         }
     }
@@ -407,8 +353,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .compressor: return VANTATheme.cyan
-        case .aiStudio: return VANTATheme.violet
-        case .advancedEncoder: return VANTATheme.blue
         case .presets: return VANTATheme.amber
         }
     }
@@ -416,11 +360,7 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .compressor:
-            return "Import a video to review it and compress it with the native NOVA engine."
-        case .aiStudio:
-            return "AI enhancement is planned. Model selection, device compatibility and verified on-device inference are not connected yet."
-        case .advancedEncoder:
-            return "Advanced controls will be generated from real encoder capabilities. No unsupported codec or quality options will be exposed."
+            return "Import a video to review and compress it with Vanta Studio."
         case .presets:
             return "Choose WhatsApp and YouTube upload profiles or return to Quality First."
         }

@@ -1,42 +1,63 @@
 # VANTA STUDIO API
 
-This directory is the root of the separate Vercel backend project. Link the repository in Vercel and set **Root Directory** to `backend`. The backend is Node.js 22 and uses native Node APIs; there are no runtime npm dependencies.
+Set the Vercel project root to `backend`. The API runs on Node.js 22 and uses native Node APIs with no runtime npm dependencies.
 
-## Implemented endpoints
+## Routes
 
 | Method | Path | Authentication | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/health` | Public | Liveness check. |
-| GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
-| GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
-| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, subscription and recorded usage-event metrics for the last 30 days. |
+| GET | `/api/v1/health` | Public | Liveness check |
+| GET | `/api/v1/me` | Supabase session | Verified account profile |
+| PATCH | `/api/v1/me` | Supabase session | Self-service profile update |
+| GET | `/api/v1/usage` | Supabase session | Subscription and usage |
+| GET | `/api/v1/models` | Supabase session | Private model catalogue |
+| GET | `/api/v1/models/license` | Supabase session | Signed 72-hour model-access lease |
+| POST | `/api/v1/models/download` | Supabase session + SQL entitlement check | Five-minute R2 signed URL |
+| GET | `/api/v1/admin/overview` | Admin | Aggregate account analytics |
+| GET | `/api/v1/admin/audit` | Admin | Administrative audit records |
 
-Protected requests use:
+The API verifies Supabase bearer tokens and never trusts client-supplied user IDs, roles, plans or subscriptions. Service-role credentials remain server-side. The active iOS milestone uses the profile, usage and admin routes; model catalogue, licensing and download routes are retained but deferred and are not called by the current app target.
 
-```http
-Authorization: Bearer <supabase-access-token>
+## Model access licensing
+
+The API issues a compact Ed25519-signed token containing the account subject, role, issue time, expiry, licence ID and allowed model IDs. The app verifies the signature using the embedded 32-byte Ed25519 public key and stores the signed licence in Keychain.
+
+The offline lease lasts at most 72 hours. For Pro accounts, its expiry is capped at the subscription's server-side `current_period_end`; it never adds time to a subscription. On reconnect, the app obtains a new server-signed licence. Free models remain available after Pro expires. Special model entitlements are one-time per-account grants and remain active until revoked for refund, chargeback or an administrator action. Admins bypass all model tiers server-side and receive all currently available model IDs.
+
+Generate a keypair in a secure environment:
+
+```sh
+openssl genpkey -algorithm Ed25519 -out model-license-private.pem
+openssl pkey -in model-license-private.pem -pubout -out model-license-public.pem
+openssl pkey -pubin -in model-license-public.pem -outform DER | tail -c 32 | base64 | tr -d '\\n'
 ```
 
-Every protected route validates the token against Supabase Auth's `/auth/v1/user` endpoint. The API never trusts a client-provided user ID, role, plan, subscription status or quota. Admin analytics perform a second role check inside a restricted PostgreSQL function. The service-role key is only used server-side and is never returned to the client.
+Store the PEM private key only in the Vercel environment variable `MODEL_LICENSE_PRIVATE_KEY`. Set the final command output as the iOS build setting `VANTA_MODEL_LICENSE_PUBLIC_KEY`. Never commit the private key. A key rotation requires a coordinated app release that trusts the replacement public key.
 
-Responses use JSON, `Cache-Control: no-store`, and stable error codes. Authentication-provider and database failures fail closed.
+## Environment variables
 
-## Supabase schema
+Vercel:
 
-The initial migration is in `supabase/migrations/`. It creates:
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET=vanta-models`
+- `MODEL_LICENSE_PRIVATE_KEY` (deferred; not required for the current app milestone)
 
-- `profiles`: one profile per Auth user; role defaults to `user`.
-- `subscriptions`: one subscription/entitlement record per user, defaulting to the Free plan.
-- `daily_usage`: UTC-day counters for server-side cloud exports and AI jobs. Local-only imports are not sent to the backend.
-- `usage_events`: server-recorded usage events for analytics.
-- `admin_audit_logs`: restricted administrative audit records.
-- Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
-- Auth triggers that provision profiles and Free subscription rows for new accounts, backfill existing Auth users, and keep profile email synchronized.
-- `admin_overview(actor_id)`: aggregate analytics function executable only by the server's `service_role`; it independently verifies the actor's database role.
+iOS build settings:
 
-### Apply the migration
+- `VANTA_SUPABASE_URL`
+- `VANTA_SUPABASE_ANON_KEY`
+- `VANTA_API_BASE_URL`
 
-Install the Supabase CLI, then run from the repository root:
+Never put the Supabase service-role key, R2 secret or Ed25519 private key in the iOS app.
+
+## Database
+
+Apply the core authentication/account migrations from the repository root:
 
 ```sh
 supabase --workdir backend login
@@ -44,59 +65,68 @@ supabase --workdir backend link --project-ref YOUR_PROJECT_REF
 supabase --workdir backend db push
 ```
 
-Review the migration in the Supabase SQL editor before production deployment. To promote the first administrator, obtain that user's UUID from Supabase Authentication and run this statement in the SQL editor as the project owner:
+`supabase db push` applies only the active migrations `202612030001_initial_schema.sql` and `202612030002_account_activity.sql`. The AI migrations `202612030003` through `202612030007` have been moved to `backend/deferred/ai-model-migrations/` so they are not applied by the current deployment. Restore them to `supabase/migrations/` only when the AI feature is scheduled again. The retained model download RPC checks account role and entitlement on every download; licence claims are derived from the database, not client input.
+
+Promote an administrator manually in Supabase SQL Editor:
 
 ```sql
-update public.profiles
-set role = 'admin'
-where id = 'AUTH_USER_UUID';
+update public.profiles set role = 'admin' where id = 'AUTH_USER_UUID';
 ```
 
-Do not expose role assignment as a public API. Do not accept role claims from user-editable metadata.
+Special entitlements are granted per model by a trusted administrator/database-owner workflow. Do not expose role or entitlement mutation through public client APIs.
 
-## Vercel environment variables
+## Deferred: model catalogue and ONNX Runtime processing
 
-Set these in Vercel Project Settings for Preview and Production:
+The model API, licensing, R2 distribution, migrations and binaries are retained for a later milestone. They are not part of the active iOS application build or current authentication rollout. Do not configure model secrets or publish models during the current milestone.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `SUPABASE_URL` | Yes | Supabase project URL. |
-| `SUPABASE_ANON_KEY` | Yes | Supabase publishable/anon key used with the caller's token. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Admin API | Server-only database access for the protected analytics RPC. |
 
-Use the service-role secret only in Vercel. Never put it in the iOS app, source control, build settings or a public environment variable. Do not share Preview and Production credentials.
+The catalogue defines eight planned models: GLIDE x2, Compact General x4, Real-ESRGAN Anime Video V3, Real-ESRGAN General x4 V3, Real-ESRGAN General WDN x4 V3, RIFE v4.26, ISNet Anime Segmentation and Lift Detect.
 
-## Authentication providers
+The committed `Archive.zip` was inspected by CI. It contains exactly two model binaries:
 
-Supabase Auth owns credential verification and OAuth exchange. The iOS app should use the official Supabase client SDK to sign in with Apple, Google or email, retain the session securely, refresh it through the SDK, and send the current access token to this API. Sign-out and password recovery are Auth SDK operations, not custom password-handling endpoints in Vercel.
+| Model | Source bytes | SHA-256 |
+|---|---:|---|
+| GLIDE x2 | 10,587,472 | `0988ca37b5e83f3a27a955c5982abb9fee0bc7d9c2630863c7fc5bb555ca586e` |
+| Compact General x4 | 4,868,770 | `22f185cc5fbb73d6dcd57c9727024d5b361883b07517e85334f8452d9455cadf` |
 
-Configure Apple and Google providers in Supabase Authentication, including their provider credentials and exact callback/redirect URLs. Register the app's URL scheme/universal-link redirect in both Supabase and the iOS app. Keep OAuth client secrets on the provider/Supabase side, never in the app.
+The archived model-processing workflow extracts the archive, validates ONNX graphs, normalizes FP16 graph inputs and outputs through explicit Cast nodes, converts compatible graphs to optimized ONNX Runtime `.ort` files, and attempts CPU session loading and sample inference. It is not part of the current app build.
 
-For production email confirmation and password recovery, connect Resend as Supabase Auth's custom SMTP provider. Verify the sending domain in Resend and configure the sender address in Supabase Authentication email settings. Resend SMTP uses host `smtp.resend.com`, username `resend`, and the Resend API key as the SMTP password; use a supported TLS port such as 465 or 587. Configure Auth templates, confirmation behaviour and rate limits before public signup. Do not send auth emails directly from the iOS app.
+The archived iOS prototype used the ONNX Runtime Objective-C API and Core ML execution provider with CPU fallback. Those runtime sources and model playground are excluded from the active XcodeGen app target; the current build does not link ONNX Runtime or expose AI inference.
 
-## Offline-first boundary
+The other six named models are catalogue metadata only. Their binaries are not present in `Archive.zip` and are not included in this IPA. They remain unavailable until their actual files are supplied and their runtime input/output contracts are validated.
 
-The backend is not required for local Files/Photos import, media inspection, NOVA local compression, export, playback or local library management. Those features must remain usable without an account or network connection. Account, subscription, cloud and AI features may report that they are unavailable offline without blocking local workflows.
+Migrations `202612030006_bundled_models.sql` and `202612030007_ort_catalogue.sql` add bundled-model licence grants and the ORT catalogue format. Apply all migrations before testing signed model access.
 
-## Explicitly not enabled
+Current tier mapping remains provisional pending final confirmation:
 
-This backend foundation does not yet run cloud encodes or AI inference. Vercel Functions are for short API requests and orchestration, not sustained FFmpeg/GPU workloads. The following require separate provider configuration and a worker/service design before they can be safely enabled:
+- Free: GLIDE x2, Compact General x4, Anime Video V3, General x4 V3 and Lift Detect.
+- Pro: General WDN x4 V3 and RIFE v4.26.
+- Special one-time entitlement: ISNet Anime Segmentation.
+- Admin: all available or bundled models.
 
-- Apple/Google/email sign-in UI and session lifecycle in the iOS app.
-- Resend SMTP activation and sender-domain verification.
-- Billing provider webhook verification and subscription synchronization.
-- Cloudflare R2 bucket, scoped upload/download signing and object lifecycle.
-- Cloud render job queue, worker authentication, compute, cancellation and output delivery.
-- AI provider integration and per-user cost/quota controls.
-- Admin audit-write operations and support tooling.
+The archive currently supplies only GLIDE x2 and Compact General x4, both assigned Free for the beta.
 
-Do not expose cloud/AI controls in the app until the corresponding worker, storage, authorization and failure-recovery paths are implemented and tested.
+## R2 catalogue publishing
 
-## Development and verification
+The app supports private R2 model downloads using five-minute signed URLs. Optimized ORT model files are uploaded directly as single `.ort` objects. iOS verifies file identity, version, size and SHA-256 before installing the file into Application Support.
 
-```sh
-cd backend
-npm test
-```
+The model IPA workflow includes an opt-in R2 publishing step. It is disabled unless the GitHub Actions secret `ENABLE_R2_MODEL_PUBLISH` is set to `true`. Configure these protected Actions secrets before enabling it:
 
-The test suite uses Node's built-in test runner and mocks upstream HTTP calls. It does not require production credentials. The GitHub Actions workflow also runs JavaScript syntax checks and this test suite.
+- `R2_ACCOUNT_ID`
+- `R2_PUBLISH_ACCESS_KEY_ID`
+- `R2_PUBLISH_SECRET_ACCESS_KEY`
+- `R2_BUCKET` (defaults to `vanta-models`)
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Use a dedicated R2 publishing key scoped to the `vanta-models` bucket with object write permission. Keep the separate Vercel R2 credentials read-only. The publisher uploads each validated ORT model to private R2 and updates its Supabase catalogue row only after the upload succeeds. Do not enable this step until migrations 006 and 007 have been applied and the target Supabase project and R2 bucket are configured.
+
+## R2 downloads and offline boundary
+
+Model bytes download directly from private R2 using a five-minute signed URL. Vercel does not proxy model binaries. iOS verifies model ID, version, filename, size and SHA-256 before installation. A model cannot be enabled without a positive size, valid digest and supported runtime engine.
+
+Local import, inspection, NOVA compression, export, playback, history and library remain usable without login. AI model access is deferred and is not exposed in the current app build. Expired entitlements lock model use but do not delete downloaded files. Offline revocation cannot take effect until a device reconnects. Client-side enforcement raises the cost of casual tampering but cannot be made unbreakable on a jailbroken device.
+
+## Validation
+
+Run `cd backend && npm test`. The test suite uses Node's built-in test runner and generated ephemeral Ed25519 keys. CI validates JavaScript syntax, migration structure, project configuration and the iOS Simulator build/tests. The model IPA workflow produces an unsigned IPA with the two optimized ORT models bundled. Live Supabase migrations, Vercel deployment, R2 publishing and device inference require external credentials and an iPhone test.

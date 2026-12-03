@@ -55,16 +55,18 @@ async function request(endpoint, headers, method = "GET", fetchImpl = fetch, bod
   }
 }
 
-async function supabaseUserRequest(accessToken, table, query, method = "GET", fetchImpl = fetch) {
+async function supabaseUserRequest(accessToken, table, query, method = "GET", fetchImpl = fetch, body) {
   const config = getConfig();
   if (!config.ok) return { ok: false, status: 503, code: config.code };
 
   const endpoint = new URL(`/rest/v1/${encodeURIComponent(table)}?${queryString(query)}`, config.base);
-  return request(endpoint, {
+  const headers = {
     apikey: config.anonKey,
     Authorization: `Bearer ${accessToken}`,
     Accept: "application/json"
-  }, method, fetchImpl);
+  };
+  if (body !== undefined) headers.Prefer = "return=representation";
+  return request(endpoint, headers, method, fetchImpl, body);
 }
 
 async function supabaseAdminRPC(functionName, payload, fetchImpl = fetch) {

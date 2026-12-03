@@ -11,6 +11,8 @@ struct RootNavigationDepthKey: PreferenceKey {
 struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var importModel = MediaImportViewModel()
     @State private var selectedTab: AppTab = .home
     @State private var sidebarSelection: AppTab? = .home
@@ -22,22 +24,38 @@ struct RootView: View {
         Group {
             if hasCompletedWelcome {
                 mainInterface
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .identity : .opacity)
             } else {
                 WelcomeFlowView {
-                    withAnimation(.easeInOut(duration: 0.38)) {
+                    withAnimation(reduceMotion ? nil : VANTATheme.motionOnboarding) {
                         hasCompletedWelcome = true
                     }
                     navigationResetID = UUID()
                 }
-                .transition(.opacity)
+                .transition(reduceMotion ? .identity : .opacity)
             }
         }
         .tint(VANTATheme.cyan)
         .onOpenURL { url in
+            if url.scheme == AuthSessionStore.callbackURL.scheme {
+                Task { await AuthSessionStore.shared.handleRedirect(url) }
+                return
+            }
             selectTab(.home)
             navigationResetID = UUID()
             importModel.importExternalFile(url)
+        }
+        .task {
+            _ = try? await EncodingJobRecoveryStore.shared.markInterruptedJobs()
+            await AuthSessionStore.shared.refreshSessionState()
+            await BackendAccountStore.shared.refresh()
+        }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            Task {
+                await AuthSessionStore.shared.refreshSessionState()
+                await BackendAccountStore.shared.refresh()
+            }
         }
     }
 
@@ -54,7 +72,12 @@ struct RootView: View {
                         }
                     }
                     .listStyle(.sidebar)
-                    .navigationTitle("VANTA STUDIO")
+                    .navigationTitle("Vanta Studio")
+                    .toolbar {
+                        ToolbarItem(placement: .principal) {
+                            VANTABrandWordmark()
+                        }
+                    }
                     .onChange(of: sidebarSelection) { tab in
                         if let tab {
                             selectTab(tab)
@@ -65,6 +88,26 @@ struct RootView: View {
                         destination(for: selectedTab)
                     }
                     .id(navigationResetID)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink {
+                                ProfileView()
+                            } label: {
+                                ProfileAvatarIcon()
+                            }
+                            .accessibilityLabel("Profile and account")
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink {
+                                ProfileView()
+                            } label: {
+                                ProfileAvatarIcon()
+                            }
+                            .accessibilityLabel("Profile and account")
+                        }
+                    }
                 }
             } else {
                 VStack(spacing: 0) {
@@ -73,24 +116,27 @@ struct RootView: View {
                     }
                     .id(navigationResetID)
                     .onPreferenceChange(RootNavigationDepthKey.self) { depth in
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(reduceMotion ? nil : VANTATheme.motionDock) {
                             navigationDepth = depth
                         }
                     }
 
                     if navigationDepth == 0 {
                         BottomNavigationBar(selection: $selectedTab)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .transition(reduceMotion ? .identity : .asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .offset(y: 20).combined(with: .opacity)
+                            ))
                     }
                 }
                 .background(VANTATheme.background)
             }
         }
-        .animation(.easeInOut(duration: 0.28), value: selectedTab)
+        .animation(reduceMotion ? nil : VANTATheme.motionNavigation, value: selectedTab)
     }
 
     private func selectTab(_ tab: AppTab) {
-        withAnimation(.easeInOut(duration: 0.28)) {
+        withAnimation(reduceMotion ? nil : VANTATheme.motionNavigation) {
             selectedTab = tab
             sidebarSelection = tab
             navigationDepth = 0
@@ -101,14 +147,46 @@ struct RootView: View {
     private func destination(for tab: AppTab) -> some View {
         switch tab {
         case .home:
-            HomeView(onSelectTab: selectTab, importModel: importModel)
+            HomeView(importModel: importModel)
         case .queue:
             QueueView()
-        case .aiStudio:
-            AIStudioView()
         case .settings:
             SettingsView()
         }
+    }
+}
+
+private struct ProfileAvatarIcon: View {
+    @ObservedObject private var auth = AuthSessionStore.shared
+    @ObservedObject private var account = BackendAccountStore.shared
+
+    var body: some View {
+        Group {
+            if auth.isSignedIn,
+               let rawURL = account.profile?.avatarURL,
+               let url = URL(string: rawURL),
+               url.scheme == "https" {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: 32, height: 32)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(VANTATheme.border, lineWidth: 1))
+    }
+
+    private var fallback: some View {
+        Image(systemName: auth.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle")
+            .font(.system(size: 27, weight: .regular))
+            .foregroundStyle(VANTATheme.cyan)
+            .frame(width: 32, height: 32)
     }
 }
 

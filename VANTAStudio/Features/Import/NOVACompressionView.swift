@@ -1,12 +1,30 @@
 import Combine
 import SwiftUI
 
+enum CompressionEngineChoice: String, CaseIterable, Identifiable {
+    case ffmpeg
+    case nova
+
+    var id: String { rawValue }
+}
+
 @MainActor
 final class NOVACompressionViewModel: ObservableObject {
     @Published var profile: NOVACompressionProfile
     @Published var resolution: NOVAOutputResolution
     @Published var videoCodec: EngineVideoCodec
     @Published private(set) var selectedPresetID: String
+    @Published var selectedEngine: CompressionEngineChoice = .nova
+    @Published var encoderMode: EncoderExecutionMode = .automatic
+    @Published private(set) var ffmpegCapabilities: EngineCapabilities?
+    @Published private(set) var ffmpegStatus = "Checking native runtime"
+    @Published var isAdvancedExpanded = false
+    @Published var useCustomVideoBitrate = false
+    @Published var customVideoBitrateMbps = 8.0
+    @Published var includeAudio = true
+    @Published var useCustomAudioBitrate = false
+    @Published var audioBitrateKbps = 192.0
+    @Published var outputFrameRate = 0
     let availableVideoCodecs: [EngineVideoCodec]
     @Published private(set) var progress = 0.0
     @Published private(set) var status = "Ready to compress"
@@ -20,8 +38,10 @@ final class NOVACompressionViewModel: ObservableObject {
 
     let media: ImportedMedia
     let inspection: MediaInspection
-    private let engine = NOVAEngine()
+    private let worker = LocalEncodingWorker.shared
+    private let ffmpegEngine = FFmpegEngine()
     private let historyStore = NOVAExportHistoryStore.shared
+    private var backgroundExpirationRequested = false
     private var activeJobID: UUID?
     private var completedJobID: UUID?
 
@@ -36,14 +56,88 @@ final class NOVACompressionViewModel: ObservableObject {
         _profile = Published(initialValue: preset.profile)
         _resolution = Published(initialValue: preset.resolution)
         _videoCodec = Published(initialValue: orderedCodecs.contains(.h264) ? .h264 : (orderedCodecs.first ?? .h264))
+        _includeAudio = Published(initialValue: inspection.audioTracks.count == 1)
+        Task { await refreshFFmpegCapabilities() }
     }
 
     var selectedPreset: EncodingPreset {
         EncodingPresetCatalog.preset(for: selectedPresetID)
     }
 
+    var availableOutputFrameRates: [Int] {
+        guard let sourceFrameRate = inspection.frameRate,
+              sourceFrameRate.isFinite,
+              sourceFrameRate > 0 else { return [] }
+        return [24, 25, 30, 50, 60].filter { Double($0) < sourceFrameRate - 0.02 }
+    }
+
+    var selectedOutputFrameRate: VideoFrameRate? {
+        guard outputFrameRate > 0,
+              availableOutputFrameRates.contains(outputFrameRate) else { return nil }
+        return VideoFrameRate(numerator: outputFrameRate, denominator: 1)
+    }
+
     var availableVideoCodecsForSelectedPreset: [EngineVideoCodec] {
-        selectedPreset.platform.compatibleVideoCodecs.filter { availableVideoCodecs.contains($0) }
+        let engineCodecs = selectedEngine == .ffmpeg
+            ? Array(ffmpegCapabilities?.supportedVideoCodecs ?? [])
+            : availableVideoCodecs
+        return selectedPreset.platform.compatibleVideoCodecs.filter { engineCodecs.contains($0) }
+    }
+
+    var canSelectFFmpeg: Bool {
+        guard let ffmpegCapabilities, !ffmpegCapabilities.supportedVideoCodecs.isEmpty else {
+            return false
+        }
+        return !includeAudio || (
+            inspection.audioTracks.count == 1 &&
+            ffmpegCapabilities.supportedAudioModes.contains(.aac)
+        )
+    }
+
+    var canIncludeAudio: Bool {
+        inspection.audioTracks.count == 1 &&
+        (selectedEngine != .ffmpeg || ffmpegCapabilities?.supportedAudioModes.contains(.aac) == true)
+    }
+
+    var canStart: Bool {
+        !isRunning &&
+        (selectedEngine != .ffmpeg || canSelectFFmpeg) &&
+        availableVideoCodecsForSelectedPreset.contains(videoCodec) &&
+        presetConstraintWarning == nil &&
+        plan != nil
+    }
+
+    var availableExecutionModes: [EncoderExecutionMode] {
+        let supported = selectedEngine == .ffmpeg
+            ? ffmpegCapabilities?.supportedExecutionModes ?? []
+            : Set([EncoderExecutionMode.automatic])
+        return EncoderExecutionMode.allCases.filter { supported.contains($0) }
+    }
+
+    func refreshFFmpegCapabilities() async {
+        do {
+            let capabilities = try await ffmpegEngine.capabilities()
+            ffmpegCapabilities = capabilities
+            ffmpegStatus = capabilities.supportedVideoCodecs.isEmpty
+                ? "No supported video encoder"
+                : "Ready · \(capabilities.supportedVideoCodecs.map(\.displayName).sorted().joined(separator: ", "))"
+        } catch {
+            ffmpegCapabilities = nil
+            ffmpegStatus = "Native runtime not linked"
+        }
+    }
+
+    func selectEngine(_ engine: CompressionEngineChoice) {
+        guard !isRunning else { return }
+        if engine == .ffmpeg && !canSelectFFmpeg { return }
+        selectedEngine = engine
+        if !availableVideoCodecsForSelectedPreset.contains(videoCodec),
+           let first = availableVideoCodecsForSelectedPreset.first {
+            videoCodec = first
+        }
+        if !availableExecutionModes.contains(encoderMode) {
+            encoderMode = .automatic
+        }
     }
 
     var presetConstraintWarning: String? {
@@ -71,14 +165,14 @@ final class NOVACompressionViewModel: ObservableObject {
         selectedPresetID = preset.id
         profile = preset.profile
         resolution = preset.resolution
-        if preset.platform != .general, availableVideoCodecs.contains(.h264) {
+        if preset.platform != .general, availableVideoCodecsForSelectedPreset.contains(.h264) {
             videoCodec = .h264
         }
         EncodingPresetCatalog.select(preset)
     }
 
     var plan: NOVACompressionPlan? {
-        NOVACompressionPlanner.makePlan(
+        guard let basePlan = NOVACompressionPlanner.makePlan(
             sourceFileSize: media.fileSize,
             duration: inspection.duration,
             sourceDimensions: VideoDimensions(width: inspection.width, height: inspection.height),
@@ -86,11 +180,45 @@ final class NOVACompressionViewModel: ObservableObject {
             audioTrackCount: inspection.audioTracks.count,
             profile: profile,
             resolution: resolution,
+            videoCodec: videoCodec,
+            outputFrameRate: selectedOutputFrameRate?.framesPerSecond,
             sourceVideoBitrate: inspection.estimatedVideoBitrate,
             sourceAudioBitrate: inspection.audioTracks.first?.estimatedBitrate,
             audioChannelCount: inspection.audioTracks.first?.channelCount,
             maximumVideoBitrate: selectedPreset.targetVideoBitrate(frameRate: inspection.frameRate),
             maximumAudioBitrate: selectedPreset.maximumAudioBitrate
+        ) else {
+            return nil
+        }
+
+        let videoBitrate = useCustomVideoBitrate
+            ? Int((customVideoBitrateMbps * 1_000_000).rounded())
+            : basePlan.videoBitrate
+        guard videoBitrate >= 64_000, videoBitrate <= 80_000_000 else { return nil }
+
+        let audioBitrate: Int?
+        if includeAudio && !inspection.audioTracks.isEmpty {
+            if useCustomAudioBitrate {
+                let selectedAudioBitrate = Int((audioBitrateKbps * 1_000).rounded())
+                guard (64_000...320_000).contains(selectedAudioBitrate) else { return nil }
+                audioBitrate = selectedAudioBitrate
+            } else {
+                audioBitrate = basePlan.audioBitrate
+            }
+        } else {
+            audioBitrate = nil
+        }
+
+        let estimatedBytes = (Double(videoBitrate + (audioBitrate ?? 0)) * inspection.duration / 8 * 1.04)
+        guard estimatedBytes.isFinite, estimatedBytes > 0, estimatedBytes < Double(Int64.max) else {
+            return nil
+        }
+
+        return NOVACompressionPlan(
+            dimensions: basePlan.dimensions,
+            videoBitrate: videoBitrate,
+            audioBitrate: audioBitrate,
+            estimatedOutputBytes: Int64(estimatedBytes.rounded())
         )
     }
 
@@ -100,11 +228,9 @@ final class NOVACompressionViewModel: ObservableObject {
     }
 
     func start() {
-        guard !isRunning,
-              availableVideoCodecsForSelectedPreset.contains(videoCodec),
-              presetConstraintWarning == nil,
-              let plan else { return }
+        guard canStart, let plan else { return }
         isRunning = true
+        backgroundExpirationRequested = false
         errorMessage = nil
         outputURL = nil
         outputSize = nil
@@ -112,10 +238,13 @@ final class NOVACompressionViewModel: ObservableObject {
         photosSaveStatus = "Waiting to save to Photos"
         didSaveToPhotos = false
         progress = 0
-        status = "Preparing NOVA"
+        status = "Preparing video"
 
         let jobID = UUID()
         activeJobID = jobID
+        BackgroundProcessingCoordinator.shared.begin(jobID: jobID) { [weak self] in
+            await self?.cancelForBackgroundExpiration()
+        }
 
         Task {
             do {
@@ -145,26 +274,28 @@ final class NOVACompressionViewModel: ObservableObject {
                     container: .mp4,
                     videoCodec: videoCodec,
                     audioMode: plan.audioBitrate == nil ? .none : .aac,
-                    encoderMode: .automatic,
+                    encoderMode: encoderMode,
                     averageVideoBitrate: plan.videoBitrate,
                     averageAudioBitrate: plan.audioBitrate,
                     outputDimensions: plan.dimensions,
-                    outputFrameRate: nil
+                    outputFrameRate: selectedOutputFrameRate
                 )
                 let request = EncodingRequest(
                     jobID: jobID,
                     inputURL: media.url,
                     outputURL: output,
-                    configuration: configuration
+                    configuration: configuration,
+                    engineIdentifier: selectedEngine.rawValue
                 )
 
-                let result = try await engine.encode(request) { [weak self] event in
+                let result = try await worker.run(request) { [weak self] event in
                     Task { @MainActor in
                         self?.consume(event)
                     }
                 }
                 let attributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
                 let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
                 outputURL = result.outputURL
                 outputSize = size
                 progress = 1
@@ -188,15 +319,20 @@ final class NOVACompressionViewModel: ObservableObject {
                 )
                 do {
                     try await historyStore.add(record)
+                    try? await EncodingJobRecoveryStore.shared.remove(jobID: jobID)
                 } catch {
                     photosSaveStatus = "Export complete, but history could not be saved: \(error.localizedDescription)"
                 }
                 await saveCompletedExportToPhotos(result.outputURL)
             } catch is CancellationError {
-                status = "Compression cancelled"
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
+                status = backgroundExpirationRequested
+                    ? "Paused by iOS. Retry this job from Queue."
+                    : "Compression cancelled"
                 isRunning = false
                 activeJobID = nil
             } catch {
+                BackgroundProcessingCoordinator.shared.end(jobID: jobID)
                 errorMessage = error.localizedDescription
                 status = "Compression failed"
                 isRunning = false
@@ -237,8 +373,19 @@ final class NOVACompressionViewModel: ObservableObject {
     func cancel() {
         guard let activeJobID else { return }
         Task {
-            await engine.cancel(jobID: activeJobID)
+            await worker.cancel(jobID: activeJobID, engineIdentifier: selectedEngine.rawValue)
         }
+    }
+
+    private func cancelForBackgroundExpiration() async {
+        guard let activeJobID else { return }
+        backgroundExpirationRequested = true
+        status = "Paused by iOS. This job can be restarted from Queue."
+        await worker.cancel(
+            jobID: activeJobID,
+            engineIdentifier: selectedEngine.rawValue,
+            preserveForRecovery: true
+        )
     }
 
     private func consume(_ event: EncodingEvent) {
@@ -247,11 +394,11 @@ final class NOVACompressionViewModel: ObservableObject {
             switch state {
             case .preparing: status = "Preparing media"
             case .scanning: status = "Scanning video"
-            case .encoding: status = "Encoding with NOVA"
+            case .encoding: status = "Encoding video"
             case .finalizing: status = "Finalizing MP4"
             case .verifying: status = "Verifying output"
             case .completed: status = "Compression complete"
-            case .cancelled: status = "Compression cancelled"
+            case .cancelled: status = backgroundExpirationRequested ? "Paused by iOS. Retry from Queue" : "Compression cancelled"
             case .failed: status = "Compression failed"
             case .queued: status = "Queued"
             }
@@ -264,7 +411,6 @@ final class NOVACompressionViewModel: ObservableObject {
 }
 
 struct NOVACompressionView: View {
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var model: NOVACompressionViewModel
     @State private var isExportPresented = false
 
@@ -295,6 +441,7 @@ struct NOVACompressionView: View {
                             VStack(spacing: 16) {
                                 codecCard
                                 resolutionCard
+                                advancedEncoderCard
                                 estimateCard
                                 actionArea
                             }
@@ -307,6 +454,7 @@ struct NOVACompressionView: View {
                         qualityCard
                         codecCard
                         resolutionCard
+                        advancedEncoderCard
                         estimateCard
                         actionArea
                     }
@@ -317,14 +465,8 @@ struct NOVACompressionView: View {
             }
             .background(VANTATheme.background.ignoresSafeArea())
         }
-        .navigationTitle("NOVA Compressor")
+        .navigationTitle("Video Encoder")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button("Back") { dismiss() }
-                    .disabled(model.isRunning)
-            }
-        }
         .interactiveDismissDisabled(model.isRunning)
         .navigationDestination(isPresented: $isExportPresented) {
             if model.outputURL != nil {
@@ -339,21 +481,28 @@ struct NOVACompressionView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
-                Image(systemName: "waveform.path")
-                    .foregroundStyle(VANTATheme.cyan)
-                Text("ENGINE B · NOVA")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(1.2)
-                    .foregroundStyle(VANTATheme.cyan)
-            }
+        VStack(alignment: .leading, spacing: 9) {
             Text("Choose a platform-ready encoding profile.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("NOVA re-encodes to MP4 using a device-supported H.264 or HEVC encoder. Choose the output codec below. The original video is never overwritten.")
+            Text("Configure the output, review the estimated size, and keep the original video untouched.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
+            HStack(spacing: 7) {
+                Image(systemName: "cpu")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("ENGINE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(0.8)
+                Text(model.selectedEngine == .ffmpeg ? "FFmpeg" : "NOVA")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(VANTATheme.cyan)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(VANTATheme.cyan.opacity(0.09), in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Encoding engine: \(model.selectedEngine == .ffmpeg ? "FFmpeg" : "NOVA")")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -473,8 +622,8 @@ struct NOVACompressionView: View {
                     .pickerStyle(.menu)
                     .disabled(model.isRunning || model.availableVideoCodecsForSelectedPreset.count < 2)
                     Text(model.videoCodec == .hevc
-                         ? "HEVC is a newer codec with different compression characteristics. Playback support varies across apps and devices."
-                         : "H.264 offers broad playback compatibility across devices and platforms.")
+                         ? "HEVC usually reaches similar visual quality at a lower bitrate, which can reduce file size. Results depend on the source video and playback support."
+                         : "H.264 offers broad playback compatibility. HEVC can reduce file size at comparable visual quality on supported devices.")
                         .font(.system(size: 11))
                         .foregroundStyle(VANTATheme.textTertiary)
                 }
@@ -493,9 +642,108 @@ struct NOVACompressionView: View {
                 }
                 .pickerStyle(.menu)
                 .disabled(model.isRunning)
-                Text("Resolution is never increased above the source. The original frame rate is preserved. Higher output sizes require compatible source dimensions and encoder support.")
+                Text("Resolution is never increased above the source. Frame-rate conversion is configured separately in Advanced Settings.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
+            }
+        }
+    }
+
+    private var advancedEncoderCard: some View {
+        VANTACard {
+            VStack(alignment: .leading, spacing: 14) {
+                DisclosureGroup(isExpanded: $model.isAdvancedExpanded) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            sectionTitle("VIDEO")
+                            Picker("Output frame rate", selection: $model.outputFrameRate) {
+                                Text("Source (Original)").tag(0)
+                                ForEach(model.availableOutputFrameRates, id: \.self) { rate in
+                                    Text("\(rate) FPS").tag(rate)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .disabled(model.isRunning || model.availableOutputFrameRates.isEmpty)
+
+                            Toggle("Custom video bitrate", isOn: $model.useCustomVideoBitrate)
+                                .font(.system(size: 12, weight: .medium))
+                                .disabled(model.isRunning)
+
+                            if model.useCustomVideoBitrate {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text("Target bitrate")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(VANTATheme.textSecondary)
+                                        Spacer()
+                                        Text(String(format: "%.2f Mbps", model.customVideoBitrateMbps))
+                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(VANTATheme.cyan)
+                                    }
+                                    Slider(value: $model.customVideoBitrateMbps, in: 0.25...80, step: 0.25)
+                                        .tint(VANTATheme.cyan)
+                                        .disabled(model.isRunning)
+                                }
+                            }
+                        }
+
+                        Divider().overlay(VANTATheme.border)
+
+                        VStack(alignment: .leading, spacing: 9) {
+                            sectionTitle("AUDIO")
+                            Toggle("Include source audio", isOn: $model.includeAudio)
+                                .font(.system(size: 12, weight: .medium))
+                                .disabled(model.isRunning || !model.canIncludeAudio)
+
+                            if model.inspection.audioTracks.count > 1 {
+                                Text("This source has multiple audio tracks. Audio export is unavailable for this file.")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(VANTATheme.textTertiary)
+                            }
+
+                            if model.includeAudio && model.canIncludeAudio {
+                                Toggle("Custom AAC bitrate", isOn: $model.useCustomAudioBitrate)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .disabled(model.isRunning)
+                            }
+
+                            if model.includeAudio && model.useCustomAudioBitrate && model.canIncludeAudio {
+                                HStack {
+                                    Text("Audio bitrate")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(VANTATheme.textSecondary)
+                                    Spacer()
+                                    Text("\(Int(model.audioBitrateKbps)) kbps")
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(VANTATheme.cyan)
+                                }
+                                Slider(value: $model.audioBitrateKbps, in: 64...320, step: 16)
+                                    .tint(VANTATheme.cyan)
+                                    .disabled(model.isRunning)
+                            }
+                        }
+
+                        Text("Frame-rate conversion currently supports reducing the source frame rate. Increasing FPS would require frame interpolation and is not enabled here.")
+                            .font(.system(size: 10))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 12)
+                } label: {
+                    HStack {
+                        Label("ADVANCED SETTINGS", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1)
+                            .foregroundStyle(VANTATheme.textPrimary)
+                        Spacer()
+                        Text("FPS · VIDEO · AUDIO")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(VANTATheme.textTertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .tint(VANTATheme.cyan)
+                .disabled(model.isRunning)
             }
         }
     }
@@ -618,7 +866,7 @@ struct NOVACompressionView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
-                        Text("Compress with NOVA")
+                        Text("Start compression")
                     }
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(VANTATheme.background)
@@ -626,7 +874,7 @@ struct NOVACompressionView: View {
                     .frame(height: 54)
                     .background(VANTATheme.cyan, in: RoundedRectangle(cornerRadius: 15))
                 }
-                .disabled(model.plan == nil || model.presetConstraintWarning != nil)
+                .disabled(!model.canStart)
                 if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.system(size: 12))

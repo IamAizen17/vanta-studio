@@ -105,6 +105,8 @@ enum NOVACompressionPlanner {
         audioTrackCount: Int,
         profile: NOVACompressionProfile,
         resolution: NOVAOutputResolution,
+        videoCodec: EngineVideoCodec = .h264,
+        outputFrameRate: Double? = nil,
         sourceVideoBitrate: Int? = nil,
         sourceAudioBitrate: Int? = nil,
         audioChannelCount: Int? = nil,
@@ -124,7 +126,15 @@ enum NOVACompressionPlanner {
         }
 
         let dimensions = outputDimensions(source: sourceDimensions, resolution: resolution)
-        let fps = frameRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 30
+        let sourceFPS = frameRate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 30
+        if let outputFrameRate {
+            guard outputFrameRate.isFinite,
+                  outputFrameRate > 0,
+                  outputFrameRate <= sourceFPS + 0.02 else {
+                return nil
+            }
+        }
+        let fps = outputFrameRate ?? sourceFPS
         let sourceAverageBitrate = Double(sourceFileSize) * 8 / duration
         guard sourceAverageBitrate.isFinite, sourceAverageBitrate > 0 else {
             return nil
@@ -148,7 +158,8 @@ enum NOVACompressionPlanner {
         let estimatedSourceVideoBitrate = max(sourceAverageBitrate - fallbackAudioBudget, 64_000)
         let fallbackVideoBitrate = Int(min(estimatedSourceVideoBitrate, Double(Int.max / 2)))
         let originalVideoBitrate = Double(sourceVideoBitrate ?? fallbackVideoBitrate)
-        var targetVideoBitrate = originalVideoBitrate * profile.sourceBitrateRatio
+        let frameRateRatio = min(fps / sourceFPS, 1)
+        var targetVideoBitrate = originalVideoBitrate * profile.sourceBitrateRatio * frameRateRatio
         if let maximumVideoBitrate {
             targetVideoBitrate = min(targetVideoBitrate, Double(maximumVideoBitrate))
         }
@@ -156,6 +167,10 @@ enum NOVACompressionPlanner {
         if maximumVideoBitrate == nil, let bitsPerPixel = profile.bitsPerPixelPerFrame {
             let pixelCeiling = Double(dimensions.width) * Double(dimensions.height) * fps * bitsPerPixel
             targetVideoBitrate = min(targetVideoBitrate, pixelCeiling)
+        }
+
+        if videoCodec == .hevc {
+            targetVideoBitrate *= 0.70
         }
 
         guard targetVideoBitrate.isFinite,

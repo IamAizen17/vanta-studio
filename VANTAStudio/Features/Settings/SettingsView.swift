@@ -5,6 +5,11 @@ import UIKit
 struct SettingsView: View {
     @State private var isClearHistoryConfirmationPresented = false
     @State private var historyAlertMessage: String?
+    @State private var versionTapCount = 0
+    @State private var versionTapWindowStart = Date()
+    @State private var developerUnlockMessage: String?
+    @AppStorage("vanta.developerTools.unlocked") private var developerToolsUnlocked = false
+    @ObservedObject private var auth = AuthSessionStore.shared
 
     var body: some View {
         List {
@@ -12,7 +17,7 @@ struct SettingsView: View {
                 NavigationLink {
                     AboutView()
                 } label: {
-                    Label("About VANTA STUDIO", systemImage: "info.circle")
+                    Label("About Vanta Studio", systemImage: "info.circle")
                 }
             } header: {
                 Text("App")
@@ -32,7 +37,21 @@ struct SettingsView: View {
                 Text("Found a problem? Send a report with reproduction steps and device diagnostics.")
                     .font(.system(size: 11))
                     .foregroundStyle(VANTATheme.textTertiary)
-                LabeledContent("Version", value: AppVersion.display)
+                LabeledContent("Version", value: "Beta \(AppVersion.marketingVersion)")
+                Button {
+                    handleVersionTap()
+                } label: {
+                    LabeledContent("Build Number", value: AppVersion.buildNumber)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Build information.")
+                if developerToolsUnlocked {
+                    NavigationLink {
+                        DeveloperToolsView()
+                    } label: {
+                        Label("Developer Tools", systemImage: "wrench.and.screwdriver")
+                    }
+                }
                 LabeledContent("Platform", value: "iOS")
                 LabeledContent("Local library", value: "On device")
             } header: {
@@ -52,16 +71,22 @@ struct SettingsView: View {
                 Text("Data")
             }
 
-            Section {
-                Text("Account, subscription, cloud rendering and admin tools will appear when their secure services are connected.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(VANTATheme.textSecondary)
-            }
         }
         .scrollContentBackground(.hidden)
         .background(VANTATheme.background)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await auth.refreshSessionState()
+        }
+        .alert("Developer Tools", isPresented: Binding(
+            get: { developerUnlockMessage != nil },
+            set: { if !$0 { developerUnlockMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { developerUnlockMessage = nil }
+        } message: {
+            Text(developerUnlockMessage ?? "")
+        }
         .confirmationDialog(
             "Clear compression history?",
             isPresented: $isClearHistoryConfirmationPresented,
@@ -90,6 +115,21 @@ struct SettingsView: View {
             Text(historyAlertMessage ?? "")
         }
     }
+    private func handleVersionTap() {
+        let now = Date()
+        if now.timeIntervalSince(versionTapWindowStart) > 3 {
+            versionTapCount = 0
+            versionTapWindowStart = now
+        }
+        versionTapCount += 1
+        if versionTapCount >= 7 {
+            developerToolsUnlocked.toggle()
+            versionTapCount = 0
+            developerUnlockMessage = developerToolsUnlocked
+                ? "Developer Tools are now available in Settings."
+                : "Developer Tools have been hidden. Tap the build number seven times to show them again."
+        }
+    }
 }
 
 struct AboutView: View {
@@ -97,7 +137,7 @@ struct AboutView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("VANTA STUDIO")
+                    Text("Vanta Studio")
                         .font(.system(size: 21, weight: .bold, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(VANTATheme.textPrimary)
@@ -127,7 +167,7 @@ struct AboutView: View {
             }
 
             Section {
-                Text("VANTA STUDIO is in early beta. Processing features will be enabled only after their underlying engines pass validation.")
+                Text("Vanta Studio is in early beta. Processing features will be enabled only after their underlying engines pass validation.")
                     .font(.system(size: 12))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
@@ -164,7 +204,7 @@ struct AboutAppView: View {
                             .scaledToFit()
                             .frame(width: 54, height: 54)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        Text("VANTA STUDIO")
+                        Text("Vanta Studio")
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                             .tracking(1.2)
                             .foregroundStyle(VANTATheme.textPrimary)
@@ -192,7 +232,7 @@ struct AboutAppView: View {
                     Text("A focused home for your video workflow.")
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .foregroundStyle(VANTATheme.textPrimary)
-                    Text("VANTA STUDIO brings video inspection, a private on-device media library, encoding profiles and NOVA compression into one native iOS workspace.")
+                    Text("Vanta Studio brings video inspection, a private on-device media library, encoding profiles and video compression into one native iOS workspace.")
                         .font(.system(size: 13))
                         .foregroundStyle(VANTATheme.textSecondary)
                     Text("Your imported originals remain separate from VANTA exports. Compression creates a new output file and does not overwrite the source.")
@@ -204,13 +244,13 @@ struct AboutAppView: View {
 
                 HStack(alignment: .top, spacing: 12) {
                     aboutCapability("On-device library", detail: "Local media management", symbol: "externaldrive")
-                    aboutCapability("NOVA engine", detail: "Native video encoding", symbol: "waveform.path")
+                    aboutCapability("Video compression", detail: "Local video processing", symbol: "waveform.path")
                 }
 
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(VANTATheme.amber)
-                    Text("VANTA is in beta. Features such as AI enhancement, accounts and cloud rendering are not enabled in this build.")
+                    Text("VANTA is in beta. Account sign-in and local video compression are being stabilized. Cloud rendering is not enabled in this build.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
@@ -284,7 +324,7 @@ private struct ToxxicCreditPanel: View {
                         .tracking(1.4)
                         .foregroundStyle(VANTATheme.cyan)
                     Spacer()
-                    Text("VANTA STUDIO")
+                    Text("Vanta Studio")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(1)
                         .foregroundStyle(VANTATheme.textTertiary)
@@ -309,7 +349,7 @@ private struct ToxxicCreditPanel: View {
             isAnimating = true
         }
         .animation(
-            reduceMotion ? nil : .linear(duration: 18).repeatForever(autoreverses: false),
+            reduceMotion ? nil : VANTATheme.motionAmbient,
             value: isAnimating
         )
     }
@@ -589,11 +629,18 @@ private struct PatchNoteRelease: Identifiable {
     let entries: [PatchNoteEntry]
 }
 struct PatchNotesView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
+        PatchNoteRelease(id: "7", title: "0.1.3 (7)", entries: [
+            PatchNoteEntry(id: "b7-new-advanced-encoder", category: .new, title: "Advanced encoder controls", detail: "Set a custom video bitrate, choose AAC audio bitrate and omit source audio when needed. Settings are validated before encoding."),
+            PatchNoteEntry(id: "b7-new-recovery", category: .new, title: "Interrupted job recovery", detail: "Encoding jobs are journaled locally. If iOS stops a job, it appears in Queue so it can be restarted from the beginning."),
+            PatchNoteEntry(id: "b7-improved-onboarding", category: .improved, title: "Animated onboarding and clearer privacy text", detail: "The welcome flow now uses the animated Vanta mark, clearer feature descriptions and accurate local-media/backend boundaries."),
+            PatchNoteEntry(id: "b7-improved-motion", category: .improved, title: "Refined app transitions", detail: "Navigation, preset selection and the bottom dock use a shared motion curve with Reduce Motion support."),
+        ]),
         PatchNoteRelease(id: "6", title: "0.1.2 (6)", entries: [
-            PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "NOVA can encode HEVC in MP4 when the device reports a compatible system encoder. H.264 remains available where supported."),
+            PatchNoteEntry(id: "b6-new-hevc", category: .new, title: "HEVC video output", detail: "HEVC output is available on supported devices. H.264 remains available for broad playback compatibility."),
             PatchNoteEntry(id: "b6-improved-codec", category: .improved, title: "Codec-aware export details", detail: "Choose between the codecs reported by the device and review the selected codec on the export screen."),
             PatchNoteEntry(id: "b6-improved-device", category: .improved, title: "Device Information redesign", detail: "Device Information now uses the same grouped information cards and visual language as About the App and Licenses.")
         ]),
@@ -625,7 +672,7 @@ struct PatchNotesView: View {
         PatchNoteRelease(id: "2", title: "0.1.2 (2)", entries: [
             PatchNoteEntry(id: "b2-new-library", category: .new, title: "Private local media library", detail: "Imported videos are stored in VANTA while the original Files or Photos media remains untouched."),
             PatchNoteEntry(id: "b2-new-inspection", category: .new, title: "Video inspection", detail: "View duration, display resolution, nominal frame rate, video codec and audio-track details."),
-            PatchNoteEntry(id: "b2-new-history", category: .new, title: "Compression history", detail: "Completed NOVA exports are saved locally with original/output sizes and Photos save status."),
+            PatchNoteEntry(id: "b2-new-history", category: .new, title: "Compression history", detail: "Completed exports are saved locally with original/output sizes and Photos save status."),
             PatchNoteEntry(id: "b2-new-storage", category: .new, title: "Storage management", detail: "Review and delete imported VANTA copies, local exports and VANTA-created Photos videos separately."),
             PatchNoteEntry(id: "b2-new-queue-library", category: .new, title: "Queue workspace", detail: "Queue has dedicated History and Library sections for completed exports and imported media."),
             PatchNoteEntry(id: "b2-new-review", category: .new, title: "Automatic media review", detail: "Newly imported videos open directly in the Review Media workflow."),
@@ -657,7 +704,7 @@ struct PatchNotesView: View {
                 HStack(spacing: 8) {
                     ForEach(releases) { release in
                         Button {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(reduceMotion ? nil : VANTATheme.motionQuick) {
                                 selectedReleaseID = release.id
                                 selectedCategory = .new
                             }
@@ -680,7 +727,7 @@ struct PatchNotesView: View {
                 HStack(spacing: 8) {
                     ForEach(PatchNoteCategory.allCases) { category in
                         Button {
-                            withAnimation(.easeInOut(duration: 0.16)) { selectedCategory = category }
+                            withAnimation(reduceMotion ? nil : VANTATheme.motionQuick) { selectedCategory = category }
                         } label: {
                             Label(category.rawValue, systemImage: category.symbol)
                                 .font(.system(size: 11, weight: .semibold))
@@ -699,7 +746,7 @@ struct PatchNotesView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("VANTA STUDIO")
+                        Text("Vanta Studio")
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                             .foregroundStyle(VANTATheme.textPrimary)
                         Text("Beta \(AppVersion.marketingVersion) (\(selectedRelease.id))")
@@ -754,6 +801,8 @@ struct LicensesView: View {
     private let appleFrameworks = [
         "AVFoundation",
         "AVKit",
+        "CoreImage",
+        "CoreVideo",
         "Combine",
         "Darwin",
         "Foundation",
@@ -786,16 +835,16 @@ struct LicensesView: View {
                     FlowLayoutFallback(items: appleFrameworks)
                 }
                 licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
-                    Text("No third-party Swift package dependencies are declared in the current XcodeGen project configuration. This section will be updated if external packages or bundled components are introduced.")
+                    Text("VANTA uses the Supabase Swift SDK for authentication. Review its upstream license and third-party notices before redistribution.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                licenseCard(title: "NOVA encoding", symbol: "waveform.path") {
-                    Text("NOVA is the app's native encoding workflow. HandBrake and libhb are not bundled or linked by this build, so no HandBrake GPL component is included in the current app.")
+                licenseCard(title: "Video processing", symbol: "waveform.path") {
+                    Text("Video processing is performed locally on your device. Your original media is kept separate from the exported file.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
-                licenseCard(title: "VANTA STUDIO source", symbol: "doc.text") {
+                licenseCard(title: "Vanta Studio source", symbol: "doc.text") {
                     Text("The repository does not currently declare an open-source license. Unless a license is published by the project owner, no permission to reuse, modify or redistribute the source code is granted beyond rights provided by applicable law.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
@@ -852,10 +901,10 @@ private struct FlowLayoutFallback: View {
 
 enum AppVersion {
     static var marketingVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.2"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.3"
     }
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "6"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
     }
     static var display: String {
         "Beta \(marketingVersion) (\(buildNumber))"

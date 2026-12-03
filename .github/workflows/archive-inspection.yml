@@ -1,0 +1,75 @@
+name: Inspect AI Model Archive
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate and inventory model archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=""
+          for candidate in Archive.zip archive.zip; do
+            if [[ -s "$candidate" ]]; then archive="$candidate"; break; fi
+          done
+          [[ -n "$archive" ]] || { echo "::error::Archive.zip was not found in the PR branch."; exit 1; }
+          python3 - "$archive" <<'PY'
+          import hashlib, json, pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          max_total = 4 * 1024**3
+          max_files = 10000
+          entries = []
+          total = 0
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              if len(infos) > max_files:
+                  raise SystemExit("Archive contains too many entries.")
+              for info in infos:
+                  name = pathlib.PurePosixPath(info.filename)
+                  if name.is_absolute() or ".." in name.parts or "\\" in info.filename:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  if info.is_dir():
+                      continue
+                  mode = info.external_attr >> 16
+                  if mode & 0o170000 == 0o120000:
+                      raise SystemExit(f"Symlinks are not allowed: {info.filename}")
+                  total += info.file_size
+                  if total > max_total:
+                      raise SystemExit("Archive uncompressed size exceeds 4 GiB.")
+                  suffix = pathlib.Path(info.filename).suffix.lower()
+                  if suffix in {".onnx", ".pth", ".pt", ".safetensors", ".mlmodel", ".mlpackage"}:
+                      digest = hashlib.sha256()
+                      with zf.open(info) as stream:
+                          while chunk := stream.read(1024 * 1024):
+                              digest.update(chunk)
+                      entries.append({"path": info.filename, "size_bytes": info.file_size, "sha256": digest.hexdigest(), "format": suffix[1:]})
+          report = {"archive": archive.name, "archive_size_bytes": archive.stat().st_size, "entry_count": len(infos), "uncompressed_size_bytes": total, "model_files": entries}
+          pathlib.Path("model-archive-inventory.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if not entries:
+              raise SystemExit("No supported model files were found in the archive.")
+          PY
+
+      - name: Upload source archive and inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-model-source-archive
+          path: |
+            Archive.zip
+            archive.zip
+            model-archive-inventory.json
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14

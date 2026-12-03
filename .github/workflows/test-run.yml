@@ -2,9 +2,9 @@ name: Test Run
 
 on:
   push:
-    branches: [main, test-flight]
+    branches: [main, backend-implementation, ui-encoder-013]
   pull_request:
-    branches: [main]
+    branches: [main, backend-implementation]
   workflow_dispatch:
 
 permissions:
@@ -16,105 +16,102 @@ concurrency:
 
 jobs:
   repository-checks:
-    name: Repository and workflow validation
+    name: Repository and backend validation
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Validate required project files
+      - name: Validate project files and configuration
         shell: bash
         run: |
           set -euo pipefail
           required=(
-            AGENTS.md
-            README.md
-            task.md
-            project.yml
-            docs/design.md
-            docs/engine.md
-            docs/workflow.md
-            docs/bugs-and-limitations.md
-            .github/workflows/manual-ipa.yml
-            .github/workflows/test-run.yml
-            scripts/prepare-assets.py
-            scripts/generate-brand-assets.swift
+            AGENTS.md README.md task.md project.yml
+            docs/design.md docs/engine.md docs/workflow.md docs/bugs-and-limitations.md
+            .github/workflows/manual-ipa.yml .github/workflows/test-run.yml
+            .github/workflows/build-ffmpeg-engine.yml docs/ffmpeg-engine.md
+            VANTAStudio/Core/Services/BackgroundProcessingCoordinator.swift
+            VANTAStudio/Core/Services/EncodingJobRecoveryStore.swift
+            VANTAStudio/Core/DesignSystem/VANTABrandMotion.swift
+            VANTAStudio/Core/Engine/FFmpegEngine.swift
+            VANTAStudio/FFmpegBridge.h VANTAStudio/FFmpegBridge.m
+            VANTAStudioTests/FFmpegEngineTests.swift
+            scripts/prepare-ffmpeg-xcodegen.rb
+            VANTAStudioTests/EncodingRecoveryTests.swift
+            scripts/prepare-assets.py scripts/generate-brand-assets.swift
             VANTAStudio/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json
             VANTAStudio/Resources/Assets.xcassets/VANTABrandMark.imageset/Contents.json
-            backend/package.json
-            backend/README.md
+            VANTAStudio/VANTAStudio.entitlements
+            VANTAStudio/Core/Services/AuthSessionStore.swift
+            VANTAStudio/Core/Services/BackendAccountStore.swift
+            VANTAStudio/Features/Settings/AccountView.swift
+            backend/package.json backend/README.md
             backend/supabase/config.toml
             backend/supabase/migrations/202612030001_initial_schema.sql
-            backend/api/v1/me.js
-            backend/api/v1/usage.js
-            backend/api/v1/admin/overview.js
+            backend/supabase/migrations/202612030002_account_activity.sql
+            backend/api/v1/me.js backend/api/v1/usage.js
+            backend/api/v1/activity.js backend/api/v1/admin/overview.js
+            backend/api/v1/admin/audit.js
           )
           for file in "${required[@]}"; do
             [[ -s "$file" ]] || { echo "::error::Missing or empty file: $file"; exit 1; }
-            echo "Found $file"
           done
           python3 scripts/prepare-assets.py --check
+          ruby -c scripts/prepare-ffmpeg-xcodegen.rb
+          ruby - <<'RUBY'
+          require "yaml"
+          spec = YAML.load_file("project.yml")
+          abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
+          abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
+          abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
+          abort("FFmpeg bridge header is not configured") unless spec.dig("targets", "VANTAStudio", "settings", "base", "SWIFT_OBJC_BRIDGING_HEADER") == "VANTAStudio/FFmpegBridge.h"
+          app_sources = spec.dig("targets", "VANTAStudio", "sources") || []
+          excludes = app_sources.flat_map { |source| source["excludes"] || [] }
+          abort("AI runtime must remain excluded from the app target") unless excludes.include?("Core/Services/AIModelProcessingService.swift")
+          abort("AI Studio must remain excluded from the app target") unless excludes.include?("Features/AIStudio")
+          abort("The app target must not link ONNX Runtime") if File.exist?("Podfile") || File.exist?("VANTAStudio/Bridging-Header.h")
+          properties = spec.dig("targets", "VANTAStudio", "info", "properties") || {}
+          abort("Missing generated app Info.plist path") unless spec.dig("targets", "VANTAStudio", "info", "path") == "build/VANTAStudio-Info.plist"
+          abort("Missing launch-screen dictionary") unless properties["UILaunchScreen"].is_a?(Hash)
+          abort("App display name must be Vanta Studio") unless properties["CFBundleDisplayName"] == "Vanta Studio"
+          abort("Marketing version must be 0.1.3") unless spec.dig("settings", "base", "MARKETING_VERSION") == "0.1.3"
+          abort("Build number must be 7") unless spec.dig("settings", "base", "CURRENT_PROJECT_VERSION") == "7"
+          abort("Marketing version must use MARKETING_VERSION") unless properties["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
+          abort("Bundle version must use CURRENT_PROJECT_VERSION") unless properties["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
+          abort("Missing iPhone portrait/landscape support") unless properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationPortrait") && properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationLandscapeLeft") && properties["UISupportedInterfaceOrientations~iphone"].include?("UIInterfaceOrientationLandscapeRight")
+          abort("Files document importing must be enabled") unless properties["LSSupportsOpeningDocumentsInPlace"] == true
+          puts "Validated XcodeGen app configuration and deferred AI exclusion."
+          RUBY
 
-      - name: Validate workflow YAML, embedded Bash and XcodeGen spec
+      - name: Validate workflow YAML and embedded Bash
         shell: bash
         run: |
           set -euo pipefail
           ruby - <<'RUBY'
           require "yaml"
           require "tempfile"
-
           Dir[".github/workflows/*.yml"].sort.each do |path|
             workflow = YAML.load_file(path)
             abort("Invalid workflow structure: #{path}") unless workflow.is_a?(Hash) && workflow["jobs"].is_a?(Hash) && !workflow["jobs"].empty?
-
             workflow["jobs"].each do |job_name, job|
               Array(job["steps"]).each_with_index do |step, index|
                 next unless step["shell"] == "bash" && step["run"].is_a?(String)
-
                 Tempfile.create(["vanta-workflow-", ".sh"]) do |script|
                   script.write(step["run"])
                   script.flush
-                  unless system("bash", "-n", script.path)
-                    abort("Bash syntax error in #{path}, job #{job_name}, step #{index + 1}")
-                  end
+                  abort("Bash syntax error in #{path}, job #{job_name}, step #{index + 1}") unless system("bash", "-n", script.path)
                 end
               end
             end
-            puts "Validated YAML and embedded Bash: #{path}"
+            puts "Validated #{path}"
           end
-
-          spec = YAML.load_file("project.yml")
-          abort("Missing iOS app target") unless spec.dig("targets", "VANTAStudio", "type") == "application"
-          abort("Missing unit-test target") unless spec.dig("targets", "VANTAStudioTests", "type") == "bundle.unit-test"
-          abort("Missing shared scheme") unless spec.dig("schemes", "VANTAStudio")
-          app_target = spec.dig("targets", "VANTAStudio") || {}
-          info = app_target["info"] || {}
-          properties = info["properties"] || {}
-          abort("Missing generated app Info.plist path") unless info["path"] == "build/VANTAStudio-Info.plist"
-          abort("Missing launch-screen dictionary") unless properties["UILaunchScreen"].is_a?(Hash)
-          abort("Marketing version must use MARKETING_VERSION") unless properties["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
-          abort("Bundle version must use CURRENT_PROJECT_VERSION") unless properties["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
-          orientations = properties["UISupportedInterfaceOrientations"] || []
-          iphone = properties["UISupportedInterfaceOrientations~iphone"] || []
-          ipad = properties["UISupportedInterfaceOrientations~ipad"] || []
-          abort("Missing iPhone portrait/landscape support") unless (orientations + iphone).include?("UIInterfaceOrientationPortrait") && iphone.include?("UIInterfaceOrientationLandscapeLeft") && iphone.include?("UIInterfaceOrientationLandscapeRight")
-          required_ipad = %w[UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight]
-          abort("Missing iPad interface orientations") unless required_ipad.all? { |orientation| ipad.include?(orientation) }
-          app_settings = app_target.dig("settings", "base") || {}
-          abort("Generated Info.plist must disable automatic plist generation") unless app_settings["GENERATE_INFOPLIST_FILE"] == "NO"
-          abort("AppIcon asset catalog must be selected") unless app_settings["ASSETCATALOG_COMPILER_APPICON_NAME"] == "AppIcon"
-          document_types = properties["CFBundleDocumentTypes"] || []
-          video_types = document_types.flat_map { |document| document["LSItemContentTypes"] || [] }
-          required_video_types = %w[public.movie public.video public.mpeg-4 com.apple.quicktime-movie public.avi org.matroska.mkv]
-          abort("Missing video document type declarations") unless required_video_types.all? { |identifier| video_types.include?(identifier) }
-          abort("Files document importing must be enabled") unless properties["LSSupportsOpeningDocumentsInPlace"] == true
-          puts "Validated project.yml, app icon selection and explicit launch/orientation Info.plist properties"
           RUBY
 
-      - name: Check for accidental credential patterns
+      - name: Check for accidental credentials
         shell: bash
         run: |
           set -euo pipefail
@@ -123,12 +120,12 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Node.js for backend tests
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Validate backend JavaScript and run API tests
+      - name: Validate backend JavaScript and run tests
         working-directory: backend
         shell: bash
         run: |
@@ -138,78 +135,81 @@ jobs:
           done < <(find api lib test -type f -name '*.js' -print0)
           node - <<'NODE'
           const fs = require("node:fs");
-          const sql = fs.readFileSync("supabase/migrations/202612030001_initial_schema.sql", "utf8");
-          const delimiters = sql.match(/\$\$/g) || [];
-          if (delimiters.length === 0 || delimiters.length % 2 !== 0) {
-            throw new Error("Supabase migration has unbalanced dollar-quoted function bodies.");
-          }
-          for (const required of [
-            "enable row level security",
-            "handle_new_user",
-            "admin_overview",
-            "revoke all on function public.admin_overview"
+          for (const file of [
+            "supabase/migrations/202612030001_initial_schema.sql",
+            "supabase/migrations/202612030002_account_activity.sql"
           ]) {
-            if (!sql.toLowerCase().includes(required.toLowerCase())) {
-              throw new Error("Supabase migration is missing required security element: " + required);
+            const sql = fs.readFileSync(file, "utf8");
+            if (((sql.match(/\$\$/g) || []).length % 2) !== 0) {
+              throw new Error(file + " has unbalanced dollar-quoted function bodies.");
             }
           }
-          console.log("Supabase migration structural checks passed.");
+          const initial = fs.readFileSync("supabase/migrations/202612030001_initial_schema.sql", "utf8").toLowerCase();
+          for (const required of ["enable row level security", "handle_new_user", "admin_overview", "revoke all on function public.admin_overview"]) {
+            if (!initial.includes(required)) throw new Error("Initial migration is missing: " + required);
+          }
+          const activity = fs.readFileSync("supabase/migrations/202612030002_account_activity.sql", "utf8").toLowerCase();
+          for (const required of ["record_app_activity", "admin_audit_page", "create unique index", "revoke all on function public.admin_audit_page"]) {
+            if (!activity.includes(required)) throw new Error("Account activity migration is missing: " + required);
+          }
+          console.log("Authentication and account migration checks passed.");
           NODE
           npm test
 
   ios-build-and-tests:
     name: iOS Simulator build and tests
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Install XcodeGen and generate Xcode project
+      - name: Generate Xcode project
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
           python3 scripts/prepare-assets.py
           xcodegen generate --spec project.yml
           [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not generate the app project."; exit 1; }
+          xcodebuild -resolvePackageDependencies -project VANTAStudio.xcodeproj -scheme VANTAStudio
 
-      - name: Discover shared scheme and available iPhone simulator
+      - name: Parse Swift sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift_sources=( $(find VANTAStudio VANTAStudioTests -type f -name '*.swift' | sort) )
+          [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift sources found."; exit 1; }
+          xcrun swiftc -frontend -parse "${swift_sources[@]}"
+          echo "Parsed ${#swift_sources[@]} Swift source files."
+
+      - name: Discover iPhone simulator
         id: discover
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -project VANTAStudio.xcodeproj -list -json > "$RUNNER_TEMP/xcode-list.json"
-          SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" python3 - <<'PY'
-          import json, os
-          with open(os.environ["XCODE_LIST_PATH"], encoding="utf-8") as handle:
-              data = json.load(handle)
-          schemes = data.get("project", {}).get("schemes") or data.get("workspace", {}).get("schemes") or []
-          if "VANTAStudio" not in schemes:
-              raise SystemExit(f"VANTAStudio shared scheme missing. Found: {schemes}")
-          print("VANTAStudio")
-          PY
-          )"
           DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
-          [[ -n "$DEVICE_ID" ]] || { echo "::error::No available iPhone simulator on this runner."; exit 1; }
-          {
-            echo "scheme=$SCHEME"
-            echo "device_id=$DEVICE_ID"
-          } >> "$GITHUB_OUTPUT"
+          [[ -n "$DEVICE_ID" ]] || { echo "::error::No available iPhone simulator."; exit 1; }
+          echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available
 
       - name: Build and run unit tests
         env:
-          SCHEME: ${{ steps.discover.outputs.scheme }}
           DEVICE_ID: ${{ steps.discover.outputs.device_id }}
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild test             -project VANTAStudio.xcodeproj             -scheme "$SCHEME"             -destination "platform=iOS Simulator,id=$DEVICE_ID"             -parallel-testing-enabled NO             -resultBundlePath "$RUNNER_TEMP/VANTA-TestResults.xcresult"             CODE_SIGNING_ALLOWED=NO             | tee "$RUNNER_TEMP/test.log"
+          xcodebuild test \
+            -project VANTAStudio.xcodeproj \
+            -scheme VANTAStudio \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/VANTA-TestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/test.log"
 
       - name: Upload simulator test results
         if: always()

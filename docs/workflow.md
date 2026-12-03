@@ -47,19 +47,19 @@ Include summary, motivation, scope/non-goals, decisions, screenshots for UI chan
 
 ### Test Run
 
-`.github/workflows/test-run.yml` runs on pushes to `main` and `test-flight`, pull requests targeting `main`, and manual dispatch. It validates required project files, workflow/XcodeGen YAML structure and accidental credential patterns. The macOS job generates the Xcode project, confirms the shared `VANTAStudio` scheme exists, selects an available iPhone simulator, runs the XCTest suite without code signing, and uploads the result bundle and Xcode log. A skipped or missing run is not a passing build.
+`.github/workflows/test-run.yml` runs on pushes to `main` and `backend-implementation`, pull requests targeting `main`, and manual dispatch. It validates required project files, workflow/XcodeGen YAML structure and accidental credential patterns. The macOS job generates the Xcode project, confirms the shared `VANTAStudio` scheme exists, selects an available iPhone simulator, runs the XCTest suite without code signing, and uploads the result bundle and Xcode log. A skipped or missing run is not a passing build.
 
 ### Build iOS IPA
 
 `.github/workflows/manual-ipa.yml` supports:
 - Manual `workflow_dispatch` with optional project path and scheme plus Release/Debug configuration.
-- A push to `main` or `test-flight` whose commit message contains `[build-ipa]`. Ordinary pushes skip the archive job.
+- A push to `main`, `test-flight` or `backend-implementation` whose commit message contains `[build-ipa]`. Ordinary pushes skip the archive job.
 
 The workflow generates the Xcode project, validates that the selected project/workspace stays inside the checkout, validates the requested shared scheme, archives for generic iOS hardware with signing disabled, verifies the app bundle/executable, packages the IPA, tests ZIP integrity, records build metadata and SHA-256, and uploads the IPA plus metadata. Xcode archive logs are uploaded when available. The workflow uses the macOS runner's default Bash 3.2-compatible syntax.
 
 **Unsigned means unsigned:** the artifact is not TestFlight-ready and is not directly installable until a trusted signing process signs it. Do not add certificates or provisioning profiles to the repository. A signed distribution workflow is a separate release task.
 
-GitHub only exposes the Run workflow button for a workflow file present on the default branch. Until this PR is merged, trigger a build on `test-flight` by making a small, intentional commit with `[build-ipa]` in its message. Do not merge the persistent PR merely to enable manual dispatch; merging still requires owner approval.
+GitHub only exposes the Run workflow button for a workflow file present on the default branch. Until this PR is merged, trigger a build on `backend-implementation` by making a small, intentional commit with `[build-ipa]` in its message. Do not merge the persistent PR merely to enable manual dispatch; merging still requires owner approval.
 
 ## 7. iOS build workflow
 
@@ -89,3 +89,14 @@ Keep Supabase service-role keys, Resend/Whop secrets, R2 credentials and worker 
 ## 10. Definition of Done
 
 Acceptance criteria met, relevant target compiles, tests pass, no unrelated edits, errors handled, security/privacy reviewed, docs/task updated, limitations recorded and PR ready for owner review.
+
+
+## Background encoding and recovery (beta 0.1.3)
+
+Encoding is executed by the local actor-based worker. Before starting an engine, the worker atomically writes an encoding request and engine identifier to the Application Support recovery journal. The app requests a finite iOS background execution lease while a job is active; it does not claim unrestricted or guaranteed background execution.
+
+If iOS expires the lease, Vanta requests engine cancellation and marks the job interrupted. If the process is terminated before that callback completes, the next app launch converts any journal entry still marked running into an interrupted job. Queue > Recovery lists interrupted and failed jobs for retry from the beginning.
+
+If the output was already finalized but the app stopped before adding the export to History, Queue verifies the existing MP4 and restores its History entry without re-encoding. Recovery records are removed only after History persistence succeeds.
+
+The recovery journal stores local file URLs and encoding configuration. It does not upload media or schedule cloud work. iOS may still suspend or terminate the app at any time; users must be told that interrupted work can be restarted, not that background encoding is guaranteed to finish.

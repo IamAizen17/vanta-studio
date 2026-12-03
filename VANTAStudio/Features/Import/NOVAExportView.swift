@@ -67,7 +67,7 @@ struct NOVAExportView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Label("NOVA · EXPORT COMPLETE", systemImage: "checkmark.circle.fill")
+            Label("EXPORT COMPLETE", systemImage: "checkmark.circle.fill")
                 .font(.system(size: 10, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(VANTATheme.teal)

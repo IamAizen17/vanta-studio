@@ -1,0 +1,221 @@
+name: Process AI Models and Build IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vanta-model-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  process-and-build:
+    if: false
+    name: Validate ONNX models and build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      BUILD_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify model archive and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=""
+          for candidate in Archive.zip archive.zip; do
+            if [[ -s "$candidate" ]]; then archive="$candidate"; break; fi
+          done
+          [[ -n "$archive" ]] || { echo "::error::Archive.zip is missing from this branch."; exit 1; }
+          echo "MODEL_ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "Source archive: $archive ($(stat -f%z "$archive") bytes)"
+          xcodebuild -version
+          python3 --version
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned ONNX validation dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install "numpy<2" "onnx==1.17.0" "onnxruntime==1.24.2"
+
+      - name: Extract and validate original ONNX models
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/process-ai-model-archive.py \
+            --archive "$MODEL_ARCHIVE" \
+            --output AIModels \
+            --report build/model-processing-report.json
+          python3 - <<'PY'
+          import json, pathlib
+          report = json.loads(pathlib.Path("build/model-processing-report.json").read_text())
+          print(f"Models discovered: {report['model_count']}")
+          print(f"Validated original ONNX models: {report['validated_count']}")
+          for model in report["models"]:
+              print(f"- {model['id']}: {model['runtime_size_bytes']} bytes, {model['smoke_test_status']}")
+          PY
+
+      - name: Publish verified ONNX runtime artifacts to private R2 (opt-in)
+        shell: bash
+        env:
+          ENABLE_R2_MODEL_PUBLISH: ${{ secrets.ENABLE_R2_MODEL_PUBLISH }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_PUBLISH_ACCESS_KEY_ID: ${{ secrets.R2_PUBLISH_ACCESS_KEY_ID }}
+          R2_PUBLISH_SECRET_ACCESS_KEY: ${{ secrets.R2_PUBLISH_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "$ENABLE_R2_MODEL_PUBLISH" != "true" ]]; then
+            echo "R2 publishing is disabled. Models remain bundled in the IPA."
+            exit 0
+          fi
+          python3 -m pip install "boto3==1.35.99"
+          python3 scripts/publish-ai-models-to-r2.py
+
+      - name: Generate Xcode project
+        shell: bash
+        env:
+          ONNXRUNTIME_SOURCE_TOKEN: ${{ secrets.ONNXRUNTIME_SOURCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen; fi
+          python3 scripts/prepare-assets.py
+          xcodegen generate --spec project.yml
+          [[ -d VANTAStudio.xcodeproj ]] || { echo "::error::XcodeGen did not create the app project."; exit 1; }
+          swift_sources=( $(find VANTAStudio VANTAStudioTests -type f -name '*.swift' | sort) )
+          xcrun swiftc -frontend -parse "${swift_sources[@]}"
+          xcrun swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios16.0-simulator -typecheck \
+            VANTAStudio/Core/Services/AIModelRuntimeTypes.swift \
+            VANTAStudio/Core/Services/AIModelRuntime.swift \
+            VANTAStudio/Core/Services/AIModelMemoryManager.swift \
+            VANTAStudio/Core/Services/AIFramePipeline.swift
+          source scripts/build-onnxruntime-ios.sh
+          pod install
+          [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create the app workspace."; exit 1; }
+          xcodebuild -workspace VANTAStudio.xcworkspace -list
+
+      - name: Archive for generic iOS device
+        shell: bash
+        env:
+          VANTA_SUPABASE_URL: ${{ secrets.VANTA_SUPABASE_URL }}
+          VANTA_SUPABASE_ANON_KEY: ${{ secrets.VANTA_SUPABASE_ANON_KEY }}
+          VANTA_API_BASE_URL: ${{ secrets.VANTA_API_BASE_URL }}
+          VANTA_MODEL_LICENSE_PUBLIC_KEY: ${{ secrets.VANTA_MODEL_LICENSE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
+          set -o pipefail
+          xcodebuild archive \
+            -workspace VANTAStudio.xcworkspace \
+            -scheme VANTAStudio \
+            -configuration "$BUILD_CONFIGURATION" \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            VANTA_SUPABASE_URL="$VANTA_SUPABASE_URL" \
+            VANTA_SUPABASE_ANON_KEY="$VANTA_SUPABASE_ANON_KEY" \
+            VANTA_API_BASE_URL="$VANTA_API_BASE_URL" \
+            VANTA_MODEL_LICENSE_PUBLIC_KEY="$VANTA_MODEL_LICENSE_PUBLIC_KEY" \
+            | tee "$RUNNER_TEMP/model-ipa-archive.log"
+          [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
+            echo "::error::Xcode archive has no Applications directory."
+            exit 1
+          }
+          echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
+
+      - name: Package and verify unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_ROOT="$ARCHIVE_PATH/Products/Applications"
+          APP_PATH="$(find "$APP_ROOT" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          [[ -n "$APP_PATH" ]] || { echo "::error::No app bundle found."; exit 1; }
+          INFO_PLIST="$APP_PATH/Info.plist"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO_PLIST")"
+          [[ -x "$APP_PATH/$EXECUTABLE" ]] || { echo "::error::App executable is missing."; exit 1; }
+
+          MODEL_BUNDLE="$APP_PATH/AIModels"
+          [[ -s "$MODEL_BUNDLE/AIModelManifest.json" ]] || {
+            echo "::error::AI model manifest is missing from the app bundle."
+            exit 1
+          }
+          MODEL_COUNT="$(find "$MODEL_BUNDLE/Runtime" -maxdepth 1 -type f -name '*.onnx' | wc -l | tr -d ' ')"
+          [[ "$MODEL_COUNT" -gt 0 ]] || { echo "::error::No validated original ONNX model files were bundled."; exit 1; }
+
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-payload"
+          mkdir -p "$PACKAGE_DIR/Payload"
+          /usr/bin/ditto "$APP_PATH" "$PACKAGE_DIR/Payload/$(basename "$APP_PATH")"
+          OUTPUT="$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qry "$OUTPUT" Payload)
+          /usr/bin/unzip -t "$OUTPUT"
+          shasum -a 256 "$OUTPUT" > "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
+
+          {
+            echo "Product: VANTA STUDIO"
+            echo "Commit: $GITHUB_SHA"
+            echo "Configuration: $BUILD_CONFIGURATION"
+            echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO_PLIST")"
+            echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO_PLIST")"
+            echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST")"
+            echo "Bundled original ONNX models: $MODEL_COUNT"
+            echo "Signing: Unsigned, suitable for local sideload/re-signing"
+            cat "$GITHUB_WORKSPACE/VANTA-STUDIO-unsigned.ipa.sha256"
+          } > "$GITHUB_WORKSPACE/VANTA-STUDIO-build-info.txt"
+
+      - name: Upload IPA and model processing report
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-ai-test-ipa-${{ github.run_number }}
+          path: |
+            VANTA-STUDIO-unsigned.ipa
+            VANTA-STUDIO-unsigned.ipa.sha256
+            VANTA-STUDIO-build-info.txt
+            build/model-processing-report.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload extracted model files for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-onnx-models-${{ github.run_number }}
+          path: AIModels
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload source archive copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-model-source-${{ github.run_number }}
+          path: ${{ env.MODEL_ARCHIVE }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload Xcode archive log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanta-studio-model-ipa-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/model-ipa-archive.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,10 +1,10 @@
-# VANTA STUDIO
+# Vanta Studio
 
-**Premium iOS video compression and AI enhancement studio.**
+**Local video compression and advanced encoding for iPhone and iPad.**
 
-VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
+Vanta Studio is a native SwiftUI video workspace for local media inspection, compression, advanced encoding and export. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are implemented. NOVA has a native AVAssetReader/AVAssetWriter H.264/HEVC MP4 pipeline with optional AAC, gated by the device's runtime VideoToolbox encoder inventory. The compression planner now uses the measured source video/audio bitrate for Quality First and avoids its former aggressive pixel-rate cap; Balanced and Smaller File retain more aggressive bitrate targets. The app records completed exports in Queue, auto-saves them to Photos when permission is granted, provides ShareLink, and exposes local library/export/Photos deletion through Storage Management. Re-encoding remains lossy and output size can increase. Beta 0.1.2 build 5 passed the GitHub Actions repository validation and iOS Simulator build/XCTest workflow. The build 6 HEVC extension is awaiting its own CI run and physical-device codec validation. ANVIL (HandBrake/libhb) remains blocked pending its separate owner-controlled engine repository and iOS port. NOVA is exposed as an experimental beta workflow only; it is not production-approved until simulator tests and physical-device encode/quality checks pass. ANVIL remains unavailable. AI inference, account services and cloud rendering are not operational yet.
+> **Project status:** Beta 0.1.3 (build 7) is in active development. The app includes adaptive navigation, a local media library, video inspection, a review flow, preset profiles, Queue history and export, and a native NOVA Engine B pipeline using AVFoundation and VideoToolbox. This update adds onboarding and brand motion improvements, a reversible seven-tap Developer Tools toggle, advanced bitrate/audio controls, a background execution lease, a persistent encoding recovery journal and Queue retry/restore actions. FFmpegKitNext v9.0.2 is selected as Engine A; the Swift adapter and Objective-C bridge are present, and a manual iOS XCFramework build workflow is available. Engine A remains unavailable until its native frameworks are built, linked and validated on device. Supabase Auth and backend account foundations are in place but still require live provider configuration and physical-device verification. AI inference/model downloads and cloud rendering remain deferred.
 
 ## Product goals
 
@@ -35,14 +35,14 @@ Full specification: [docs/design.md](docs/design.md).
 
 | Feature | Capability |
 |---|---|
-| Home | Import, quick tools, recent projects and Pro Cloud Render entry |
+| Home | Local media import, recent activity and device information |
 | Compressor | Preview, codec, container, resolution, quality and estimated output |
-| Advanced Encoder | Video/audio/subtitle/filter/metadata controls |
-| Queue | Local/cloud status, cancellation, retry and recovery |
+| Advanced Encoder | Custom video bitrate, AAC audio options and engine-specific execution mode; additional controls planned |
+| Queue | Local exports, history, interrupted-job recovery and retry |
 | Presets | Built-in General, WhatsApp Status and YouTube upload profiles; custom profiles planned |
-| AI Studio | Upscaling, interpolation, restoration and denoising |
-| Model Library | Download, verify, update and remove AI models |
-| Cloud Render | Remote encoding for eligible Pro users |
+| AI Studio | Deferred; model runtime is retained outside the active app target |
+| Model Library | Deferred; catalogue, model files and distribution tooling are retained for a later milestone |
+| Cloud Render | Deferred; no cloud rendering is active in this beta |
 | History | Processing records and file-size comparisons |
 | Settings | Account, appearance, storage, privacy and preferences |
 | About | Patch notes, device information, app info, licences and library |
@@ -57,13 +57,13 @@ Features are planned until implemented and verified. AI and Cloud Render must no
 - Standard presets.
 - Advertisements.
 - Basic customisation.
-- Standard/free AI models when available.
+- AI enhancement is deferred from the current beta.
 
 **Premium**
 - Ad-free experience.
 - Early access to beta features.
 - Additional customisation.
-- Premium AI models and presets.
+- Premium features and presets when subscriptions are available.
 - One cloud render per day.
 
 Exact prices, billing periods and purchase flow are not defined. Whop is the intended payment-management service under consideration, but Apple App Store payment requirements must be reviewed before shipping digital subscriptions in the iOS app. Entitlements must be verified server-side.
@@ -73,7 +73,9 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 | Area | Planned technology |
 |---|---|
 | App | Swift, SwiftUI |
-| Engine A | ANVIL: HandBrake/libhb port, isolated in a separate owner-controlled repository and pending iOS/licence proof |\n| Engine B | NOVA: independently authored native AVFoundation/VideoToolbox pipeline |\n| Engine selection | User-selectable, capability-validated; no silent engine switching |
+| Engine A | FFmpegKitNext 9.0.2, source-built iOS XCFrameworks with VideoToolbox; app-link validation runs in its dedicated workflow |
+| Engine B | NOVA: native AVFoundation/VideoToolbox pipeline, active |
+| Engine selection | User-selectable, capability-validated; no silent engine switching |
 | Apple media APIs | AVFoundation, VideoToolbox, CoreMedia, CoreVideo where appropriate |
 | AI | Core ML, Metal and Core Video, subject to compatibility |
 | Authentication | Supabase Auth |
@@ -87,7 +89,7 @@ Exact prices, billing periods and purchase flow are not defined. Whop is the int
 
 ### Engine and licensing gate
 
-HandBrake is GPL-2.0 licensed. ANVIL must remain isolated while its iOS build and distribution/licensing model are proven. NOVA is a separate implementation and must not copy HandBrake code or link to ANVIL. See [docs/engine.md](docs/engine.md).
+FFmpegKitNext is LGPL-3.0 by default; enabling GPL libraries changes the distribution obligations. The build workflow enables iOS VideoToolbox while keeping GPL and non-free libraries disabled. Engine A is not selectable until its generated native frameworks are linked and runtime capabilities are verified. NOVA remains available while Engine A is not linked, and the app does not silently switch engines after a failure. See [docs/ffmpeg-engine.md](docs/ffmpeg-engine.md) and [docs/engine.md](docs/engine.md).
 
 ## Architecture overview
 
@@ -115,7 +117,7 @@ Long encoding jobs must not run inside Supabase Edge Functions. Backend function
 
 ## Backend and data
 
-A separate Vercel project foundation now lives in `backend/` (set that directory as the Vercel Root Directory). It provides a public liveness endpoint and a protected `/api/v1/me` endpoint that validates Supabase access tokens server-side. See [backend/README.md](backend/README.md) for deployment and environment setup. This is infrastructure foundation only; sign-in flows, database schema, RLS policies, billing and cloud operations are not active.
+A separate Vercel project lives in `backend/` (set that directory as the Vercel Root Directory). The iOS app includes Supabase email/password, Google OAuth and Sign in with Apple flows with Keychain-backed sessions. The backend validates access tokens and exposes profile, usage, activity and admin audit/analytics endpoints. Supabase migrations define profiles, subscriptions, usage and admin audit data with Row Level Security. Apply the migrations, configure OAuth/SMTP and Vercel environment values, and deploy the backend before treating live account services as operational. Billing and cloud rendering are not active. See [backend/README.md](backend/README.md) for deployment and environment setup.
 
 Supabase is intended for accounts, profiles, entitlements, presets, job metadata, quotas, notifications and aggregate analytics. Row Level Security isolates user records. Admin role checks and privileged actions are enforced server-side.
 
@@ -163,11 +165,11 @@ Read [docs/workflow.md](docs/workflow.md) before contributing and [task.md](task
 
 ### Test Run
 
-`.github/workflows/test-run.yml` validates the repository and runs the iOS Simulator XCTest suite on pushes to `main`/`test-flight`, pull requests targeting `main`, and manual dispatch. It uploads the test result bundle and Xcode log.
+`.github/workflows/test-run.yml` validates the repository and runs the iOS Simulator XCTest suite on pushes to `main`/`backend-implementation`, pull requests targeting `main`, and manual dispatch. It uploads the test result bundle and Xcode log.
 
 ### Build iOS IPA
 
-`.github/workflows/manual-ipa.yml` creates an unsigned iOS device archive and IPA. It supports manual dispatch with optional project/scheme/configuration inputs and a `[build-ipa]` commit-message trigger on `main` and `test-flight`. The workflow validates the selected scheme and app bundle, verifies IPA ZIP integrity, records build metadata/SHA-256, and uploads downloadable artifacts.
+`.github/workflows/manual-ipa.yml` creates an unsigned iOS device archive and IPA. It supports manual dispatch with optional project/scheme/configuration inputs and a `[build-ipa]` commit-message trigger on `main`, `test-flight` and `backend-implementation`. The workflow validates the selected scheme and app bundle, verifies IPA ZIP integrity, records build metadata/SHA-256, and uploads downloadable artifacts.
 
 **Important:** unsigned IPA is not TestFlight-ready and cannot be installed until signed with an appropriate Apple distribution or development identity and provisioning profile. Signing credentials are not stored in this repository.
 
@@ -184,8 +186,8 @@ The **Run workflow** button becomes available when the workflow file is present 
 - The SwiftUI app target is defined in `project.yml`; an Xcode project is generated by XcodeGen during local setup and CI.
 - Built-in encoding presets include Quality First, WhatsApp Status HD/Compatibility and YouTube 1080p/720p SDR profiles. Platform processing cannot be disabled; the WhatsApp resend workflow is experimental, and automatic Status splitting is not implemented.
 - The local media library imports selected videos with coordinated, cancellable streaming Files copies, storage preflight and source preservation. Queue now contains History and Library sections. Imported media opens Review Media automatically; NOVA compression leads to a dedicated comparison/export screen with Photos auto-save, Files export and the native share sheet. Compression history and Storage Management are local-only. The current UI update still requires a fresh macOS CI build and physical-device regression pass.
-- HandBrake 1.11.2 is the current source candidate; its official source archive checksum and initial build/licence findings are recorded in `docs/engine.md`. An iOS arm64 build remains unproven.
-- GPL distribution model requires a decision and legal review.
+- The Build FFmpeg Engine A workflow builds the pinned native frameworks, injects the generated local package into a temporary XcodeGen project, runs simulator tests and archives an unsigned device IPA. The package is not committed to the normal app target.
+- Review the generated FFmpegKitNext dependency inventory, LGPL notices, source/relinking obligations and codec patent risks before distribution.
 - Cloud storage and worker infrastructure are undecided.
 - Whop/App Store purchase compatibility requires policy review.
 - AI model catalogue and supported device matrix are not selected.
@@ -222,6 +224,6 @@ The app icon and Home brand mark share one vector-drawn 1024 × 1024 design. `sc
 
 ## License
 
-No project-wide license has been selected. Do not infer that the project is open source or that HandBrake-derived binaries may be redistributed without satisfying applicable licence obligations. Third-party notices will be added when dependencies are selected.
+No project-wide license has been selected. Third-party notices and source/relinking obligations must be reviewed for each dependency before distribution.
 - Standard compression uses the restored resolution-aware bitrate budget. YouTube profiles now include 1440p and 4K SDR upload targets; actual output resolution remains limited by source dimensions and encoder support.
 

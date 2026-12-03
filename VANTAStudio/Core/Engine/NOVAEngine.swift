@@ -26,11 +26,11 @@ enum NOVAEngineError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .engineBusy:
-            return "NOVA is already processing another job. Wait for it to finish or cancel it."
+            return "Another video is already being processed. Wait for it to finish or cancel it."
         case .unsupportedExecutionMode:
-            return "NOVA currently selects the system encoder automatically. Explicit software or hardware selection is not available yet."
+            return "The selected processing mode is not available. Choose Automatic."
         case .unsupportedFrameRateConversion:
-            return "NOVA currently preserves the source frame rate. Choose the original frame rate to continue."
+            return "The requested frame rate is invalid or higher than the source. Choose the source frame rate or a lower rate."
         case .invalidInputOrOutputURL:
             return "The input or output location is invalid."
         case .outputAlreadyExists:
@@ -40,23 +40,23 @@ enum NOVAEngineError: LocalizedError, Sendable {
         case .noVideoTrack:
             return "The selected file does not contain a readable video track."
         case .unsupportedVideoConfiguration:
-            return "NOVA currently supports one video track per source file."
+            return "This video contains an unsupported number of video tracks."
         case .readerCreationFailed:
-            return "NOVA could not prepare the source video for reading."
+            return "The source video could not be prepared for reading."
         case .writerCreationFailed:
-            return "NOVA could not prepare the MP4 output."
+            return "The MP4 output could not be prepared."
         case .unsupportedVideoEncoder:
             return "This device does not currently expose the selected video encoder."
         case .unsupportedAudioConfiguration:
-            return "The selected audio configuration is not supported by NOVA."
+            return "The selected audio configuration is not supported."
         case .mediaReadFailed:
-            return "NOVA encountered an error while reading the source media."
+            return "An error occurred while reading the source media."
         case .mediaWriteFailed:
-            return "NOVA encountered an error while writing the output."
+            return "An error occurred while writing the output."
         case .outputVerificationFailed:
             return "The exported file did not pass media verification."
         case .invalidOutputDimensions:
-            return "NOVA requires even output dimensions of at least 32 pixels for 4:2:0 video encoding."
+            return "The selected output dimensions are not supported. Choose an even width and height of at least 32 pixels."
         }
     }
 }
@@ -119,6 +119,7 @@ enum NOVAEncoderInventory {
 
 actor NOVAEngine: EncodingEngine {
     private var activeOperations: [UUID: NOVAEncodingOperation] = [:]
+    private var scheduledJobs = Set<UUID>()
     private var preparingJobs = Set<UUID>()
     private var cancelledJobs = Set<UUID>()
     private var isEncoding = false
@@ -127,24 +128,40 @@ actor NOVAEngine: EncodingEngine {
         NOVAEncoderInventory.capabilities()
     }
 
+    func prepare(jobID: UUID) {
+        scheduledJobs.insert(jobID)
+    }
+
+    func discardPreparation(jobID: UUID) {
+        scheduledJobs.remove(jobID)
+        cancelledJobs.remove(jobID)
+    }
+
     func encode(
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws -> EncodingOutput {
         guard request.configuration.encoderMode == .automatic else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.unsupportedExecutionMode
         }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
               request.inputURL.resolvingSymlinksInPath().standardizedFileURL != request.outputURL.resolvingSymlinksInPath().standardizedFileURL,
               request.outputURL.pathExtension.lowercased() == "mp4" else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.invalidInputOrOutputURL
         }
         guard !isEncoding else {
+            scheduledJobs.remove(request.jobID)
+            cancelledJobs.remove(request.jobID)
             throw NOVAEngineError.engineBusy
         }
 
         isEncoding = true
+        scheduledJobs.remove(request.jobID)
         preparingJobs.insert(request.jobID)
         let inputAccess = request.inputURL.startAccessingSecurityScopedResource()
         let outputAccess = request.outputURL.startAccessingSecurityScopedResource()
@@ -162,6 +179,9 @@ actor NOVAEngine: EncodingEngine {
         }
 
         try Task.checkCancellation()
+        guard !cancelledJobs.contains(request.jobID) else {
+            throw CancellationError()
+        }
         let currentCapabilities = NOVAEncoderInventory.capabilities()
         let attributes = try FileManager.default.attributesOfItem(atPath: request.inputURL.path)
         let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
@@ -214,7 +234,7 @@ actor NOVAEngine: EncodingEngine {
     func cancel(jobID: UUID) async {
         if let operation = activeOperations[jobID] {
             operation.cancel()
-        } else if preparingJobs.contains(jobID) {
+        } else if preparingJobs.contains(jobID) || scheduledJobs.contains(jobID) {
             cancelledJobs.insert(jobID)
         }
     }
@@ -249,6 +269,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
     private var completedTracks = 0
     private var terminal = false
     private var cancelled = false
+    private var lastWrittenVideoTimestamp: CMTime?
     private var state: EncodingJobState = .preparing
 
     private init(
@@ -302,7 +323,10 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
 
         if let requestedRate = request.configuration.outputFrameRate {
             let sourceRate = sourceInspection.frameRate ?? 0
-            guard abs(requestedRate.framesPerSecond - sourceRate) < 0.02 else {
+            guard requestedRate.isValid,
+                  sourceRate.isFinite,
+                  sourceRate > 0,
+                  requestedRate.framesPerSecond <= sourceRate + 0.02 else {
                 throw NOVAEngineError.unsupportedFrameRateConversion
             }
         }
@@ -548,9 +572,26 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 return
             }
 
-            guard writer.status == .writing, input.append(sampleBuffer) else {
-                fail(writer.error ?? NOVAEngineError.mediaWriteFailed)
-                return
+            var shouldAppend = true
+            if isVideo,
+               let targetRate = request.configuration.outputFrameRate,
+               targetRate.isValid {
+                let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                shouldAppend = VideoFrameRateDownsampler.shouldAppend(
+                    timestamp: timestamp,
+                    previousTimestamp: lastWrittenVideoTimestamp,
+                    targetFrameRate: targetRate
+                )
+                if shouldAppend {
+                    lastWrittenVideoTimestamp = timestamp
+                }
+            }
+
+            if shouldAppend {
+                guard writer.status == .writing, input.append(sampleBuffer) else {
+                    fail(writer.error ?? NOVAEngineError.mediaWriteFailed)
+                    return
+                }
             }
 
             if isVideo {

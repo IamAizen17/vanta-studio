@@ -3,6 +3,7 @@ import SwiftUI
 struct PresetsView: View {
     @State private var selectedFilter: PresetFilter = .all
     @State private var selectedPresetID = EncodingPresetCatalog.selectedPresetID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visiblePresets: [EncodingPreset] {
         switch selectedFilter {
@@ -27,6 +28,7 @@ struct PresetsView: View {
                 VStack(spacing: 12) {
                     ForEach(visiblePresets) { preset in
                         presetCard(preset)
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
             }
@@ -38,6 +40,8 @@ struct PresetsView: View {
         .navigationTitle("Presets")
         .navigationBarTitleDisplayMode(.inline)
         .preference(key: RootNavigationDepthKey.self, value: 1)
+        .animation(reduceMotion ? nil : VANTATheme.motionQuick, value: selectedFilter)
+        .animation(reduceMotion ? nil : VANTATheme.motionQuick, value: selectedPresetID)
     }
 
     private var header: some View {
@@ -49,7 +53,7 @@ struct PresetsView: View {
             Text("Choose where your video is going.")
                 .font(.system(size: 23, weight: .bold, design: .rounded))
                 .foregroundStyle(VANTATheme.textPrimary)
-            Text("Platform-specific settings are applied to NOVA when you open the compressor. You can change the active preset at any time.")
+            Text("Platform-specific settings are applied when you open the compressor. You can change the active preset at any time.")
                 .font(.system(size: 13))
                 .foregroundStyle(VANTATheme.textSecondary)
         }
@@ -102,7 +106,7 @@ struct PresetsView: View {
                             .foregroundStyle(VANTATheme.textTertiary)
                     }
                     HStack {
-                        Text(isSelected ? "Currently applied to NOVA" : "Use this preset")
+                        Text(isSelected ? "Currently applied" : "Use this preset")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(isSelected ? VANTATheme.teal : VANTATheme.cyan)
                         Spacer()
@@ -121,7 +125,7 @@ struct PresetsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityHint(isSelected ? "This is the active encoding preset." : "Sets this profile as the default for the NOVA compressor.")
+        .accessibilityHint(isSelected ? "This is the active encoding preset." : "Sets this profile as the default compression preset.")
     }
 }
 

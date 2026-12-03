@@ -2,7 +2,7 @@ name: Build iOS IPA
 
 on:
   push:
-    branches: [main, test-flight]
+    branches: [main, test-flight, backend-implementation]
   workflow_dispatch:
     inputs:
       project_path:
@@ -32,7 +32,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     name: Archive and package unsigned IPA
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 180
     env:
       BUILD_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
     steps:
@@ -125,6 +125,7 @@ jobs:
             PROJECT_FLAG=(-project "$PROJECT_PATH")
           fi
 
+          xcodebuild "${PROJECT_FLAG[@]}" -resolvePackageDependencies
           xcodebuild "${PROJECT_FLAG[@]}" -list -json > "$RUNNER_TEMP/xcode-list.json"
           SCHEME="$(XCODE_LIST_PATH="$RUNNER_TEMP/xcode-list.json" INPUT_SCHEME="$INPUT_SCHEME" python3 - <<'PY'
           import json, os
@@ -156,6 +157,9 @@ jobs:
           PROJECT_PATH: ${{ steps.discover.outputs.project_path }}
           PROJECT_KIND: ${{ steps.discover.outputs.project_kind }}
           SCHEME: ${{ steps.discover.outputs.scheme }}
+          VANTA_SUPABASE_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.VANTA_SUPABASE_URL || '' }}
+          VANTA_SUPABASE_ANON_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.VANTA_SUPABASE_ANON_KEY || '' }}
+          VANTA_API_BASE_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.VANTA_API_BASE_URL || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -167,7 +171,7 @@ jobs:
 
           ARCHIVE_PATH="$RUNNER_TEMP/VANTA-STUDIO.xcarchive"
           set -o pipefail
-          xcodebuild archive "${PROJECT_FLAG[@]}" -scheme "$SCHEME" -configuration "$BUILD_CONFIGURATION" -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee "$RUNNER_TEMP/archive.log"
+          xcodebuild archive "${PROJECT_FLAG[@]}" -scheme "$SCHEME" -configuration "$BUILD_CONFIGURATION" -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" -derivedDataPath "$RUNNER_TEMP/DerivedData" VANTA_SUPABASE_URL="$VANTA_SUPABASE_URL" VANTA_SUPABASE_ANON_KEY="$VANTA_SUPABASE_ANON_KEY" VANTA_API_BASE_URL="$VANTA_API_BASE_URL" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee "$RUNNER_TEMP/archive.log"
 
           [[ -d "$ARCHIVE_PATH/Products/Applications" ]] || {
             echo "::error::Archive completed without an Applications directory."

@@ -1,7 +1,7 @@
-# VANTA STUDIO Design System and Product UI Specification
+# Vanta Studio Design System and Product UI Specification
 
-**Status:** Baseline concept, pending product-owner corrections  
-**Product version target:** Beta 0.1.0  
+**Status:** Updated for beta 0.1.3; implementation validation pending  
+**Product version target:** Beta 0.1.3  
 **Platforms:** iPhone and iPad  
 **Minimum deployment target:** iOS 16.0  
 **Implementation:** Native SwiftUI
@@ -10,7 +10,7 @@ This is the source of truth for the visual language, navigation, screen composit
 
 ## 1. Product identity
 
-VANTA STUDIO is a premium-feeling video processing workspace for creators. Its core experience is reliable local video compression and encoding. AI enhancement and cloud rendering extend the product without making basic local processing dependent on network access.
+Vanta Studio is a premium-feeling video processing workspace for creators. Its core experience is reliable local video compression and encoding. AI enhancement and cloud rendering extend the product without making basic local processing dependent on network access.
 
 Brand attributes: precise, capable, modern, creator-focused, premium without being intimidating, colourful without being childish, technical without exposing implementation complexity.
 
@@ -66,11 +66,19 @@ Use SF Symbols where possible, with consistent weights. Icon-only controls requi
 
 On iOS 26+, use native Liquid Glass APIs where appropriate and availability-gate them. On iOS 16–18, use SwiftUI materials, blur, gradients, highlights and borders as a compatible fallback. Glass belongs on floating navigation, contextual toolbars and overlays, not every content surface.
 
+## 2.5 Motion and transitions
+
+Use one shared motion language for navigation, onboarding, selection and transient surfaces. Navigation uses a restrained spring with no overshoot; small state changes use a short ease-out. Avoid animating layout properties that cause the dock, toolbar or content to fight the navigation stack. The bottom dock exits with a short downward fade and returns from below the safe area. Preset content transitions independently from dock visibility.
+
+The onboarding uses a three-step horizontal transition, a subtle animated Vanta brand mark and explicit progress. Keep titles concise, explain what is available in the current beta, and distinguish local media processing from backend account/profile requests. Honor Reduce Motion by removing continuous rotation, pulsing and movement while retaining state changes and clear feedback.
+
+Use animation only when it communicates a state change. Avoid repeating glows on every screen, large scale bounces, long delays before interaction, and simultaneous animation of nested navigation containers. All motion must remain responsive on the iPhone 11 baseline.
+
 ## 3. Platform composition
 
 ### iPhone
 
-- Portrait-first four-item bottom navigation: Home, Queue, AI Studio, Settings.
+- Portrait-first three-item bottom navigation: Home, Queue and Settings. AI Studio is deferred and is not part of the active beta navigation.
 - Navigation controls stay inside safe areas; minimum hit target 44 × 44 pt.
 - Content scrolls vertically; bottom navigation remains persistent on primary destinations.
 - Use full-screen presentation for preview and focused workflows; sheets for lightweight pickers.

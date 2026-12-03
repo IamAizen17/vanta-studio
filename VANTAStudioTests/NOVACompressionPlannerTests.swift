@@ -36,6 +36,67 @@ final class NOVACompressionPlannerTests: XCTestCase {
         XCTAssertEqual(plan?.videoBitrate, 8_709_120)
     }
 
+    func testLowerOutputFrameRateReducesTargetBitrateAndEstimatedSize() {
+        let source = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 0,
+            profile: .quality,
+            resolution: .original,
+            sourceVideoBitrate: 10_000_000
+        )
+        let reduced = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 0,
+            profile: .quality,
+            resolution: .original,
+            outputFrameRate: 24,
+            sourceVideoBitrate: 10_000_000
+        )
+
+        XCTAssertNotNil(source)
+        XCTAssertNotNil(reduced)
+        XCTAssertEqual(reduced?.videoBitrate, Int((Double(source?.videoBitrate ?? 0) * 0.8).rounded()))
+        XCTAssertLessThan(reduced?.estimatedOutputBytes ?? Int64.max, source?.estimatedOutputBytes ?? 0)
+    }
+
+    func testHEVCTargetsLowerBitrateThanH264ForComparableQuality() {
+        let h264 = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 1,
+            profile: .quality,
+            resolution: .original,
+            videoCodec: .h264,
+            sourceVideoBitrate: 10_000_000,
+            sourceAudioBitrate: 192_000
+        )
+        let hevc = NOVACompressionPlanner.makePlan(
+            sourceFileSize: 100_000_000,
+            duration: 60,
+            sourceDimensions: VideoDimensions(width: 1_920, height: 1_080),
+            frameRate: 30,
+            audioTrackCount: 1,
+            profile: .quality,
+            resolution: .original,
+            videoCodec: .hevc,
+            sourceVideoBitrate: 10_000_000,
+            sourceAudioBitrate: 192_000
+        )
+
+        XCTAssertNotNil(h264)
+        XCTAssertNotNil(hevc)
+        XCTAssertEqual(hevc?.videoBitrate, Int((Double(h264?.videoBitrate ?? 0) * 0.70).rounded()))
+        XCTAssertLessThan(hevc?.estimatedOutputBytes ?? Int64.max, h264?.estimatedOutputBytes ?? 0)
+    }
+
     func testBalancedProfileUsesLowerBitrateThanStandard() {
         let quality = makePlan(profile: .quality)
         let balanced = makePlan(profile: .balanced)

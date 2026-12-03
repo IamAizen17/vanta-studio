@@ -163,7 +163,7 @@ struct MediaReviewView: View {
     private var sourceSummary: some View {
         VANTACard {
             VStack(alignment: .leading, spacing: 10) {
-                Label("READY FOR NOVA", systemImage: "checkmark.seal")
+                Label("READY TO ENCODE", systemImage: "checkmark.seal")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(VANTATheme.cyan)
