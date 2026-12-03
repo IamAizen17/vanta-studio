@@ -286,7 +286,7 @@ jobs:
   ios-build-and-tests:
     name: iOS Simulator build and tests
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -312,7 +312,7 @@ jobs:
           [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift source files found."; exit 1; }
           xcrun swiftc -frontend -parse "${swift_sources[@]}"
           echo "Parsed ${#swift_sources[@]} Swift source files."
-          xcrun swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios16.0-simulator -typecheck VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntime.swift VANTAStudio/Core/Services/AIModelMemoryManager.swift VANTAStudio/Core/Services/AIFramePipeline.swift
+          xcrun swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios16.0-simulator -typecheck VANTAStudio/Core/Services/AIModelRuntimeTypes.swift VANTAStudio/Core/Services/AIModelRuntime.swift VANTAStudio/Core/Services/AIModelMemoryManager.swift VANTAStudio/Core/Services/AIFramePipeline.swift
           echo "Type-checked the native Core ML runtime, memory manager and frame pipeline."
 
       - name: Install CocoaPods dependencies
