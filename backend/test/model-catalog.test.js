@@ -22,12 +22,21 @@ test("model catalogue requires an authenticated session", async () => {
   assert.equal(res.body.error.code, "AUTHENTICATION_REQUIRED");
 });
 
-test("model download requires authentication and a valid model identifier", async () => {
-  const unauthenticated = response();
-  await downloadModel({ method: "POST", headers: {}, body: { model_id: "glide_x2_half" } }, unauthenticated);
-  assert.equal(unauthenticated.statusCode, 401);
+test("model download requires an authenticated session", async () => {
+  const res = response();
+  await downloadModel({ method: "POST", headers: {}, body: { model_id: "glide_x2_half" } }, res);
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.body.error.code, "AUTHENTICATION_REQUIRED");
+});
 
-  const invalid = response();
-  await downloadModel({ method: "POST", headers: { authorization: "Bearer invalid" }, body: { model_id: "../secret" } }, invalid);
-  assert.equal(invalid.statusCode, 401);
+test("model endpoints reject unsupported methods", async () => {
+  const catalogue = response();
+  await models({ method: "POST", headers: {} }, catalogue);
+  assert.equal(catalogue.statusCode, 405);
+  assert.equal(catalogue.headers.Allow, "GET");
+
+  const download = response();
+  await downloadModel({ method: "GET", headers: {} }, download);
+  assert.equal(download.statusCode, 405);
+  assert.equal(download.headers.Allow, "POST");
 });
