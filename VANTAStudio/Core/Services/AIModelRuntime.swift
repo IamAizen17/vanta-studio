@@ -30,13 +30,13 @@ final class AIModelRuntimeRegistry {
             throw AIModelRuntimeError.unsupportedRuntime(descriptor.runtimeEngine)
         }
         guard backend.canLoad(descriptor) else {
-            throw AIModelRuntimeError.unsupportedModelFormat(descriptor.sourceFormat)
+            throw AIModelRuntimeError.unsupportedModelFormat(descriptor.runtimeFormat)
         }
         return backend
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
-        let cacheKey = descriptor.id + ":" + descriptor.version + ":" + descriptor.runtimeEngine.rawValue
+        let cacheKey = descriptor.id + ":" + descriptor.version + ":" + descriptor.runtimeEngine.rawValue + ":" + descriptor.runtimeFormat.rawValue
         if let cached = sessions[cacheKey] {
             return cached
         }
