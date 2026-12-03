@@ -19,7 +19,7 @@ struct AIStudioView: View {
             if auth.isSignedIn {
                 await modelLibrary.refresh()
             } else {
-                modelLibrary.models = []
+                await modelLibrary.refresh()
             }
         }
     }
