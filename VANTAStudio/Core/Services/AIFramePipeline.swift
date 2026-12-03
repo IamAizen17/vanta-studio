@@ -40,14 +40,22 @@ final class AIFramePipeline {
         guard !frames.isEmpty else {
             throw AIModelRuntimeError.missingInputImages
         }
+        return try await process(cacheKey: cacheKey) {
+            try await session.predict(images: frames)
+        }
+    }
 
+    func process(
+        cacheKey: String? = nil,
+        operation: () async throws -> CGImage
+    ) async throws -> CGImage {
         if let cacheKey, let cached = memory.image(forKey: cacheKey) {
             return cached
         }
 
         await gate.acquire()
         do {
-            let output = try await session.predict(images: frames)
+            let output = try await operation()
             if let cacheKey {
                 memory.store(output, forKey: cacheKey)
             }
