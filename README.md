@@ -163,11 +163,11 @@ Read [docs/workflow.md](docs/workflow.md) before contributing and [task.md](task
 
 ### Test Run
 
-`.github/workflows/test-run.yml` validates the repository and runs the iOS Simulator XCTest suite on pushes to `main`/`test-flight`, pull requests targeting `main`, and manual dispatch. It uploads the test result bundle and Xcode log.
+`.github/workflows/test-run.yml` validates the repository and runs the iOS Simulator XCTest suite on pushes to `main`/`backend-implementation`, pull requests targeting `main`, and manual dispatch. It uploads the test result bundle and Xcode log.
 
 ### Build iOS IPA
 
-`.github/workflows/manual-ipa.yml` creates an unsigned iOS device archive and IPA. It supports manual dispatch with optional project/scheme/configuration inputs and a `[build-ipa]` commit-message trigger on `main` and `test-flight`. The workflow validates the selected scheme and app bundle, verifies IPA ZIP integrity, records build metadata/SHA-256, and uploads downloadable artifacts.
+`.github/workflows/manual-ipa.yml` creates an unsigned iOS device archive and IPA. It supports manual dispatch with optional project/scheme/configuration inputs and a `[build-ipa]` commit-message trigger on `main`, `test-flight` and `backend-implementation`. The workflow validates the selected scheme and app bundle, verifies IPA ZIP integrity, records build metadata/SHA-256, and uploads downloadable artifacts.
 
 **Important:** unsigned IPA is not TestFlight-ready and cannot be installed until signed with an appropriate Apple distribution or development identity and provisioning profile. Signing credentials are not stored in this repository.
 
