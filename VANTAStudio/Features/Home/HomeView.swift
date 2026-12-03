@@ -360,7 +360,7 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .compressor:
-            return "Import a video to review it and compress it with the native NOVA engine."
+            return "Import a video to review and compress it with Vanta Studio."
         case .presets:
             return "Choose WhatsApp and YouTube upload profiles or return to Quality First."
         }
