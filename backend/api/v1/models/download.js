@@ -53,8 +53,12 @@ module.exports = async function downloadModel(request, response) {
       return;
     }
 
+    const configuredBucket = process.env.R2_BUCKET;
+    if (!configuredBucket || model.storage_bucket !== configuredBucket) {
+      throw new Error("R2_BUCKET_MISMATCH");
+    }
     const signed = signR2GetObject(model.storage_key, {
-      bucket: model.storage_bucket || process.env.R2_BUCKET,
+      bucket: configuredBucket,
       expiresIn: 300
     });
     sendJson(response, 200, {
@@ -71,7 +75,7 @@ module.exports = async function downloadModel(request, response) {
       expires_at: signed.expiresAt
     });
   } catch (error) {
-    const code = error?.message === "R2_NOT_CONFIGURED" ? "MODEL_STORAGE_NOT_CONFIGURED" : "MODEL_DOWNLOAD_UNAVAILABLE";
+    const code = ["R2_NOT_CONFIGURED", "R2_BUCKET_MISMATCH"].includes(error?.message) ? "MODEL_STORAGE_NOT_CONFIGURED" : "MODEL_DOWNLOAD_UNAVAILABLE";
     sendJson(response, 503, {
       error: { code, message: "Model downloads are temporarily unavailable." }
     });
