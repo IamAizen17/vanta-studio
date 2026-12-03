@@ -69,7 +69,7 @@ def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) ->
     onnx.checker.check_model(model, full_check=True)
     initializer_names = {item.name for item in model.graph.initializer}
     casts = []
-    normalized = []
+    normalized_inputs = []
     for value in model.graph.input:
         if value.name in initializer_names or value.type.tensor_type.elem_type != TensorProto.FLOAT16:
             continue
@@ -87,13 +87,33 @@ def normalize_runtime_inputs(source: pathlib.Path, destination: pathlib.Path) ->
             name=f"VANTA_InputCast_{len(casts)}",
         ))
         value.type.tensor_type.elem_type = TensorProto.FLOAT
-        normalized.append(original_name)
+        normalized_inputs.append(original_name)
+
+    output_casts = []
+    normalized_outputs = []
+    for value in model.graph.output:
+        if value.type.tensor_type.elem_type != TensorProto.FLOAT16:
+            continue
+        original_name = value.name
+        cast_name = f"{original_name}__vanta_fp32"
+        output_casts.append(helper.make_node(
+            "Cast",
+            [original_name],
+            [cast_name],
+            to=TensorProto.FLOAT,
+            name=f"VANTA_OutputCast_{len(output_casts)}",
+        ))
+        value.name = cast_name
+        value.type.tensor_type.elem_type = TensorProto.FLOAT
+        normalized_outputs.append(original_name)
+
     for node in reversed(casts):
         model.graph.node.insert(0, node)
+    model.graph.node.extend(output_casts)
     onnx.checker.check_model(model, full_check=True)
     destination.parent.mkdir(parents=True, exist_ok=True)
     onnx.save(model, str(destination))
-    return normalized
+    return {"inputs": normalized_inputs, "outputs": normalized_outputs}
 
 
 def tensor_metadata(value, model_id: str, input_count: int = 1) -> dict:
@@ -179,7 +199,7 @@ def main() -> None:
         original_target = original_dir / source.name
         runtime_target = runtime_dir / source.name
         shutil.copy2(source, original_target)
-        normalized_inputs = normalize_runtime_inputs(source, runtime_target)
+        normalization = normalize_runtime_inputs(source, runtime_target)
 
         session = ort.InferenceSession(str(runtime_target), providers=["CPUExecutionProvider"])
         initializer_names = {item.name for item in source_model.graph.initializer}
@@ -231,7 +251,8 @@ def main() -> None:
             "runtime_size_bytes": runtime_size,
             "runtime_sha256": sha256(runtime_target),
             "runtime_engine": "onnxruntime",
-            "fp16_inputs_normalized_to_fp32": normalized_inputs,
+            "fp16_inputs_normalized_to_fp32": normalized_inputs["inputs"],
+            "fp16_outputs_normalized_to_fp32": normalized_inputs["outputs"],
             "input_metadata": inputs,
             "output_metadata": outputs,
             "smoke_test_status": "cpu_inference_passed",
