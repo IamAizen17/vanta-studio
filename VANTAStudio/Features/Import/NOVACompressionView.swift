@@ -228,7 +228,7 @@ final class NOVACompressionViewModel: ObservableObject {
         let jobID = UUID()
         activeJobID = jobID
         BackgroundProcessingCoordinator.shared.begin(jobID: jobID) { [weak self] in
-            self?.cancelForBackgroundExpiration()
+            await self?.cancelForBackgroundExpiration()
         }
 
         Task {
@@ -362,17 +362,15 @@ final class NOVACompressionViewModel: ObservableObject {
         }
     }
 
-    private func cancelForBackgroundExpiration() {
+    private func cancelForBackgroundExpiration() async {
         guard let activeJobID else { return }
         backgroundExpirationRequested = true
         status = "Paused by iOS. This job can be restarted from Queue."
-        Task {
-            await worker.cancel(
-                jobID: activeJobID,
-                engineIdentifier: selectedEngine.rawValue,
-                preserveForRecovery: true
-            )
-        }
+        await worker.cancel(
+            jobID: activeJobID,
+            engineIdentifier: selectedEngine.rawValue,
+            preserveForRecovery: true
+        )
     }
 
     private func consume(_ event: EncodingEvent) {
