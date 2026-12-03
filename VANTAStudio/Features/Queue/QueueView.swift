@@ -182,7 +182,7 @@ struct QueueView: View {
         guard retryingJobID == nil else { return }
         retryingJobID = record.id
         recoveryMessage = nil
-        let worker = LocalEncodingWorker()
+        let worker = LocalEncodingWorker.shared
         let outputAlreadyExists = FileManager.default.fileExists(atPath: record.request.outputURL.path)
         if !outputAlreadyExists {
             BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
