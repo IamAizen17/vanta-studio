@@ -164,9 +164,15 @@ struct QueueView: View {
         guard retryingJobID == nil else { return }
         retryingJobID = record.id
         recoveryMessage = nil
+        BackgroundProcessingCoordinator.shared.begin(jobID: record.id) {
+            Task { await LocalEncodingWorker().cancel(jobID: record.id) }
+        }
 
         Task {
-            defer { retryingJobID = nil }
+            defer {
+                BackgroundProcessingCoordinator.shared.end(jobID: record.id)
+                retryingJobID = nil
+            }
             do {
                 let result = try await LocalEncodingWorker().run(record.request) { _ in }
                 let sourceAttributes = try FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
