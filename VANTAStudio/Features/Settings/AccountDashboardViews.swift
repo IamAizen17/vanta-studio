@@ -226,9 +226,6 @@ struct DeveloperToolsView: View {
                 LabeledContent("Connection", value: healthStatus)
                 Button("Refresh backend status") { Task { await refreshStatus() } }
             }
-            Section("Runtime") {
-                LabeledContent("AI features", value: "Deferred")
-            }
             Section("Diagnostics") {
                 Button("Refresh account data") {
                     Task {
