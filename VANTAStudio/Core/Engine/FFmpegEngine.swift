@@ -175,7 +175,8 @@ actor FFmpegEngine: EncodingEngine {
             let sourceFrameRate = Double(try await sourceTracks[0].load(.nominalFrameRate))
             guard requestedFrameRate.isValid,
                   sourceFrameRate.isFinite,
-                  abs(requestedFrameRate.framesPerSecond - sourceFrameRate) < 0.02 else {
+                  sourceFrameRate > 0,
+                  requestedFrameRate.framesPerSecond <= sourceFrameRate + 0.02 else {
                 throw FFmpegEngineError.unsupportedConfiguration
             }
         }
@@ -306,8 +307,15 @@ actor FFmpegEngine: EncodingEngine {
             "-pix_fmt", "yuv420p"
         ]
 
+        var videoFilters: [String] = []
         if let dimensions = configuration.outputDimensions {
-            arguments += ["-vf", "scale=\(dimensions.width):\(dimensions.height):flags=lanczos"]
+            videoFilters.append("scale=\(dimensions.width):\(dimensions.height):flags=lanczos")
+        }
+        if let frameRate = configuration.outputFrameRate {
+            videoFilters.append("fps=\(frameRate.numerator)/\(frameRate.denominator)")
+        }
+        if !videoFilters.isEmpty {
+            arguments += ["-vf", videoFilters.joined(separator: ",")]
         }
 
         switch configuration.audioMode {
