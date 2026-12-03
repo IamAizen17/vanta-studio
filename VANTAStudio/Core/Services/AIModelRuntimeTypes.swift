@@ -27,6 +27,7 @@ struct AIModelRuntimeDescriptor: Identifiable, Sendable {
     let id: String
     let version: String
     let sourceFormat: AIModelSourceFormat
+    let runtimeFormat: AIModelSourceFormat
     let runtimeEngine: AIModelRuntimeEngine
     let fileURL: URL
 }
