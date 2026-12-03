@@ -185,7 +185,7 @@ def main() -> None:
         "models": entries,
     }
     output.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps({
         "archive": archive.name,
@@ -195,7 +195,7 @@ def main() -> None:
         "model_count": len(entries),
         "validated_count": len(entries),
         "models": entries,
-    }, indent=2) + "\\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8")
     print(f"Validated and copied {len(entries)} original ONNX model(s) without graph modification.")
 
 
