@@ -79,7 +79,9 @@ actor EncodingJobRecoveryStore {
     private func load() throws -> [EncodingRecoveryRecord] {
         guard fileManager.fileExists(atPath: fileURL.path) else { return [] }
         let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder().decode([EncodingRecoveryRecord].self, from: data)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode([EncodingRecoveryRecord].self, from: data)
     }
 
     private func persist(_ records: [EncodingRecoveryRecord]) throws {
