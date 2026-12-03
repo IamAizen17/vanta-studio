@@ -34,6 +34,7 @@ final class AIModelProcessingService: ObservableObject {
     private let environment: ORTEnv?
     private let fileManager = FileManager.default
     private var sessions: [String: ORTSession] = [:]
+    private var memoryWarningObserver: NSObjectProtocol?
     private let decoder: JSONDecoder = {
         let value = JSONDecoder()
         value.keyDecodingStrategy = .convertFromSnakeCase
@@ -42,6 +43,15 @@ final class AIModelProcessingService: ObservableObject {
 
     private init() {
         environment = try? ORTEnv(loggingLevel: .warning)
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.releaseSessionsForMemoryPressure()
+            }
+        }
         reloadManifest()
     }
 
