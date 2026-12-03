@@ -1,65 +1,28 @@
 # VANTA STUDIO API
 
-This directory is the root of the separate Vercel backend project. Link the repository in Vercel and set **Root Directory** to `backend`. The backend is Node.js 22 and uses native Node APIs; there are no runtime npm dependencies.
+This directory is the Vercel API project. Set the Vercel project root to `backend`. It runs on Node.js 22 and uses native Node APIs with no runtime npm dependencies.
 
-## Implemented endpoints
+## API routes
 
 | Method | Path | Authentication | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/health` | Public | Liveness check. |
-| GET | `/api/v1/me` | Supabase bearer token | Validates the session and returns the verified user and profile. |
-| PATCH | `/api/v1/me` | Supabase bearer token | Updates only the caller's display name and HTTPS avatar URL. |
-| POST | `/api/v1/activity` | Supabase bearer token | Records at most one authenticated active-user event per UTC day. |
-| GET | `/api/v1/usage` | Supabase bearer token | Returns the caller's subscription and UTC-day usage counters. |
-| GET | `/api/v1/models` | Supabase bearer token | Returns the private AI model catalogue for signed-in users. |
-| POST | `/api/v1/models/download` | Supabase bearer token | Authorizes a model download and returns a five-minute Cloudflare R2 signed URL. |
-| GET | `/api/v1/admin/overview` | Supabase bearer token + database admin role | Returns aggregate signup, subscription and recorded usage-event metrics for the last 30 days. |
-| GET | `/api/v1/admin/audit` | Supabase bearer token + database admin role | Returns paginated administrative audit records. |
-| GET | `/api/v1/models` | Supabase bearer token | Lists the private AI model catalogue and download availability. |
-| POST | `/api/v1/models/download` | Supabase bearer token | Authorizes a model download and returns a five-minute R2 signed URL. |
+| GET | `/api/v1/me` | Supabase session | Returns the verified user and profile. |
+| PATCH | `/api/v1/me` | Supabase session | Updates only display name and HTTPS avatar URL. |
+| POST | `/api/v1/activity` | Supabase session | Records at most one active-user event per UTC day. |
+| GET | `/api/v1/usage` | Supabase session | Returns subscription and usage information. |
+| GET | `/api/v1/models` | Supabase session | Lists the private AI model catalogue. |
+| POST | `/api/v1/models/download` | Supabase session | Authorizes a model download and returns a five-minute R2 signed URL. |
+| GET | `/api/v1/admin/overview` | Supabase session + database admin role | Returns aggregate account and usage analytics. |
+| GET | `/api/v1/admin/audit` | Supabase session + database admin role | Returns paginated administrative audit records. |
 
-Protected requests use:
+Protected requests use `Authorization: Bearer <supabase-access-token>`. The API verifies each token with Supabase Auth. It never trusts client-supplied user IDs, roles, plans, subscriptions or quotas. Admin operations and model-download authorization repeat permission checks inside PostgreSQL. The service-role key is server-only.
 
-```http
-Authorization: Bearer <supabase-access-token>
-```
+Profile updates accept only `display_name` and `avatar_url`. Display names are trimmed and limited to 80 Unicode characters. Avatar URLs must be HTTPS and cannot contain embedded credentials. The caller's access token is forwarded to PostgREST so RLS and column grants remain the authorization boundary.
 
-Profile updates use `PATCH /api/v1/me` with a JSON object containing only `display_name` and/or `avatar_url`. Display names are trimmed and limited to 80 Unicode characters. Avatar URLs must be HTTPS and cannot contain embedded credentials. The caller's access token is forwarded to PostgREST, where the profile RLS policy and column grants remain the final authorization boundary.
+## Supabase database
 
-Call `POST /api/v1/activity` after an authenticated app session starts. The API derives the account ID from the verified session; the database records no more than one `app_active` event per account per UTC day. Do not send activity events for offline local compression or other local-only workflows.
-
-Administrators can request `GET /api/v1/admin/audit?limit=50&offset=0`. The page size is clamped in SQL and the audit function checks the caller's admin role independently of the API layer.
-
-Every protected route validates the token against Supabase Auth's `/auth/v1/user` endpoint. The API never trusts a client-provided user ID, role, plan, subscription status or quota. Admin analytics perform a second role check inside a restricted PostgreSQL function. The service-role key is only used server-side and is never returned to the client.
-
-Responses use JSON, `Cache-Control: no-store`, and stable error codes. Authentication-provider and database failures fail closed.
-
-## Supabase schema
-
-The migrations are in `supabase/migrations/`. They create:
-
-- `profiles`: one profile per Auth user; role defaults to `user`.
-- `subscriptions`: one subscription/entitlement record per user, defaulting to the Free plan.
-- `daily_usage`: UTC-day counters for server-side cloud exports and AI jobs. Local-only imports are not sent to the backend.
-- `usage_events`: server-recorded usage events for analytics.
-- `admin_audit_logs`: restricted administrative audit records.
-- `ai_models`: private model catalogue with version, precision, storage location, entitlement and integrity metadata.
-- `model_download_events`: server-recorded model download authorizations.
-- Row Level Security policies that isolate user data and prevent users from promoting their own role or changing subscription/usage records.
-- Auth triggers that provision profiles and Free subscription rows for new accounts, backfill existing Auth users, and keep profile email synchronized.
-- `admin_overview(actor_id)`: aggregate analytics function executable only by the server's `service_role`; it independently verifies the actor's database role.
-- `record_app_activity(actor_id)`: idempotent daily activity event used for active-account analytics; the actor ID is always taken from the verified Supabase session.
-- `admin_audit_page(actor_id, page_size, page_offset)`: bounded, paginated audit read function with an independent SQL admin check.
-- `authorize_model_download(actor_id, requested_model_id)`: service-role-only authorization that checks the verified account, model availability and Pro entitlement before recording a download and returning its private R2 object key.
-- Model downloads are signed server-side using Cloudflare R2's S3-compatible SigV4 protocol. The iOS app downloads directly from R2 and verifies the published SHA-256 checksum before installing the file.
-- `ai_models`: server-managed catalogue for ONNX model versions, object keys, checksums, file sizes and availability. Client roles cannot read or modify model storage metadata directly.
-- `model_download_events`: server-recorded download authorization events.
-- `authorize_model_download(actor_id, requested_model_id)`: checks the authenticated account, model availability and any Pro requirement inside PostgreSQL before recording the download and returning the private object metadata.
-- A partial unique index that prevents duplicate daily active-user events.
-
-### Apply the migration
-
-Install the Supabase CLI, then run from the repository root:
+Apply migrations from the repository root:
 
 ```sh
 supabase --workdir backend login
@@ -67,7 +30,18 @@ supabase --workdir backend link --project-ref YOUR_PROJECT_REF
 supabase --workdir backend db push
 ```
 
-Review the migration in the Supabase SQL editor before production deployment. To promote the first administrator, obtain that user's UUID from Supabase Authentication and run this statement in the SQL editor as the project owner:
+Review migrations before production deployment. The migrations create:
+
+- `profiles`: one profile per Auth user, with a database-controlled `user` or `admin` role.
+- `subscriptions`: one Free/Pro entitlement record per user.
+- `daily_usage` and `usage_events`: usage counters and analytics events.
+- `admin_audit_logs`: restricted administrative audit records.
+- `ai_models`: private ONNX model catalogue, object keys, versions, entitlement flags and integrity metadata.
+- `model_download_events`: server-recorded model download authorizations.
+
+Auth triggers create profile and Free subscription rows for new accounts, backfill existing Auth users and synchronize profile email. RLS prevents users from changing their role, subscription or usage records. `authorize_model_download` is executable only by `service_role`; it checks account existence, model availability and any Pro requirement inside PostgreSQL before returning the private object metadata. The integrity migration prevents a model from being marked available without both a positive file size and a SHA-256 digest.
+
+To promote the first administrator, obtain the user's UUID from Supabase Authentication and run this statement in the SQL editor as the project owner:
 
 ```sql
 update public.profiles
@@ -75,70 +49,63 @@ set role = 'admin'
 where id = 'AUTH_USER_UUID';
 ```
 
-Do not expose role assignment as a public API. Do not accept role claims from user-editable metadata.
+Never expose role assignment as a public API or accept role claims from user-editable metadata.
 
 ## Vercel environment variables
 
 Set these in Vercel Project Settings for Preview and Production:
 
-| Variable | Required | Purpose |
+| Variable | Required for | Purpose |
 |---|---|---|
-| `SUPABASE_URL` | Yes | Supabase project URL. |
-| `SUPABASE_ANON_KEY` | Yes | Supabase publishable/anon key used with the caller's token. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-only access for admin analytics, model catalogue reads and download authorization. |
+| `SUPABASE_URL` | All protected routes | Supabase project URL. |
+| `SUPABASE_ANON_KEY` | All protected routes | Supabase publishable/anon key used with the caller's token. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin and model APIs | Server-only database access for protected RPCs and catalogue reads. |
 | `R2_ACCOUNT_ID` | Model downloads | Cloudflare account ID for the R2 S3-compatible endpoint. |
-| `R2_ACCESS_KEY_ID` | Model downloads | R2 API token access key ID with read access to the model bucket. |
+| `R2_ACCESS_KEY_ID` | Model downloads | R2 S3-compatible access key with read access to the model bucket. |
 | `R2_SECRET_ACCESS_KEY` | Model downloads | Matching R2 secret access key. |
-| `R2_BUCKET` | Model downloads | Private model bucket name. Defaults to `vanta-models`. |
+| `R2_BUCKET` | Model downloads | Private bucket name, `vanta-models`. |
 
-Use the service-role secret and all R2 credentials only in Vercel. Never put them in the iOS app, source control, build settings or a public environment variable. Do not share Preview and Production credentials.
+Use an R2 S3-compatible credential scoped to read objects from the model bucket. Keep the service-role key and R2 credentials only in Vercel. Never put them in the iOS app, source control, build settings or public environment variables. Keep Preview and Production credentials separate.
 
-## Authentication providers
+## iOS authentication setup
 
-Supabase Auth owns credential verification, email confirmation, password recovery and OAuth exchange. Configure Apple and Google providers in Supabase Authentication, including provider credentials and exact callback/redirect URLs. Register the app's URL scheme/universal-link redirect in Supabase and the iOS app. Keep OAuth client secrets on the provider/Supabase side, never in the app.
+The iOS target uses the Supabase Swift SDK for email/password authentication, Google OAuth, Sign in with Apple, session persistence, refresh and sign-out. Configure these build settings for the `VANTAStudio` app target, either directly in Xcode or through a private, untracked xcconfig:
 
-For production email confirmation and password recovery, connect Resend as Supabase Auth's custom SMTP provider. Verify the sending domain in Resend and configure the sender address in Supabase Authentication email settings. Resend SMTP uses host `smtp.resend.com`, username `resend`, and the Resend API key as the SMTP password; use a supported TLS port such as 465 or 587. Configure Auth templates, confirmation behaviour and rate limits before public signup. Do not send auth emails directly from the iOS app.
+| Build setting | Value |
+|---|---|
+| `VANTA_SUPABASE_URL` | Your Supabase project URL. |
+| `VANTA_SUPABASE_ANON_KEY` | Your Supabase publishable/anon key only. |
+| `VANTA_API_BASE_URL` | The deployed Vercel API origin, without an `/api` suffix. |
 
-## AI model catalogue and downloads
+The app registers `vanta://auth-callback`. Add this exact URL to Supabase Authentication's allowed redirect URLs. Configure Google OAuth credentials in Supabase. For Apple, enable Sign in with Apple for the app's bundle identifier and configure the Apple provider in Supabase. Apple Developer signing and capability configuration are required for device distribution. The Supabase service-role key and R2 credentials must never be embedded in the app.
 
-The initial catalogue contains these two ONNX models:
+Supabase Auth handles password verification, email confirmation and recovery. For production email delivery, configure Resend as Supabase Auth's custom SMTP provider, verify the sending domain and configure the sender address. Do not send authentication emails directly from the iOS app.
 
-| Model ID | File | Feature | Precision | Scale |
-|---|---|---|---|---|
-| `glide_x2_half` | `Glide-x2-half.v1.onnx` | Frame interpolation | FP16 | 2x |
-| `compact_general_x4` | `Compact-general-x4.fp32.onnx` | Upscaling | FP32 | 4x |
+## AI model catalogue and R2 downloads
 
-The expected private R2 object keys are `models/frame-interpolation/Glide-x2-half.v1.onnx` and `models/upscaling/Compact-general-x4.fp32.onnx`. Model files are not committed to Git. Catalogue rows start with `is_available = false`; after the files are uploaded, populate the exact byte size and SHA-256 digest, then set `is_available = true`. Migration 004 prevents a model from being enabled without both integrity values.
-
-The catalogue endpoint requires a valid Supabase session. The download endpoint validates the same session, checks any Pro entitlement inside PostgreSQL, records the authorization and returns a short-lived signed R2 URL. The app downloads the bytes directly from R2, validates the SHA-256 digest and only then installs the model in Application Support. R2 credentials and object keys are never sent to the app.
-
-## Offline-first boundary
-
-The backend is not required for local Files/Photos import, media inspection, NOVA local compression, export, playback or local library management. Those features must remain usable without an account or network connection. AI model catalogue access and downloads require an authenticated account and network access. The on-device AI inference pipeline is not enabled yet; downloading a model does not imply that an AI processing tool is ready.
-
-## Private AI model downloads
-
-AI model binaries are stored in a private Cloudflare R2 bucket and are never committed to Git. The catalogue migration registers these initial models as unavailable until their binary files are uploaded and verified:
+The initial model catalogue contains:
 
 | Model ID | File | Feature | Precision | Scale |
 |---|---|---|---|---|
 | `glide_x2_half` | `Glide-x2-half.v1.onnx` | Frame interpolation | FP16 | 2× |
 | `compact_general_x4` | `Compact-general-x4.fp32.onnx` | Upscaling | FP32 | 4× |
 
-The database seed uses these object keys:
+Expected private R2 object keys:
 
 - `models/frame-interpolation/Glide-x2-half.v1.onnx`
 - `models/upscaling/Compact-general-x4.fp32.onnx`
 
-The model catalogue requires a valid Supabase session. The download endpoint accepts `POST /api/v1/models/download` with a JSON body containing `model_id` set to `glide_x2_half` or `compact_general_x4`. PostgreSQL re-checks account existence, model availability and any Pro entitlement before recording the download. Vercel then creates a five-minute AWS Signature V4 URL for the private R2 object. The app downloads directly from R2; large model bytes do not pass through Vercel.
+Both catalogue rows start with `is_available = false` and `requires_pro = false`. Model access currently requires a signed-in account, not a Pro subscription. Once the model files are provided, upload each binary to its exact object key, calculate its byte size and SHA-256 digest, update `size_bytes` and `sha256`, then set `is_available = true` through an authorized database-owner workflow. Do not publish a model until both integrity values have been checked against the uploaded binary.
 
-Once the model files are supplied, upload them to the exact object keys above. Calculate SHA-256 and file size from the uploaded binaries, then update `size_bytes`, `sha256` and `is_available = true` for the corresponding `ai_models` rows using an authorized database-owner/admin workflow. Do not enable a model until the stored checksum and size have been verified against the source file. Model access currently requires login; both seed rows have `requires_pro = false`. This can be changed later without changing the download API.
+The iOS app requests a short-lived signed URL from Vercel and downloads the binary directly from private R2. Model bytes do not pass through Vercel. The app checks the model ID, version, filename, size and SHA-256 digest before atomically installing the file in Application Support. A missing checksum or size blocks installation.
 
-The iOS client must verify the downloaded file's SHA-256 against the catalogue metadata before moving it into its permanent model directory. A missing checksum must be treated as not ready for production download, not as permission to skip verification.
+## Offline-first boundary
 
-## Explicitly not included
+Local Files/Photos import, media inspection, NOVA compression, export, playback, history and library management do not require an account or network connection. Login is required for AI model catalogue access, downloads and AI features. The downloaded models are intended for on-device inference; downloading them does not mean the inference pipeline is enabled yet.
 
-This phase does not implement cloud rendering, cloud compression, remote AI inference, payment processing or background workers. AI model inference is intended to run on the device after a verified model download. Local import, inspection, compression, export and library management remain usable without login or network access. Login is required for model catalogue access, model downloads and AI features.
+## Out of scope
+
+This phase does not include cloud rendering, cloud compression, remote AI inference, payment processing or background workers. Payment-provider selection and billing are deferred. Vercel is used for short API requests, authentication, authorization and signed URL generation, not long-running media processing.
 
 ## Development and verification
 
@@ -147,4 +114,4 @@ cd backend
 npm test
 ```
 
-The test suite uses Node's built-in test runner and mocks upstream HTTP calls. It does not require production credentials. The GitHub Actions workflow also runs JavaScript syntax checks and this test suite.
+The Node test suite uses the built-in test runner and mocked upstream HTTP calls. It does not require production credentials. GitHub Actions also runs JavaScript syntax checks, migration structural/security checks and the iOS Simulator build/tests.
