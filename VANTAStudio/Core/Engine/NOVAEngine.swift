@@ -30,7 +30,7 @@ enum NOVAEngineError: LocalizedError, Sendable {
         case .unsupportedExecutionMode:
             return "NOVA currently selects the system encoder automatically. Explicit software or hardware selection is not available yet."
         case .unsupportedFrameRateConversion:
-            return "NOVA currently preserves the source frame rate. Choose the original frame rate to continue."
+            return "The requested frame rate is invalid or higher than the source. Choose the source frame rate or a lower rate."
         case .invalidInputOrOutputURL:
             return "The input or output location is invalid."
         case .outputAlreadyExists:
@@ -269,6 +269,7 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
     private var completedTracks = 0
     private var terminal = false
     private var cancelled = false
+    private var lastWrittenVideoTimestamp: CMTime?
     private var state: EncodingJobState = .preparing
 
     private init(
@@ -322,7 +323,10 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
 
         if let requestedRate = request.configuration.outputFrameRate {
             let sourceRate = sourceInspection.frameRate ?? 0
-            guard abs(requestedRate.framesPerSecond - sourceRate) < 0.02 else {
+            guard requestedRate.isValid,
+                  sourceRate.isFinite,
+                  sourceRate > 0,
+                  requestedRate.framesPerSecond <= sourceRate + 0.02 else {
                 throw NOVAEngineError.unsupportedFrameRateConversion
             }
         }
@@ -568,9 +572,29 @@ private final class NOVAEncodingOperation: @unchecked Sendable {
                 return
             }
 
-            guard writer.status == .writing, input.append(sampleBuffer) else {
-                fail(writer.error ?? NOVAEngineError.mediaWriteFailed)
-                return
+            var shouldAppend = true
+            if isVideo,
+               let targetRate = request.configuration.outputFrameRate,
+               targetRate.isValid {
+                let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                if let previousTimestamp = lastWrittenVideoTimestamp {
+                    let elapsed = CMTimeSubtract(timestamp, previousTimestamp)
+                    let minimumInterval = CMTime(
+                        value: Int64(targetRate.denominator),
+                        timescale: Int32(targetRate.numerator)
+                    )
+                    shouldAppend = CMTimeCompare(elapsed, minimumInterval) >= 0
+                }
+                if shouldAppend {
+                    lastWrittenVideoTimestamp = timestamp
+                }
+            }
+
+            if shouldAppend {
+                guard writer.status == .writing, input.append(sampleBuffer) else {
+                    fail(writer.error ?? NOVAEngineError.mediaWriteFailed)
+                    return
+                }
             }
 
             if isVideo {
