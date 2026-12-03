@@ -21,7 +21,7 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
 
 + (void)probeEncodersWithCompletion:(VANTAFFmpegProbeCompletion)completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        FFmpegSession *session = [FFmpegKit executeWithArguments:@[@"-hide_banner", "-encoders"]];
+        FFmpegSession *session = [FFmpegKit executeWithArguments:@[@"-hide_banner", @"-encoders"]];
         ReturnCode *returnCode = [session getReturnCode];
         if (![ReturnCode isSuccess:returnCode]) {
             NSString *error = [session getFailStackTrace] ?: [session getAllLogsAsString];
