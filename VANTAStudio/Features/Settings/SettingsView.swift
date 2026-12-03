@@ -68,7 +68,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Text("Account, subscription, cloud rendering and admin tools will appear when their secure services are connected.")
+                Text("AI model access requires a signed-in account. Local media import, compression and export remain available without one.")
                     .font(.system(size: 12))
                     .foregroundStyle(VANTATheme.textSecondary)
             }
@@ -228,7 +228,7 @@ struct AboutAppView: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(VANTATheme.amber)
-                    Text("VANTA is in beta. Features such as AI enhancement, accounts and cloud rendering are not enabled in this build.")
+                    Text("VANTA is in beta. Account sign-in and model downloads are available. On-device AI processing and cloud rendering are not enabled in this build.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
