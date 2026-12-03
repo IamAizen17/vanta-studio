@@ -804,7 +804,7 @@ struct LicensesView: View {
                     FlowLayoutFallback(items: appleFrameworks)
                 }
                 licenseCard(title: "Third-party dependencies", symbol: "shippingbox") {
-                    Text("No third-party Swift package dependencies are declared in the current XcodeGen project configuration. This section will be updated if external packages or bundled components are introduced.")
+                    Text("VANTA uses the Supabase Swift SDK for account authentication and secure session management. Review its license and third-party notices in the upstream Supabase Swift repository.")
                         .font(.system(size: 12))
                         .foregroundStyle(VANTATheme.textSecondary)
                 }
