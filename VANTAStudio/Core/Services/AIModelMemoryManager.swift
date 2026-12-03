@@ -17,6 +17,7 @@ final class AIModelMemoryManager {
     private let lock = NSLock()
     private var configuredLimit = 64 * 1024 * 1024
     private var memoryWarningObserver: NSObjectProtocol?
+    private var appActiveObserver: NSObjectProtocol?
 
     var cacheLimitBytes: Int {
         lock.lock()
@@ -34,11 +35,21 @@ final class AIModelMemoryManager {
         ) { [weak self] _ in
             self?.handleMemoryPressure()
         }
+        appActiveObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.resetCacheLimit()
+        }
     }
 
     deinit {
         if let memoryWarningObserver {
             NotificationCenter.default.removeObserver(memoryWarningObserver)
+        }
+        if let appActiveObserver {
+            NotificationCenter.default.removeObserver(appActiveObserver)
         }
     }
 
@@ -70,6 +81,10 @@ final class AIModelMemoryManager {
     func handleMemoryPressure() {
         cache.removeAllObjects()
         setCacheLimit(bytes: 16 * 1024 * 1024)
+        Task { @MainActor in
+            AIModelProcessingService.shared.releaseSessionsForMemoryPressure()
+            AIModelRuntimeRegistry.shared.releaseSessions()
+        }
     }
 
     func resetCacheLimit() {
