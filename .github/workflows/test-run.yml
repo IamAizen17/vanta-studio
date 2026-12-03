@@ -274,7 +274,7 @@ jobs:
             }
           }
           const ort = fs.readFileSync(files[6], "utf8").toLowerCase();
-          for (const format of ["ort", "mlmodel", "mlpackage", "pte", "safetensors", "tflite", "gguf"]) {
+          for (const format of ["ort", "mlmodel", "mlpackage", "pte", "pt", "safetensors", "tflite", "gguf"]) {
             if (!ort.includes(format)) {
               throw new Error("Model catalogue migration is missing format: " + format);
             }
