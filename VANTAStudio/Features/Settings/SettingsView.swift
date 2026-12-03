@@ -241,7 +241,7 @@ struct AboutAppView: View {
                             .scaledToFit()
                             .frame(width: 54, height: 54)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        Text("VANTA STUDIO")
+                        Text("Vanta Studio")
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                             .tracking(1.2)
                             .foregroundStyle(VANTATheme.textPrimary)
@@ -386,7 +386,7 @@ private struct ToxxicCreditPanel: View {
             isAnimating = true
         }
         .animation(
-            reduceMotion ? nil : .linear(duration: 18).repeatForever(autoreverses: false),
+            reduceMotion ? nil : VANTATheme.motionAmbient,
             value: isAnimating
         )
     }
@@ -666,6 +666,7 @@ private struct PatchNoteRelease: Identifiable {
     let entries: [PatchNoteEntry]
 }
 struct PatchNotesView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedReleaseID = AppVersion.buildNumber
     @State private var selectedCategory: PatchNoteCategory = .new
     private let releases: [PatchNoteRelease] = [
@@ -742,7 +743,7 @@ struct PatchNotesView: View {
                 HStack(spacing: 8) {
                     ForEach(releases) { release in
                         Button {
-                            withAnimation(.easeInOut(duration: 0.16)) {
+                            withAnimation(reduceMotion ? nil : VANTATheme.motionQuick) {
                                 selectedReleaseID = release.id
                                 selectedCategory = .new
                             }
