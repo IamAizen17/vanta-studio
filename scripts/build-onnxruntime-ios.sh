@@ -3,7 +3,7 @@ set -euo pipefail
 
 ORT_VERSION="${ORT_VERSION:-1.24.2}"
 ORT_TAG="v${ORT_VERSION}"
-ORT_SOURCE="${RUNNER_TEMP:-/tmp}/onnxruntime-${ORT_VERSION}"
+ORT_SOURCE="${ORT_SOURCE:-${RUNNER_TEMP:-/tmp}/onnxruntime-${ORT_VERSION}}"
 ORT_PODS="${RUNNER_TEMP:-/tmp}/onnxruntime-pods-${ORT_VERSION}"
 
 if ! command -v cmake >/dev/null 2>&1; then brew install cmake; fi
