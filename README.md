@@ -4,7 +4,7 @@
 
 VANTA STUDIO is a planned native iPhone and iPad application for local video compression, advanced encoding, AI-assisted enhancement and optional cloud rendering. It is designed as a creator-focused workstation rather than a basic file compressor.
 
-> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are implemented. NOVA has a native AVAssetReader/AVAssetWriter H.264/HEVC MP4 pipeline with optional AAC, gated by the device's runtime VideoToolbox encoder inventory. The compression planner now uses the measured source video/audio bitrate for Quality First and avoids its former aggressive pixel-rate cap; Balanced and Smaller File retain more aggressive bitrate targets. The app records completed exports in Queue, auto-saves them to Photos when permission is granted, provides ShareLink, and exposes local library/export/Photos deletion through Storage Management. Re-encoding remains lossy and output size can increase. Beta 0.1.2 build 5 passed the GitHub Actions repository validation and iOS Simulator build/XCTest workflow. The build 6 HEVC extension is awaiting its own CI run and physical-device codec validation. ANVIL (HandBrake/libhb) remains blocked pending its separate owner-controlled engine repository and iOS port. NOVA is exposed as an experimental beta workflow only; it is not production-approved until simulator tests and physical-device encode/quality checks pass. ANVIL remains unavailable. AI inference, account services and cloud rendering are not operational yet.
+> **Project status:** Native SwiftUI app foundation is now in the repository. The current implementation includes adaptive navigation, the design-token layer, a custom VANTA app icon and in-app brand mark, coordinated and cancellable local video imports, safe local library management, AVFoundation metadata inspection, cached preview thumbnails and a media review screen. A neutral encoding-engine contract and capability validator are implemented. NOVA has a native AVAssetReader/AVAssetWriter H.264/HEVC MP4 pipeline with optional AAC, gated by the device's runtime VideoToolbox encoder inventory. The compression planner now uses the measured source video/audio bitrate for Quality First and avoids its former aggressive pixel-rate cap; Balanced and Smaller File retain more aggressive bitrate targets. The app records completed exports in Queue, auto-saves them to Photos when permission is granted, provides ShareLink, and exposes local library/export/Photos deletion through Storage Management. Re-encoding remains lossy and output size can increase. Beta 0.1.2 build 5 passed the GitHub Actions repository validation and iOS Simulator build/XCTest workflow. The build 6 HEVC extension is awaiting its own CI run and physical-device codec validation. ANVIL (HandBrake/libhb) remains blocked pending its separate owner-controlled engine repository and iOS port. NOVA is exposed as an experimental beta workflow only; it is not production-approved until simulator tests and physical-device encode/quality checks pass. ANVIL remains unavailable. AI inference and model downloads are deferred from the app target while Supabase Auth and account integration are stabilized. Cloud rendering remains deferred.
 
 ## Product goals
 
@@ -40,8 +40,8 @@ Full specification: [docs/design.md](docs/design.md).
 | Advanced Encoder | Video/audio/subtitle/filter/metadata controls |
 | Queue | Local/cloud status, cancellation, retry and recovery |
 | Presets | Built-in General, WhatsApp Status and YouTube upload profiles; custom profiles planned |
-| AI Studio | Upscaling, interpolation, restoration and denoising |
-| Model Library | Download, verify, update and remove AI models |
+| AI Studio | Deferred; model runtime is retained outside the active app target |
+| Model Library | Deferred; catalogue, model files and distribution tooling are retained for a later milestone |
 | Cloud Render | Remote encoding for eligible Pro users |
 | History | Processing records and file-size comparisons |
 | Settings | Account, appearance, storage, privacy and preferences |
@@ -63,7 +63,7 @@ Features are planned until implemented and verified. AI and Cloud Render must no
 - Ad-free experience.
 - Early access to beta features.
 - Additional customisation.
-- Premium AI models and presets.
+- Premium features and presets when subscriptions are available.
 - One cloud render per day.
 
 Exact prices, billing periods and purchase flow are not defined. Whop is the intended payment-management service under consideration, but Apple App Store payment requirements must be reviewed before shipping digital subscriptions in the iOS app. Entitlements must be verified server-side.
