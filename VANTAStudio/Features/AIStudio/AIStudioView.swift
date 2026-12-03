@@ -16,11 +16,7 @@ struct AIStudioView: View {
         .navigationTitle("AI Studio")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: auth.isSignedIn) {
-            if auth.isSignedIn {
-                await modelLibrary.refresh()
-            } else {
-                await modelLibrary.refresh()
-            }
+            await modelLibrary.refresh()
         }
     }
 
