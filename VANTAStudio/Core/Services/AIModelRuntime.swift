@@ -4,38 +4,6 @@ import CoreML
 import CoreVideo
 import Foundation
 
-enum AIModelSourceFormat: String, Codable {
-    case onnx
-    case coreMLModel = "mlmodel"
-    case coreMLPackage = "mlpackage"
-    case coreMLCompiled = "mlmodelc"
-    case execuTorchProgram = "pte"
-    case pytorchCheckpoint = "pth"
-    case safeTensors = "safetensors"
-    case tflite
-    case gguf
-}
-
-enum AIModelRuntimeEngine: String, Codable {
-    case onnxRuntime = "onnxruntime"
-    case coreML = "coreml"
-    case execuTorch = "executorch"
-    case tensorflowLite = "tensorflowlite"
-    case llamaCpp = "llama.cpp"
-}
-
-struct AIModelRuntimeDescriptor: Identifiable {
-    let id: String
-    let version: String
-    let sourceFormat: AIModelSourceFormat
-    let runtimeEngine: AIModelRuntimeEngine
-    let fileURL: URL
-}
-
-protocol AIModelInferenceSession: AnyObject {
-    func predict(images: [CGImage]) async throws -> CGImage
-}
-
 protocol AIModelRuntimeBackend {
     var engine: AIModelRuntimeEngine { get }
     func canLoad(_ model: AIModelRuntimeDescriptor) -> Bool
@@ -123,7 +91,7 @@ struct CoreMLRuntimeBackend: AIModelRuntimeBackend {
 
     func canLoad(_ model: AIModelRuntimeDescriptor) -> Bool {
         model.runtimeEngine == .coreML
-            && [.coreMLModel, .coreMLPackage, .coreMLCompiled].contains(model.sourceFormat)
+            && [.mlmodel, .mlpackage, .mlmodelc].contains(model.sourceFormat)
     }
 
     func load(_ descriptor: AIModelRuntimeDescriptor) async throws -> any AIModelInferenceSession {
