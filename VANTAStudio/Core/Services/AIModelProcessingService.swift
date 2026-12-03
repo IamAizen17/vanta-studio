@@ -57,7 +57,7 @@ final class AIModelProcessingService: ObservableObject {
                 return BundledAIModel(
                     id: installed.id,
                     displayName: installed.displayName,
-                    runtimeFile: bundled?.runtimeFile,
+                    runtimeFile: bundled?.runtimeFile.flatMap { fileManager.fileExists(atPath: bundledModelURL($0).path) ? $0 : nil },
                     conversionStatus: "downloaded",
                     sourceFormat: installed.format,
                     runtimeEngine: installed.runtimeEngine,
