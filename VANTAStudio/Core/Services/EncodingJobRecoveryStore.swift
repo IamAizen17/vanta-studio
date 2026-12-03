@@ -114,6 +114,7 @@ actor LocalEncodingWorker {
     private let ffmpegEngine = FFmpegEngine()
     private let recoveryStore = EncodingJobRecoveryStore.shared
     private var backgroundInterruptedJobIDs = Set<UUID>()
+    private var cancelledJobIDs = Set<UUID>()
 
     func capabilities() async throws -> EngineCapabilities {
         try await novaEngine.capabilities()
@@ -125,6 +126,9 @@ actor LocalEncodingWorker {
     ) async throws -> EncodingOutput {
         do {
             try await recoveryStore.save(request)
+            if backgroundInterruptedJobIDs.contains(request.jobID) || cancelledJobIDs.contains(request.jobID) {
+                throw CancellationError()
+            }
             let output: EncodingOutput
             switch request.engineIdentifier {
             case "ffmpeg":
@@ -135,6 +139,8 @@ actor LocalEncodingWorker {
                 throw LocalEncodingWorkerError.unsupportedEngine(request.engineIdentifier)
             }
             try await recoveryStore.update(jobID: request.jobID, state: .completed)
+            backgroundInterruptedJobIDs.remove(request.jobID)
+            cancelledJobIDs.remove(request.jobID)
             return output
         } catch is CancellationError {
             if backgroundInterruptedJobIDs.remove(request.jobID) != nil {
@@ -144,10 +150,13 @@ actor LocalEncodingWorker {
                     error: "iOS ended the background execution window. Retry this job from Queue."
                 )
             } else {
+                cancelledJobIDs.remove(request.jobID)
                 try? await recoveryStore.update(jobID: request.jobID, state: .cancelled)
             }
             throw CancellationError()
         } catch {
+            backgroundInterruptedJobIDs.remove(request.jobID)
+            cancelledJobIDs.remove(request.jobID)
             try? await recoveryStore.update(
                 jobID: request.jobID,
                 state: .failed,
@@ -162,8 +171,11 @@ actor LocalEncodingWorker {
         engineIdentifier: String = "nova",
         preserveForRecovery: Bool = false
     ) async {
+        guard engineIdentifier == "ffmpeg" || engineIdentifier == "nova" else { return }
         if preserveForRecovery {
             backgroundInterruptedJobIDs.insert(jobID)
+        } else {
+            cancelledJobIDs.insert(jobID)
         }
         switch engineIdentifier {
         case "ffmpeg":
