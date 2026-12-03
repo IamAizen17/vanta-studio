@@ -123,9 +123,8 @@ actor LocalEncodingWorker {
         _ request: EncodingRequest,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws -> EncodingOutput {
-        try await recoveryStore.save(request)
-
         do {
+            try await recoveryStore.save(request)
             let output: EncodingOutput
             switch request.engineIdentifier {
             case "ffmpeg":
