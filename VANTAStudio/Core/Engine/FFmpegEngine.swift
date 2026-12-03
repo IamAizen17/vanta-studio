@@ -85,10 +85,10 @@ actor FFmpegEngine: EncodingEngine {
         guard VANTAFFmpegBridge.isAvailable() else {
             throw FFmpegEngineError.runtimeUnavailable
         }
-        guard activeJobIDs.insert(request.jobID).inserted, activeJobIDs.count == 1 else {
-            activeJobIDs.remove(request.jobID)
+        guard activeJobIDs.isEmpty else {
             throw FFmpegEngineError.engineBusy
         }
+        activeJobIDs.insert(request.jobID)
         defer { activeJobIDs.remove(request.jobID) }
         guard request.inputURL.isFileURL,
               request.outputURL.isFileURL,
