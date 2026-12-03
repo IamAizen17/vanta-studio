@@ -103,6 +103,16 @@ jobs:
           python3 -m pip install "boto3==1.35.99"
           python3 scripts/publish-ai-models-to-r2.py
 
+      - name: Checkout official ONNX Runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/onnxruntime
+          ref: v1.24.2
+          path: .ort-source
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Generate Xcode project
         shell: bash
         run: |
@@ -118,6 +128,7 @@ jobs:
             VANTAStudio/Core/Services/AIModelRuntime.swift \
             VANTAStudio/Core/Services/AIModelMemoryManager.swift \
             VANTAStudio/Core/Services/AIFramePipeline.swift
+          export ORT_SOURCE="$GITHUB_WORKSPACE/.ort-source"
           source scripts/build-onnxruntime-ios.sh
           pod install
           [[ -d VANTAStudio.xcworkspace ]] || { echo "::error::CocoaPods did not create the app workspace."; exit 1; }
