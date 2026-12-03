@@ -13,6 +13,9 @@ struct BundledAIModel: Decodable, Identifiable {
     let displayName: String
     let runtimeFile: String?
     let conversionStatus: String
+    let sourceFormat: String?
+    let runtimeEngine: String?
+    let version: String?
     let inputMetadata: [ModelTensorMetadata]
     let outputMetadata: [ModelTensorMetadata]
 }
@@ -48,18 +51,20 @@ final class AIModelProcessingService: ObservableObject {
             return fileManager.fileExists(atPath: bundledModelURL(path).path)
         }
         let downloaded = ModelLibraryStore.shared.models
-            .filter { $0.format == "ort" && ModelLibraryStore.shared.isInstalled($0) }
-            .compactMap { installed in
-                models.first(where: { $0.id == installed.id }).map {
-                    BundledAIModel(
-                        id: $0.id,
-                        displayName: $0.displayName,
-                        runtimeFile: nil,
-                        conversionStatus: "downloaded",
-                        inputMetadata: $0.inputMetadata,
-                        outputMetadata: $0.outputMetadata
-                    )
-                }
+            .filter { ModelLibraryStore.shared.isInstalled($0) && ["onnx", "mlmodel", "mlpackage", "mlmodelc"].contains($0.format) }
+            .compactMap { installed -> BundledAIModel? in
+                let bundled = models.first(where: { $0.id == installed.id })
+                return BundledAIModel(
+                    id: installed.id,
+                    displayName: installed.displayName,
+                    runtimeFile: bundled?.runtimeFile,
+                    conversionStatus: "downloaded",
+                    sourceFormat: installed.format,
+                    runtimeEngine: installed.runtimeEngine,
+                    version: installed.version,
+                    inputMetadata: bundled?.inputMetadata ?? [],
+                    outputMetadata: bundled?.outputMetadata ?? []
+                )
             }
         var seen = Set<String>()
         return (bundled + downloaded).filter { seen.insert($0.id).inserted }
@@ -93,21 +98,50 @@ final class AIModelProcessingService: ObservableObject {
         guard let descriptor = availableModels.first(where: { $0.id == modelID }) else {
             throw AIModelProcessingError.modelNotBundled
         }
+        if descriptor.runtimeEngine == "coreml" {
+            let modelURL: URL
+            if let relative = descriptor.runtimeFile {
+                modelURL = bundledModelURL(relative)
+            } else if let installed = ModelLibraryStore.shared.installedModelURL(modelID: descriptor.id) {
+                modelURL = installed
+            } else {
+                throw AIModelProcessingError.modelNotBundled
+            }
+            guard let format = AIModelSourceFormat(rawValue: modelURL.pathExtension) else {
+                throw AIModelProcessingError.unsupportedRuntime
+            }
+            let runtimeDescriptor = AIModelRuntimeDescriptor(
+                id: descriptor.id,
+                version: descriptor.version ?? "1",
+                sourceFormat: format,
+                runtimeEngine: .coreML,
+                fileURL: modelURL
+            )
+            let coreMLSession = try await AIModelRuntimeRegistry.shared.load(runtimeDescriptor)
+            return try await AIFramePipeline.shared.process(frames: frames, using: coreMLSession)
+        }
+
         let session = try loadSession(for: descriptor)
         let inputs = try makeInputs(descriptor: descriptor, frames: frames)
         let outputNames = Set(try session.outputNames())
 
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let outputs = try session.run(withInputs: inputs, outputNames: outputNames, runOptions: nil)
-                    guard let outputName = outputNames.sorted().first,
-                          let output = outputs[outputName] else {
-                        throw AIModelProcessingError.missingOutput
+        return try await AIFramePipeline.shared.process {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let outputs = try session.run(
+                            withInputs: inputs,
+                            outputNames: outputNames,
+                            runOptions: nil
+                        )
+                        guard let outputName = outputNames.sorted().first,
+                              let output = outputs[outputName] else {
+                            throw AIModelProcessingError.missingOutput
+                        }
+                        continuation.resume(returning: try Self.image(from: output))
+                    } catch {
+                        continuation.resume(throwing: error)
                     }
-                    continuation.resume(returning: try Self.image(from: output))
-                } catch {
-                    continuation.resume(throwing: error)
                 }
             }
         }
@@ -430,6 +464,7 @@ final class AIModelProcessingService: ObservableObject {
 
 private enum AIModelProcessingError: LocalizedError {
     case runtimeUnavailable
+    case unsupportedRuntime
     case modelNotBundled
     case inputFrameMissing
     case unsupportedInputShape
@@ -443,6 +478,7 @@ private enum AIModelProcessingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .runtimeUnavailable: return "ONNX Runtime could not be initialized."
+        case .unsupportedRuntime: return "The installed model format has no compatible runtime backend."
         case .modelNotBundled: return "This model is not bundled or downloaded on this device."
         case .inputFrameMissing: return "Select the required source frame or frames."
         case .unsupportedInputShape: return "This model uses an input tensor shape that VANTA does not support yet."
