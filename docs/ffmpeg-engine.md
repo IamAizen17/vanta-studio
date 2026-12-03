@@ -16,7 +16,7 @@ The dedicated workflow:
 
 The pinned upstream build command is:
 
-    ./nix-ios.sh -p xcode26 -x --spm --target=16.0 --jobs=4 --enable-lib-ios-videotoolbox --disable-arch-arm64e --disable-arch-arm64-mac-catalyst --disable-arch-x86-64 --disable-arch-x86-64-mac-catalyst
+    ./nix-ios.sh -p xcode26 -x --spm --target=16.0 --enable-lib-ios-videotoolbox --disable-arch-arm64e --disable-arch-arm64-mac-catalyst --disable-arch-x86-64 --disable-arch-x86-64-mac-catalyst
 
 The generated Package.swift references sibling XCFramework directories. Keep the package directory and every referenced framework together. The Objective-C module is ffmpegkit.
 

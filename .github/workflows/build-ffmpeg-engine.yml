@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: ffmpeg-engine-a-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-ios-frameworks:
@@ -53,6 +53,7 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+          cores = 4
 
       - name: Build iOS XCFrameworks and local Swift package
         working-directory: ffmpeg-kit-next
@@ -64,18 +65,18 @@ jobs:
             -x \
             --spm \
             --target=16.0 \
-            --jobs=4 \
             --enable-lib-ios-videotoolbox \
             --disable-arch-arm64e \
             --disable-arch-arm64-mac-catalyst \
             --disable-arch-x86-64 \
             --disable-arch-x86-64-mac-catalyst
-          mapfile -t manifests < <(find prebuilt -type f -name Package.swift | sort)
-          [[ ${#manifests[@]} -eq 1 ]] || {
+          manifest_count="$(find prebuilt -type f -name Package.swift | wc -l | tr -d '[:space:]')"
+          [[ "$manifest_count" == "1" ]] || {
             echo "::error::Expected exactly one generated local Swift package manifest."
             exit 1
           }
-          package_dir="$(dirname "${manifests[0]}")"
+          package_manifest="$(find prebuilt -type f -name Package.swift -print -quit)"
+          package_dir="$(dirname "$package_manifest")"
           [[ -d "$package_dir/ffmpegkit.xcframework" ]] || {
             echo "::error::The generated FFmpegKitNext wrapper XCFramework is missing."
             exit 1
@@ -84,7 +85,7 @@ jobs:
             echo "::error::The generated FFmpeg codec XCFramework is missing."
             exit 1
           }
-          grep -q "ffmpeg-kit" "${manifests[0]}" || {
+          grep -q "ffmpeg-kit" "$package_manifest" || {
             echo "::error::The generated Swift package does not expose the expected ffmpeg-kit product."
             exit 1
           }
@@ -155,7 +156,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t swift_sources < <(find VANTAStudio VANTAStudioTests -type f -name "*.swift" | sort)
+          swift_sources=()
+          while IFS= read -r source; do
+            swift_sources+=("$source")
+          done < <(find VANTAStudio VANTAStudioTests -type f -name "*.swift" | sort)
           [[ ${#swift_sources[@]} -gt 0 ]] || { echo "::error::No Swift sources found."; exit 1; }
           xcrun swiftc -frontend -parse "${swift_sources[@]}"
 
