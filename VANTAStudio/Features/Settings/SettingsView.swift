@@ -767,7 +767,7 @@ struct PatchNotesView: View {
                 HStack(spacing: 8) {
                     ForEach(PatchNoteCategory.allCases) { category in
                         Button {
-                            withAnimation(.easeInOut(duration: 0.16)) { selectedCategory = category }
+                            withAnimation(reduceMotion ? nil : VANTATheme.motionQuick) { selectedCategory = category }
                         } label: {
                             Label(category.rawValue, systemImage: category.symbol)
                                 .font(.system(size: 11, weight: .semibold))
