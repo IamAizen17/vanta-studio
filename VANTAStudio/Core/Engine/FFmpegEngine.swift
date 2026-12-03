@@ -422,6 +422,7 @@ enum FFmpegCommandBuilder {
         }
         if let frameRate = configuration.outputFrameRate {
             videoFilters.append("fps=\(frameRate.numerator)/\(frameRate.denominator)")
+            arguments += ["-fps_mode", "cfr"]
         }
         if !videoFilters.isEmpty {
             arguments += ["-vf", videoFilters.joined(separator: ",")]
