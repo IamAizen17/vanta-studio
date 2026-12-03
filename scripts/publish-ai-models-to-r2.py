@@ -108,6 +108,7 @@ def main() -> None:
             {
                 "file_name": file_name,
                 "format": "onnx",
+                "source_format": "onnx",
                 "version": "1",
                 "storage_bucket": bucket,
                 "storage_key": key,
