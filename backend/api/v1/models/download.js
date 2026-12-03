@@ -24,7 +24,6 @@ module.exports = async function downloadModel(request, response) {
     return;
   }
 
-  let signed;
   try {
     const result = await supabaseAdminRPC("authorize_model_download", {
       actor_id: auth.user.id,
@@ -32,12 +31,15 @@ module.exports = async function downloadModel(request, response) {
     });
     if (!result.ok) {
       const denied = result.status === 401 || result.status === 403;
-      sendJson(response, denied ? 403 : 503, {
+      const unavailable = result.status === 404;
+      sendJson(response, denied ? 403 : unavailable ? 409 : 503, {
         error: {
-          code: denied ? "MODEL_ACCESS_DENIED" : "MODEL_AUTHORIZATION_UNAVAILABLE",
+          code: denied ? "MODEL_ACCESS_DENIED" : unavailable ? "MODEL_NOT_AVAILABLE" : "MODEL_AUTHORIZATION_UNAVAILABLE",
           message: denied
-            ? "This model is unavailable or your account cannot download it."
-            : "Model download authorization is temporarily unavailable."
+            ? "Your account is not permitted to download this model."
+            : unavailable
+              ? "This model has not been uploaded or enabled yet."
+              : "Model download authorization is temporarily unavailable."
         }
       });
       return;
@@ -51,7 +53,10 @@ module.exports = async function downloadModel(request, response) {
       return;
     }
 
-    signed = signR2GetObject(model.storage_key, { expiresIn: 300 });
+    const signed = signR2GetObject(model.storage_key, {
+      bucket: model.storage_bucket || process.env.R2_BUCKET,
+      expiresIn: 300
+    });
     sendJson(response, 200, {
       model: {
         id: model.id,
@@ -68,10 +73,7 @@ module.exports = async function downloadModel(request, response) {
   } catch (error) {
     const code = error?.message === "R2_NOT_CONFIGURED" ? "MODEL_STORAGE_NOT_CONFIGURED" : "MODEL_DOWNLOAD_UNAVAILABLE";
     sendJson(response, 503, {
-      error: {
-        code,
-        message: "Model downloads are temporarily unavailable."
-      }
+      error: { code, message: "Model downloads are temporarily unavailable." }
     });
   }
 };
