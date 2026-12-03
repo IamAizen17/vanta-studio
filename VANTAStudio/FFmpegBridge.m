@@ -13,6 +13,33 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
     return sessions;
 }
 
+static NSMutableSet<NSString *> *VANTAFFmpegStartingJobs(void) {
+    static NSMutableSet<NSString *> *jobs;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        jobs = [NSMutableSet set];
+    });
+    return jobs;
+}
+
+static NSMutableSet<NSString *> *VANTAFFmpegCompletedJobs(void) {
+    static NSMutableSet<NSString *> *jobs;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        jobs = [NSMutableSet set];
+    });
+    return jobs;
+}
+
+static NSMutableSet<NSString *> *VANTAFFmpegCancelledJobs(void) {
+    static NSMutableSet<NSString *> *jobs;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        jobs = [NSMutableSet set];
+    });
+    return jobs;
+}
+
 @implementation VANTAFFmpegBridge
 
 + (BOOL)isAvailable {
@@ -48,6 +75,11 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
           jobIdentifier:(NSString *)jobIdentifier
              statistics:(VANTAFFmpegStatisticsHandler)statistics
              completion:(VANTAFFmpegCompletionHandler)completion {
+    @synchronized (VANTAFFmpegBridge.class) {
+        [VANTAFFmpegStartingJobs() addObject:jobIdentifier];
+        [VANTAFFmpegCompletedJobs() removeObject:jobIdentifier];
+    }
+
     FFmpegSession *session = [FFmpegKit executeWithArgumentsAsync:arguments
         withCompleteCallback:^(FFmpegSession *finishedSession) {
             ReturnCode *returnCode = [finishedSession getReturnCode];
@@ -57,6 +89,10 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
             NSString *error = [finishedSession getFailStackTrace];
             @synchronized (VANTAFFmpegBridge.class) {
                 [VANTAFFmpegSessions() removeObjectForKey:jobIdentifier];
+                [VANTAFFmpegCancelledJobs() removeObject:jobIdentifier];
+                if ([VANTAFFmpegStartingJobs() containsObject:jobIdentifier]) {
+                    [VANTAFFmpegCompletedJobs() addObject:jobIdentifier];
+                }
             }
             completion(success, cancelled, output, error);
         }
@@ -67,8 +103,18 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
             }
         }];
 
+    BOOL shouldCancel = NO;
     @synchronized (VANTAFFmpegBridge.class) {
-        VANTAFFmpegSessions()[jobIdentifier] = @([session getSessionId]);
+        [VANTAFFmpegStartingJobs() removeObject:jobIdentifier];
+        if ([VANTAFFmpegCompletedJobs() containsObject:jobIdentifier]) {
+            [VANTAFFmpegCompletedJobs() removeObject:jobIdentifier];
+        } else {
+            VANTAFFmpegSessions()[jobIdentifier] = @([session getSessionId]);
+            shouldCancel = [VANTAFFmpegCancelledJobs() containsObject:jobIdentifier];
+        }
+    }
+    if (shouldCancel) {
+        [FFmpegKit cancel:[session getSessionId]];
     }
 }
 
@@ -76,9 +122,22 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
     NSNumber *sessionIdentifier;
     @synchronized (VANTAFFmpegBridge.class) {
         sessionIdentifier = VANTAFFmpegSessions()[jobIdentifier];
+        if (sessionIdentifier == nil &&
+            ![VANTAFFmpegCompletedJobs() containsObject:jobIdentifier]) {
+            [VANTAFFmpegCancelledJobs() addObject:jobIdentifier];
+        }
     }
     if (sessionIdentifier != nil) {
         [FFmpegKit cancel:[sessionIdentifier longValue]];
+    }
+}
+
++ (void)finishJob:(NSString *)jobIdentifier {
+    @synchronized (VANTAFFmpegBridge.class) {
+        [VANTAFFmpegSessions() removeObjectForKey:jobIdentifier];
+        [VANTAFFmpegStartingJobs() removeObject:jobIdentifier];
+        [VANTAFFmpegCompletedJobs() removeObject:jobIdentifier];
+        [VANTAFFmpegCancelledJobs() removeObject:jobIdentifier];
     }
 }
 
@@ -104,6 +163,9 @@ static NSMutableDictionary<NSString *, NSNumber *> *VANTAFFmpegSessions(void) {
 }
 
 + (void)cancelJob:(NSString *)jobIdentifier {
+}
+
++ (void)finishJob:(NSString *)jobIdentifier {
 }
 
 @end
