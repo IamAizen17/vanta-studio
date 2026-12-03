@@ -11,9 +11,11 @@ if ! command -v ninja >/dev/null 2>&1; then brew install ninja; fi
 if ! command -v pod >/dev/null 2>&1; then brew install cocoapods; fi
 
 if ! git -C "$ORT_SOURCE" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git clone --recursive --depth 1 --branch "$ORT_TAG" \
+  git clone --depth 1 --branch "$ORT_TAG" \
     https://github.com/microsoft/onnxruntime.git "$ORT_SOURCE"
 fi
+
+git -C "$ORT_SOURCE" submodule update --init --depth 1 cmake/external/onnx
 
 BUILD_SCRIPT="$ORT_SOURCE/tools/ci_build/github/apple/build_and_assemble_apple_pods.py"
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
