@@ -19,7 +19,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $vanta$
 declare
   selected_model public.ai_models%rowtype;
   actor_role public.app_role;
@@ -84,7 +84,7 @@ begin
     'access_tier', selected_model.access_tier
   );
 end;
-$;
+$vanta$;
 
 revoke all on function public.authorize_model_download(uuid, text) from public, anon, authenticated;
 grant execute on function public.authorize_model_download(uuid, text) to service_role;
