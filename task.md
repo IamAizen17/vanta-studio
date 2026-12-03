@@ -61,11 +61,11 @@ At initial inspection, the repository contained no Xcode project or app source. 
 | ID | Task | Status | Acceptance criteria |
 |---|---|---|---|
 | BE-001 | Supabase schema and migrations | In Progress | Initial migration creates profiles, subscriptions, UTC usage counters, usage events, admin audit records, signup/email triggers, RLS and a restricted admin analytics RPC. Backfill included for existing Auth users. Must be applied and verified against the actual Supabase project before Done. |
-| BE-002 | Supabase Auth | Backlog | Session, sign-in/up, recovery and sign-out work. |
+| BE-002 | Supabase Auth | In Progress | API validates Supabase access tokens and supports self-service profile updates under RLS. iOS sign-in UI/session persistence, Apple/Google provider dashboard setup, recovery and sign-out integration remain. |
 | BE-003 | Resend integration | Ready | Supabase Auth custom SMTP is the selected path for confirmation and recovery email. Provider setup, verified sender domain, templates and production delivery tests require owner credentials and dashboard access. |
-| BE-004 | Admin role model | In Progress | Database role defaults to user, clients cannot update role, and the admin analytics RPC verifies the actor in SQL before returning aggregate data. Initial admin promotion is a manual SQL-owner action. Audit-write workflows remain. |
-| BE-005 | Aggregate analytics | In Progress | Protected SQL RPC returns exact total/new users, users with recorded usage events, active subscriptions, plan counts and 30-day event counts. Usage-event ingestion and dashboard integration remain. |
-| BE-006 | Vercel trusted API foundation | In Progress | Separate Node.js 22 Vercel project under backend/. Public health endpoint and Supabase access-token verification endpoint are implemented with fail-closed errors and no client-trusted roles. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
+| BE-004 | Admin role model | In Progress | Database role defaults to user, clients cannot update role, analytics and audit-read RPCs independently verify admin role, and audit pagination is bounded. Initial admin promotion remains a manual SQL-owner action; audited admin mutations remain. |
+| BE-005 | Aggregate analytics | In Progress | Protected SQL RPC returns total/new users, active subscriptions, plan counts and 30-day events. Authenticated activity endpoint records one active event per user per UTC day with a database uniqueness guarantee. Dashboard integration remains. |
+| BE-006 | Vercel trusted API foundation | In Progress | Node.js 22 API provides health, verified account/profile GET/PATCH, usage, daily activity and admin analytics/audit routes. Configure Supabase project values in Vercel and verify deployed endpoints before app integration. |
 
 ## Phase 3 — Encoding engine
 
@@ -558,3 +558,13 @@ At initial inspection, the repository contained no Xcode project or app source. 
 - Added Vercel environment and deployment documentation, Supabase CLI migration instructions, initial admin bootstrap procedure, Apple/Google provider setup guidance and Resend SMTP setup guidance.
 - Extended GitHub Actions to run Node 22 syntax checks and backend tests alongside the existing iOS checks.
 - Not marked complete: no Supabase project credentials or Vercel deployment access were provided; migration application, OAuth provider setup, SMTP delivery, iOS auth integration, billing webhooks, R2 signing and cloud/AI workers still require external configuration and implementation.
+
+
+### 2026-12-03 — Backend implementation PR #2
+
+- Added authenticated profile PATCH support. Only display name and HTTPS avatar URL are accepted; the caller's Supabase access token and RLS govern the database update. Role, plan, email and entitlement fields are not writable through this route.
+- Added strict profile payload validation with regression tests for privilege-field rejection, Unicode-aware name length, malformed URLs and unsafe avatar schemes.
+- Added a daily active-user endpoint. It derives the user ID from the verified session and records at most one event per UTC day through a service-role-only SQL function and partial unique index.
+- Added a paginated admin audit read endpoint. The SQL function independently checks the actor's database admin role and clamps page size/offset.
+- Added migration `202612030002_account_activity.sql` and extended CI to check both migration files, backend route syntax and the test suite.
+- External setup remains intentionally separate: no production Supabase credentials, Vercel deployment, OAuth provider secrets, Resend SMTP, payment provider, storage bucket or worker credentials are present in this repository.
