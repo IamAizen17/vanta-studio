@@ -158,7 +158,6 @@ grant execute on function public.authorize_model_download(uuid, text) to service
 
 commit;
 ),
-  constraint ai_models_ready_requires_integrity check (not is_available or (size_bytes is not null and sha256 is not null)),
   constraint ai_models_file_name_length check (char_length(file_name) between 1 and 255),
   constraint ai_models_storage_key_length check (char_length(storage_key) between 1 and 512)
 );
