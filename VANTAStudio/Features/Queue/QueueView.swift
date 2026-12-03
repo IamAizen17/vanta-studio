@@ -33,6 +33,8 @@ struct QueueView: View {
     @State private var recoverableJobs: [EncodingRecoveryRecord] = []
     @State private var retryingJobID: UUID?
     @State private var recoveryMessage: String?
+    @State private var recoveryAlertTitle = "Recovery"
+    @State private var recoveryAlertMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,6 +73,17 @@ struct QueueView: View {
         .task {
             await model.refresh()
             await refreshRecoveryJobs()
+        }
+        .alert(
+            recoveryAlertTitle,
+            isPresented: Binding(
+                get: { recoveryAlertMessage != nil },
+                set: { if !$0 { recoveryAlertMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { recoveryAlertMessage = nil }
+        } message: {
+            Text(recoveryAlertMessage ?? "")
         }
     }
 
@@ -212,7 +225,7 @@ struct QueueView: View {
             }
             do {
                 let result: EncodingOutput
-                if FileManager.default.fileExists(atPath: record.request.outputURL.path) {
+                if outputAlreadyExists {
                     let asset = AVURLAsset(url: record.request.outputURL)
                     let duration = CMTimeGetSeconds(try await asset.load(.duration))
                     let tracks = try await asset.loadTracks(withMediaType: .video)
@@ -223,6 +236,31 @@ struct QueueView: View {
                 } else {
                     result = try await worker.run(record.request) { _ in }
                 }
+
+                let existingHistory = try await NOVAExportHistoryStore.shared.records()
+                    .first(where: { $0.id == record.id.uuidString })
+                var photosIdentifier = existingHistory?.photosAssetLocalIdentifier
+                    ?? record.photosAssetLocalIdentifier
+                var photosError: String?
+
+                if photosIdentifier == nil {
+                    do {
+                        let identifier = try await PhotosExportService.saveVideo(at: result.outputURL)
+                        photosIdentifier = identifier
+                        try await EncodingJobRecoveryStore.shared.updatePhotosAsset(
+                            jobID: record.id,
+                            identifier: identifier
+                        )
+                    } catch {
+                        photosError = error.localizedDescription
+                        try? await EncodingJobRecoveryStore.shared.update(
+                            jobID: record.id,
+                            state: .completed,
+                            error: photosError
+                        )
+                    }
+                }
+
                 let sourceAttributes = try? FileManager.default.attributesOfItem(atPath: record.request.inputURL.path)
                 let outputAttributes = try FileManager.default.attributesOfItem(atPath: result.outputURL.path)
                 let sourceBytes = (sourceAttributes?[.size] as? NSNumber)?.int64Value ?? 0
@@ -235,26 +273,39 @@ struct QueueView: View {
                     sourceBytes: sourceBytes,
                     outputBytes: outputBytes,
                     createdAt: Date(),
-                    profile: "\(record.request.engineIdentifier.uppercased()) · Recovered encoding job",
+                    profile: "Recovered video",
                     resolution: record.request.configuration.outputDimensions.map { "\($0.width) × \($0.height)" } ?? "Original",
-                    photosAssetLocalIdentifier: nil,
-                    photosSaveError: nil
+                    photosAssetLocalIdentifier: photosIdentifier,
+                    photosSaveError: photosError
                 )
                 try await NOVAExportHistoryStore.shared.add(historyRecord)
-                try await EncodingJobRecoveryStore.shared.remove(jobID: record.id)
+
                 await model.refresh()
                 await refreshRecoveryJobs()
-                recoveryMessage = "Encoding completed and was added to History."
+                if let photosIdentifier {
+                    try await EncodingJobRecoveryStore.shared.remove(jobID: record.id)
+                    await refreshRecoveryJobs()
+                    recoveryMessage = "Recovered video saved to Photos and added to History."
+                    recoveryAlertTitle = "Recovery successful"
+                    recoveryAlertMessage = "Your recovered video was saved to Photos and added to History."
+                } else {
+                    recoveryMessage = "Video recovered, but saving to Photos failed. Retry to try saving it again."
+                    recoveryAlertTitle = "Recovered, Photos save failed"
+                    recoveryAlertMessage = "The video was recovered and added to History, but VANTA could not save it to Photos. Check Photos permission and retry from Recovery.\n\n\(photosError ?? "Photos save failed.")"
+                }
             } catch {
                 await refreshRecoveryJobs()
+                let detail = error.localizedDescription
                 if let workerError = error as? LocalEncodingWorkerError,
                    case .workerBusy = workerError {
                     recoveryMessage = "Another encoding job is active. Wait for it to finish before retrying."
                 } else if recoverableJobs.first(where: { $0.id == record.id })?.state == .interrupted {
                     recoveryMessage = "iOS ended background execution. This job is still available to retry."
                 } else {
-                    recoveryMessage = "Retry failed: \(error.localizedDescription)"
+                    recoveryMessage = "Recovery failed: \(detail)"
                 }
+                recoveryAlertTitle = "Recovery failed"
+                recoveryAlertMessage = detail
             }
         }
     }
