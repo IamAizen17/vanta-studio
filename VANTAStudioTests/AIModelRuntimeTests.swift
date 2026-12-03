@@ -21,7 +21,8 @@ final class AIModelRuntimeRegistryTests: XCTestCase {
         let descriptor = AIModelRuntimeDescriptor(
             id: "test_model",
             version: "1",
-            sourceFormat: .mlmodel,
+            sourceFormat: .pth,
+            runtimeFormat: .mlmodel,
             runtimeEngine: .coreML,
             fileURL: URL(fileURLWithPath: "/tmp/test.mlmodel")
         )
@@ -35,6 +36,7 @@ final class AIModelRuntimeRegistryTests: XCTestCase {
             id: "test_model",
             version: "1",
             sourceFormat: .onnx,
+            runtimeFormat: .onnx,
             runtimeEngine: .coreML,
             fileURL: URL(fileURLWithPath: "/tmp/test.onnx")
         )
@@ -46,7 +48,8 @@ final class AIModelRuntimeRegistryTests: XCTestCase {
         let descriptor = AIModelRuntimeDescriptor(
             id: "test_model",
             version: "1",
-            sourceFormat: .pte,
+            sourceFormat: .safetensors,
+            runtimeFormat: .pte,
             runtimeEngine: .execuTorch,
             fileURL: URL(fileURLWithPath: "/tmp/test.pte")
         )
