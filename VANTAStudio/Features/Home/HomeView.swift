@@ -256,9 +256,7 @@ struct HomeView: View {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(HomeTool.allCases) { tool in
                     Button {
-                        if tool == .aiStudio {
-                            onSelectTab(.aiStudio)
-                        } else if tool == .compressor {
+                        if tool == .compressor {
                             isPhotosPickerPresented = true
                         } else if tool == .presets {
                             isPresetsPresented = true
@@ -371,7 +369,6 @@ private enum HomeSheet: Identifiable {
 
 private enum HomeTool: String, CaseIterable, Identifiable {
     case compressor
-    case aiStudio
     case advancedEncoder
     case presets
 
@@ -380,7 +377,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .compressor: return "Compressor"
-        case .aiStudio: return "AI Studio"
         case .advancedEncoder: return "Advanced Encoder"
         case .presets: return "Presets"
         }
@@ -389,7 +385,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .compressor: return "Reduce video size"
-        case .aiStudio: return "Enhance every frame"
         case .advancedEncoder: return "Fine-tune output"
         case .presets: return "Your encoding profiles"
         }
@@ -398,7 +393,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .compressor: return "arrow.down.right.and.arrow.up.left"
-        case .aiStudio: return "sparkles"
         case .advancedEncoder: return "slider.horizontal.3"
         case .presets: return "square.stack.3d.up"
         }
@@ -407,7 +401,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .compressor: return VANTATheme.cyan
-        case .aiStudio: return VANTATheme.violet
         case .advancedEncoder: return VANTATheme.blue
         case .presets: return VANTATheme.amber
         }
@@ -417,8 +410,6 @@ private enum HomeTool: String, CaseIterable, Identifiable {
         switch self {
         case .compressor:
             return "Import a video to review it and compress it with the native NOVA engine."
-        case .aiStudio:
-            return "AI enhancement is planned. Model selection, device compatibility and verified on-device inference are not connected yet."
         case .advancedEncoder:
             return "Advanced controls will be generated from real encoder capabilities. No unsupported codec or quality options will be exposed."
         case .presets:
