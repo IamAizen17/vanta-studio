@@ -78,7 +78,7 @@ struct QueueView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("INTERRUPTED JOBS")
+                    Text("RECOVERY")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(VANTATheme.textTertiary)
@@ -94,7 +94,7 @@ struct QueueView: View {
                             Image(systemName: "checkmark.shield")
                                 .font(.system(size: 28, weight: .light))
                                 .foregroundStyle(VANTATheme.teal)
-                            Text("No interrupted jobs")
+                            Text("No jobs need recovery")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(VANTATheme.textPrimary)
                             Text("If iOS stops an encoding task, Vanta keeps its job details here so you can restart it.")
@@ -118,7 +118,11 @@ struct QueueView: View {
                                         : "exclamationmark.arrow.circlepath"
                                 )
                                     .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(VANTATheme.amber)
+                                     .foregroundStyle(
+                                        FileManager.default.fileExists(atPath: record.request.outputURL.path)
+                                            ? VANTATheme.teal
+                                            : VANTATheme.amber
+                                    )
                                 Text(record.request.inputURL.lastPathComponent)
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(VANTATheme.textPrimary)
@@ -226,7 +230,7 @@ struct QueueView: View {
                     sourceBytes: sourceBytes,
                     outputBytes: outputBytes,
                     createdAt: Date(),
-                    profile: "Recovered encoding job",
+                    profile: "\(record.request.engineIdentifier.uppercased()) · Recovered encoding job",
                     resolution: record.request.configuration.outputDimensions.map { "\($0.width) × \($0.height)" } ?? "Original",
                     photosAssetLocalIdentifier: nil,
                     photosSaveError: nil
@@ -237,8 +241,15 @@ struct QueueView: View {
                 await refreshRecoveryJobs()
                 recoveryMessage = "Encoding completed and was added to History."
             } catch {
-                recoveryMessage = "Retry failed: \(error.localizedDescription)"
                 await refreshRecoveryJobs()
+                if let workerError = error as? LocalEncodingWorkerError,
+                   case .workerBusy = workerError {
+                    recoveryMessage = "Another encoding job is active. Wait for it to finish before retrying."
+                } else if recoverableJobs.first(where: { $0.id == record.id })?.state == .interrupted {
+                    recoveryMessage = "iOS ended background execution. This job is still available to retry."
+                } else {
+                    recoveryMessage = "Retry failed: \(error.localizedDescription)"
+                }
             }
         }
     }
