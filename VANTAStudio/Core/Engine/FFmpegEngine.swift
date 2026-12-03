@@ -250,7 +250,7 @@ actor FFmpegEngine: EncodingEngine {
     }
 
     private func probeEncoders() async throws -> Set<String> {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Set<String>, Error>) in
             VANTAFFmpegBridge.probeEncoders { encoders, error in
                 if let encoders {
                     continuation.resume(returning: Set(encoders))
@@ -333,7 +333,7 @@ actor FFmpegEngine: EncodingEngine {
         duration: TimeInterval,
         onEvent: @escaping @Sendable (EncodingEvent) -> Void
     ) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             VANTAFFmpegBridge.executeArguments(
                 arguments,
                 jobIdentifier: jobID.uuidString,
