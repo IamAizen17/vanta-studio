@@ -163,12 +163,12 @@ private actor CoreMLInferenceSession: AIModelInferenceSession {
         for (index, name) in imageInputNames.enumerated() {
             let sourceImage = images[index]
             let constraint = model.modelDescription.inputDescriptionsByName[name]?.imageConstraint
-            let width = (constraint?.pixelsWide ?? 0) > 0
-                ? constraint!.pixelsWide
-                : sourceImage.width
-            let height = (constraint?.pixelsHigh ?? 0) > 0
-                ? constraint!.pixelsHigh
-                : sourceImage.height
+            let width = constraint.map {
+                $0.pixelsWide > 0 ? $0.pixelsWide : sourceImage.width
+            } ?? sourceImage.width
+            let height = constraint.map {
+                $0.pixelsHigh > 0 ? $0.pixelsHigh : sourceImage.height
+            } ?? sourceImage.height
             let pixelBuffer = try Self.makePixelBuffer(
                 from: sourceImage,
                 width: width,
