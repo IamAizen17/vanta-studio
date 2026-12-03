@@ -1,0 +1,309 @@
+import AVFoundation
+import Foundation
+
+enum FFmpegEngineError: LocalizedError, Sendable {
+    case runtimeUnavailable
+    case noCompatibleVideoEncoder
+    case unsupportedConfiguration
+    case invalidInputOrOutput
+    case outputAlreadyExists
+    case executionFailed(String)
+    case outputVerificationFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .runtimeUnavailable:
+            return "FFmpeg Engine A is not linked into this app build."
+        case .noCompatibleVideoEncoder:
+            return "FFmpeg does not expose a compatible H.264 or HEVC encoder on this build."
+        case .unsupportedConfiguration:
+            return "The selected encoder configuration is not supported by FFmpeg Engine A."
+        case .invalidInputOrOutput:
+            return "The source or destination file location is invalid."
+        case .outputAlreadyExists:
+            return "A file already exists at the selected export location."
+        case .executionFailed(let detail):
+            return detail.isEmpty ? "FFmpeg could not encode this video." : detail
+        case .outputVerificationFailed:
+            return "The FFmpeg output did not pass media verification."
+        }
+    }
+}
+
+actor FFmpegEngine: EncodingEngine {
+    private let fileManager = FileManager.default
+
+    func capabilities() async throws -> EngineCapabilities {
+        guard VANTAFFmpegBridge.isAvailable() else {
+            throw FFmpegEngineError.runtimeUnavailable
+        }
+
+        let encoders = try await probeEncoders()
+        var hardware = Set<EngineVideoCodec>()
+        var software = Set<EngineVideoCodec>()
+
+        if encoders.contains("h264_videotoolbox") { hardware.insert(.h264) }
+        if encoders.contains("hevc_videotoolbox") { hardware.insert(.hevc) }
+        if encoders.contains("libx264") { software.insert(.h264) }
+        if encoders.contains("libx265") { software.insert(.hevc) }
+
+        let supported = hardware.union(software)
+        var modes = Set<EncoderExecutionMode>()
+        if !supported.isEmpty { modes.insert(.automatic) }
+        if !hardware.isEmpty { modes.insert(.hardware) }
+        if !software.isEmpty { modes.insert(.software) }
+
+        var audioModes: Set<AudioEncodingMode> = [.none, .passthrough]
+        if encoders.contains("aac") { audioModes.insert(.aac) }
+
+        return EngineCapabilities(
+            engineIdentifier: "ffmpeg",
+            engineVersion: "FFmpegKitNext 9.0.2",
+            supportedContainers: supported.isEmpty ? [] : [.mp4],
+            supportedVideoCodecs: supported,
+            softwareVideoCodecs: software,
+            hardwareVideoCodecs: hardware,
+            supportedExecutionModes: modes,
+            supportedAudioModes: audioModes,
+            maximumWidth: nil,
+            maximumHeight: nil,
+            maximumVideoBitrate: nil,
+            maximumAudioBitrate: nil,
+            maximumFrameRate: nil,
+            maximumConcurrentJobs: 1
+        )
+    }
+
+    func encode(
+        _ request: EncodingRequest,
+        onEvent: @escaping @Sendable (EncodingEvent) -> Void
+    ) async throws -> EncodingOutput {
+        guard VANTAFFmpegBridge.isAvailable() else {
+            throw FFmpegEngineError.runtimeUnavailable
+        }
+        guard request.inputURL.isFileURL,
+              request.outputURL.isFileURL,
+              request.inputURL.standardizedFileURL != request.outputURL.standardizedFileURL,
+              request.outputURL.pathExtension.lowercased() == "mp4" else {
+            throw FFmpegEngineError.invalidInputOrOutput
+        }
+        guard !fileManager.fileExists(atPath: request.outputURL.path) else {
+            throw FFmpegEngineError.outputAlreadyExists
+        }
+
+        let capabilities = try await capabilities()
+        let configuration = request.configuration
+        guard capabilities.supportedContainers.contains(configuration.container),
+              capabilities.supportedVideoCodecs.contains(configuration.videoCodec),
+              capabilities.supportedExecutionModes.contains(configuration.encoderMode),
+              configuration.averageVideoBitrate >= 64_000,
+              configuration.outputDimensions.map({ $0.isValidForYUV420 }) ?? true else {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+
+        if configuration.encoderMode == .hardware &&
+            !capabilities.hardwareVideoCodecs.contains(configuration.videoCodec) {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+        if configuration.encoderMode == .software &&
+            !capabilities.softwareVideoCodecs.contains(configuration.videoCodec) {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+        if configuration.audioMode == .aac &&
+            (configuration.averageAudioBitrate.map { !(64_000...512_000).contains($0) } ?? true) {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+        if configuration.audioMode == .none && configuration.averageAudioBitrate != nil {
+            throw FFmpegEngineError.unsupportedConfiguration
+        }
+
+        let sourceAccess = request.inputURL.startAccessingSecurityScopedResource()
+        defer {
+            if sourceAccess { request.inputURL.stopAccessingSecurityScopedResource() }
+        }
+
+        let asset = AVURLAsset(url: request.inputURL)
+        let durationTime = try await asset.load(.duration)
+        let duration = CMTimeGetSeconds(durationTime)
+        let sourceTracks = try await asset.loadTracks(withMediaType: .video)
+        guard duration.isFinite, duration > 0, !sourceTracks.isEmpty else {
+            throw FFmpegEngineError.invalidInputOrOutput
+        }
+
+        let encoderName = try selectedEncoder(for: configuration, capabilities: capabilities)
+        let outputDirectory = request.outputURL.deletingLastPathComponent()
+        try fileManager.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+        let temporaryURL = outputDirectory
+            .appendingPathComponent(".vanta-\(request.jobID.uuidString).partial")
+            .appendingPathExtension("mp4")
+        try? fileManager.removeItem(at: temporaryURL)
+
+        let arguments = makeArguments(
+            request: request,
+            encoderName: encoderName,
+            temporaryURL: temporaryURL
+        )
+        let startedAt = Date()
+        onEvent(.stateChanged(.preparing))
+        onEvent(.stateChanged(.encoding))
+
+        do {
+            try await withTaskCancellationHandler {
+                try await execute(
+                    arguments: arguments,
+                    jobID: request.jobID,
+                    duration: duration,
+                    onEvent: onEvent
+                )
+            } onCancel: {
+                VANTAFFmpegBridge.cancelJob(request.jobID.uuidString)
+            }
+
+            try Task.checkCancellation()
+            onEvent(.stateChanged(.finalizing))
+            guard fileManager.fileExists(atPath: temporaryURL.path) else {
+                throw FFmpegEngineError.outputVerificationFailed
+            }
+
+            onEvent(.stateChanged(.verifying))
+            let outputAsset = AVURLAsset(url: temporaryURL)
+            let outputDuration = CMTimeGetSeconds(try await outputAsset.load(.duration))
+            let outputTracks = try await outputAsset.loadTracks(withMediaType: .video)
+            guard outputDuration.isFinite,
+                  outputDuration > 0,
+                  !outputTracks.isEmpty,
+                  abs(outputDuration - duration) <= max(1.0, duration * 0.03) else {
+                throw FFmpegEngineError.outputVerificationFailed
+            }
+
+            try fileManager.moveItem(at: temporaryURL, to: request.outputURL)
+            onEvent(.stateChanged(.completed))
+            return EncodingOutput(outputURL: request.outputURL, elapsedTime: Date().timeIntervalSince(startedAt))
+        } catch {
+            try? fileManager.removeItem(at: temporaryURL)
+            if error is CancellationError {
+                onEvent(.stateChanged(.cancelled))
+                throw CancellationError()
+            }
+            onEvent(.stateChanged(.failed))
+            throw error
+        }
+    }
+
+    func cancel(jobID: UUID) async {
+        VANTAFFmpegBridge.cancelJob(jobID.uuidString)
+    }
+
+    private func probeEncoders() async throws -> Set<String> {
+        try await withCheckedThrowingContinuation { continuation in
+            VANTAFFmpegBridge.probeEncoders { encoders, error in
+                if let encoders {
+                    continuation.resume(returning: Set(encoders))
+                } else {
+                    continuation.resume(throwing: FFmpegEngineError.executionFailed(error ?? "FFmpeg encoder probe failed."))
+                }
+            }
+        }
+    }
+
+    private func selectedEncoder(
+        for configuration: EncodingConfiguration,
+        capabilities: EngineCapabilities
+    ) throws -> String {
+        let hardwareName = configuration.videoCodec == .h264 ? "h264_videotoolbox" : "hevc_videotoolbox"
+        let softwareName = configuration.videoCodec == .h264 ? "libx264" : "libx265"
+
+        switch configuration.encoderMode {
+        case .hardware:
+            guard capabilities.hardwareVideoCodecs.contains(configuration.videoCodec) else {
+                throw FFmpegEngineError.unsupportedConfiguration
+            }
+            return hardwareName
+        case .software:
+            guard capabilities.softwareVideoCodecs.contains(configuration.videoCodec) else {
+                throw FFmpegEngineError.unsupportedConfiguration
+            }
+            return softwareName
+        case .automatic:
+            if capabilities.hardwareVideoCodecs.contains(configuration.videoCodec) {
+                return hardwareName
+            }
+            if capabilities.softwareVideoCodecs.contains(configuration.videoCodec) {
+                return softwareName
+            }
+            throw FFmpegEngineError.noCompatibleVideoEncoder
+        }
+    }
+
+    private func makeArguments(
+        request: EncodingRequest,
+        encoderName: String,
+        temporaryURL: URL
+    ) -> [String] {
+        let configuration = request.configuration
+        var arguments = [
+            "-hide_banner",
+            "-y",
+            "-i", request.inputURL.path,
+            "-map", "0:v:0",
+            "-c:v", encoderName,
+            "-b:v", String(configuration.averageVideoBitrate),
+            "-pix_fmt", "yuv420p"
+        ]
+
+        if let dimensions = configuration.outputDimensions {
+            arguments += ["-vf", "scale=\(dimensions.width):\(dimensions.height):flags=lanczos"]
+        }
+
+        switch configuration.audioMode {
+        case .none:
+            arguments.append("-an")
+        case .aac:
+            arguments += [
+                "-map", "0:a:0?",
+                "-c:a", "aac",
+                "-b:a", String(configuration.averageAudioBitrate ?? 192_000)
+            ]
+        case .passthrough:
+            arguments += ["-map", "0:a:0?", "-c:a", "copy"]
+        }
+
+        arguments += ["-movflags", "+faststart", "-f", "mp4", temporaryURL.path]
+        return arguments
+    }
+
+    private func execute(
+        arguments: [String],
+        jobID: UUID,
+        duration: TimeInterval,
+        onEvent: @escaping @Sendable (EncodingEvent) -> Void
+    ) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            VANTAFFmpegBridge.executeArguments(
+                arguments,
+                jobIdentifier: jobID.uuidString,
+                statistics: { timeMilliseconds, framesPerSecond, encodedBytes in
+                    let fraction = min(max(timeMilliseconds / (duration * 1_000), 0), 0.99)
+                    let progress = EncodingProgress(
+                        fractionCompleted: fraction,
+                        framesPerSecond: Double(framesPerSecond),
+                        estimatedTimeRemaining: nil,
+                        encodedBytes: encodedBytes >= 0 ? encodedBytes : nil
+                    )
+                    onEvent(.progress(progress))
+                },
+                completion: { success, cancelled, _, error in
+                    if cancelled {
+                        continuation.resume(throwing: CancellationError())
+                    } else if success {
+                        continuation.resume()
+                    } else {
+                        continuation.resume(
+                            throwing: FFmpegEngineError.executionFailed(error ?? "FFmpeg encoding failed.")
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
